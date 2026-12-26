@@ -27,7 +27,8 @@ window.KBAL_CONFIG = {
   // tus clientes.
   nombreTienda: "Kbal",
 
-  // Lema: la frase corta que acompaña al nombre en la portada de la tienda.
+  // Lema: la frase corta de la portada de la tienda. Cámbiala por la tuya; si la
+  // dejas vacía, sale la de ejemplo: "Todo lo que buscas, directo a tu puerta".
   lema: "Todo lo que buscas, directo a tu puerta",
 
   // ==========================================================================

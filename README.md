@@ -100,7 +100,7 @@ cómo hacer lo más común. Para editarlo: ábrelo, presiona el lápiz, cambia l
 - **Ponerlo en oferta:** agrega la línea `precioAnterior: 29.99,` con el precio de antes.
 - **Marcarlo agotado:** agrega la línea `disponible: false,`
 - **Agregar un producto:** copia un bloque completo, desde su `{` hasta su `},`, pégalo debajo de otro y cambia
-  los valores. Ponle un `id` nuevo, que no se repita.
+  los valores. Ponle un `id` nuevo, que no se repita, sin espacios, tildes ni ñ.
 - **Quitar un producto:** borra su bloque completo.
 - **Tallas o colores:** `opciones: [{ nombre: "Talla", valores: ["S", "M", "L"] }],`
 - **Que lo encuentren al buscar:** usa en la `descripcion` los otros nombres con que la gente lo pide (bocina,
@@ -111,7 +111,8 @@ cómo hacer lo más común. Para editarlo: ábrelo, presiona el lápiz, cambia l
 Después de guardar, abre tu tienda con `/?revisar` al final de la dirección. Por ejemplo: `https://kbal.pages.dev/?revisar`
 
 Arriba aparece un recuadro que dice «Todo en orden» o la lista de lo que hay que corregir: un precio mal escrito, un
-`id` repetido, una foto que no abre… Tus clientes no ven ese recuadro.
+`id` repetido, una foto que no abre… Si tienes muchas fotos, tarda unos segundos en probarlas. Es solo para ti: a tus
+clientes mándales la dirección sin `/?revisar`.
 
 ### Tus fotos
 
@@ -164,7 +165,7 @@ Dos casos especiales, cuando al cliente se le corta la conexión justo al confir
 
 - **Dos correos con el mismo número** son un solo pedido: lo envió otra vez para asegurarse.
 - **Un correo que dice «Reemplaza al pedido»** y otro número: el cliente volvió a hacer su pedido, quizá con cambios.
-  Entrega solo el nuevo: la tienda ya se lo dijo al confirmar.
+  Entrega solo el nuevo: la tienda ya se lo dijo al confirmar. Si algo no te cuadra, pregúntale cuando lo contactes.
 
 La tienda no lleva inventario ni cobra en línea: es tu vitrina y tu libreta de pedidos. Si un producto se te acaba,
 márcalo como agotado en `productos.js`.

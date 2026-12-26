@@ -204,13 +204,20 @@
     return valor !== undefined && valor !== null && valor !== '';
   }
 
-  // Un dato con el nombre mal escrito («disponble») no hace nada: sin un aviso, el dueño creería que sí.
+  // El texto de la lista que solo se distingue de "escrito" por tildes o mayúsculas; '' si no hay ninguno.
+  function parecido(texto, lista) {
+    const buscado = normalizarTexto(texto);
+    return lista.find(function (otro) { return buscado !== '' && normalizarTexto(otro) === buscado; }) || '';
+  }
+
+  // Un dato con el nombre mal escrito («disponble», «categoría») no hace nada: sin un aviso, el dueño creería que sí.
   function avisarDesconocidos(objeto, conocidos, quien, avisos) {
     if (!esObjeto(objeto)) { return; }
     Object.keys(objeto).forEach(function (nombre) {
       if (conocidos.indexOf(nombre) !== -1) { return; }
-      avisos.push(quien + ': la tienda no conoce el dato ' + JSON.stringify(limpiarTexto(nombre, 40)) +
-        ' y no lo usa. Revisa cómo se escribe: las mayúsculas también cuentan.');
+      const correcto = parecido(nombre, conocidos);
+      avisos.push(quien + ': la tienda no conoce el dato ' + JSON.stringify(limpiarTexto(nombre, 40)) + ' y no lo usa. ' +
+        (correcto ? 'Escríbelo así: ' + correcto : 'Revisa cómo se escribe: va sin tildes y las mayúsculas también cuentan.'));
     });
   }
 
@@ -301,8 +308,11 @@
     }
     const id = leer(crudo, 'id');
     if (typeof id !== 'string' || !ID_VALIDO.test(id)) {
-      avisos.push('Producto ' + posicion + ': su id ' + JSON.stringify(aTexto(id).slice(0, 40)) +
-        ' no es válido (usa solo minúsculas, números y guiones, por ejemplo "taza-roja-2"); se omitió.');
+      const corregido = normalizarTexto(id).replace(/[^a-z0-9]+/g, '-').slice(0, 40).replace(/^-|-$/g, '');
+      const comoEsta = typeof id === 'number' ? String(id) : JSON.stringify(aTexto(id).slice(0, 40));   // 123 va sin comillas
+      avisos.push('Producto ' + posicion + ': su id ' + comoEsta + ' no es válido: va entre comillas y solo puede llevar ' +
+        'minúsculas (sin tildes ni ñ), números y guiones. ' + (corregido ? 'Escríbelo así: ' : 'Por ejemplo: ') +
+        JSON.stringify(corregido || 'taza-roja-2') + '. El producto se omitió.');
       return null;
     }
     const quien = 'Producto "' + id + '"';
@@ -318,9 +328,15 @@
       return null;
     }
     const categoria = limpiarTexto(leer(crudo, 'categoria'));
+    if (categoria === '') {
+      avisos.push(quien + ': le falta el dato categoria; se omitió.');
+      return null;
+    }
     if (!nombresCategoria.has(categoria)) {
-      avisos.push(quien + ': su categoría ' + JSON.stringify(limpiarTexto(categoria, 40)) +
-        ' no existe en la lista de categorías; se omitió.');
+      let correcta = '';   // quizá escribió el nombre de la categoría, o el id con una tilde
+      nombresCategoria.forEach(function (nombre, clave) { if (parecido(categoria, [clave, nombre])) { correcta = clave; } });
+      avisos.push(quien + ': su categoría ' + JSON.stringify(limpiarTexto(categoria, 40)) + ' no existe en la lista de categorías' +
+        (correcta ? '. Escríbela así: ' + JSON.stringify(correcta) + '. El producto se omitió.' : '; se omitió.'));
       return null;
     }
     const precio = aCentavos(leer(crudo, 'precio'));

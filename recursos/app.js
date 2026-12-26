@@ -112,8 +112,8 @@
 
   let intentoEnvio = false;       // ya se pulsó «Confirmar pedido»: los campos se revisan al salir de ellos
   let enviando = false;
-  let pendiente = null;           // { pedido, dudoso, hora }: el que aún no se confirma. dudoso = quizá sí llegó a la tienda
-  let dudasSinGuardar = null;     // los pedidos en duda, si el navegador no los deja guardar
+  let pendiente = null;           // { pedido, dudoso, hora, dudas }: el que aún no se confirma. dudoso = quizá sí llegó
+  let dudasSinGuardar = null;     // los pedidos en duda, si no caben en localStorage
   let ultimoPedido = null;        // { pedido, demo } de la confirmación
 
   /* ==========================================================================
@@ -387,7 +387,8 @@
     ponerTitulo(ruta.tipo, producto);
     if (nueva === 'pagar' && errorSinVer) {
       errorSinVer = false;
-      senalarErrorEnvio();
+      // Otra pestaña pudo confirmar la compra mientras tanto: entonces ya no hay duda
+      if (!pendiente || !pendiente.dudoso || pedidosEnDuda().length) senalarErrorEnvio();
     }
     return undefined;
   }
@@ -669,8 +670,9 @@
       if (termino.trim() && categoriaActiva !== 'todos') reemplazarRuta('#/');
       else pintarCatalogo();
     }
-    // En pantallas pequeñas la presentación y el teclado taparían los resultados
-    const lejos = window.innerWidth < 600 && $('resultados').getBoundingClientRect().top > window.innerHeight * 0.35;
+    // En pantallas pequeñas (también un teléfono girado) la presentación y el teclado taparían los resultados
+    const lejos = Math.min(window.innerWidth, window.innerHeight) < 600 &&
+      $('resultados').getBoundingClientRect().top > window.innerHeight * 0.35;
     mostrarResultados(Boolean(termino.trim()) && lejos);
   }
 
@@ -712,7 +714,7 @@
     $('borrar-busqueda').addEventListener('click', function () {
       window.clearTimeout(reloj);
       buscar('');
-      entrada.focus();
+      enfocar(entrada);
     });
 
     orden = $('ordenar').value || 'destacados';
@@ -910,7 +912,7 @@
     carrito = nuevo;
     carritoSinGuardar = !guardar('localStorage', CLAVE_CARRITO, carrito);
     pintarCarrito();
-    ocultarErrorSiCambio();
+    revisarPendiente();
     $('voz').textContent = $('boton-carrito').getAttribute('aria-label');
   }
 
@@ -995,7 +997,7 @@
     if (!catalogoListo || carritoSinGuardar) return;
     carrito = leerCarrito();
     pintarCarrito();
-    ocultarErrorSiCambio();
+    revisarPendiente();
     if (vista === 'pagar' && !carrito.length && !enviando) {
       reemplazarRuta('#/');
       avisar('Tu carrito está vacío', { icono: 'info' });
@@ -1045,8 +1047,8 @@
     window.addEventListener('storage', function (evento) {
       if (evento.key === null || evento.key === CLAVE_CARRITO) sincronizarCarrito();
       if (evento.key === null || evento.key === CLAVE_EN_DUDA) {
-        ocultarErrorSiCambio();
-        pintarReemplazo();
+        if (!pedidosEnDuda().length) vaciar($('avisos')); // otra pestaña confirmó la compra: ya no hay duda que recordar
+        revisarPendiente();
       }
     });
   }
@@ -1097,7 +1099,6 @@
     $('resumen-total').textContent = total;
     $('resumen-alternar-total').textContent = total;
     medir();
-    pintarReemplazo();
   }
 
   function leerFormulario() {
@@ -1256,7 +1257,7 @@
 
   // Números de los pedidos que quizá sí llegaron, del más viejo al más nuevo: la tienda sabrá que el siguiente los
   // reemplaza. Quedan un día en el dispositivo (solo los números, ningún dato personal) y los comparten todas las
-  // pestañas: cuando una confirma la compra, ya no hay dudas en ninguna
+  // pestañas: cuando una confirma la compra, ya no hay dudas en ninguna. enCamino es el que se está enviando
   function pedidosEnDuda() {
     const nota = dudasSinGuardar || leerGuardado('localStorage', CLAVE_EN_DUDA);
     const vale = esObjeto(nota) && Array.isArray(nota.numeros) && Date.now() - nota.hora < UN_DIA;
@@ -1267,10 +1268,19 @@
     return pedidosEnDuda().filter(function (otro) { return otro !== numero; });
   }
 
-  function anotarDudas(numeros) {
-    const nota = { numeros: numeros, hora: Date.now() };
+  function anotarDudas(numeros, enCamino) {
+    const nota = { numeros: numeros, hora: Date.now(), enCamino: enCamino || '' };
     if (!numeros.length) borrarGuardado('localStorage', CLAVE_EN_DUDA);
     dudasSinGuardar = !numeros.length || guardar('localStorage', CLAVE_EN_DUDA, nota) ? null : nota;
+  }
+
+  // Milisegundos que faltan para saber si llegó el pedido que otra pestaña está enviando (0 = ninguna envía). Dos a la
+  // vez confundirían a la tienda: si el primero llega, lo de este carrito ya está pedido
+  function esperaPorOtraPestana() {
+    const nota = leerGuardado('localStorage', CLAVE_EN_DUDA);
+    if (!esObjeto(nota) || !nota.enCamino || (pendiente && pendiente.pedido.numero === nota.enCamino)) return 0;
+    const falta = nota.hora + ESPERA_MAXIMA - Date.now();
+    return falta > 0 && falta <= ESPERA_MAXIMA ? falta : 0;
   }
 
   // La tienda solo entregará el pedido nuevo: el cliente debe saberlo antes de confirmarlo y al final
@@ -1288,9 +1298,11 @@
     $(id).hidden = !numeros.length;
   }
 
-  // El bloque de error habla del pedido en duda; si no está a la vista, el que se va a confirmar es otro
+  // El bloque de error habla del pedido en duda; si no está a la vista, el que se va a confirmar es otro. Salvo que todo
+  // vuelva a estar como en el intento anterior: va con su mismo número y no se reemplaza a sí mismo
   function pintarReemplazo() {
-    const numeros = enviando || !$('error-envio').hidden ? [] : pedidosEnDuda();
+    let numeros = enviando || !$('error-envio').hidden ? [] : pedidosEnDuda();
+    if (numeros.length && esElPendiente(pedidoActual())) numeros = otrosEnDuda(pendiente.pedido.numero);
     escribirReemplazo('aviso-reemplazo', numeros,
       ', que quizá ya nos ' + (numeros.length > 1 ? 'llegaron' : 'llegó') + '. Te entregaremos solo el nuevo.');
   }
@@ -1302,10 +1314,10 @@
       { icono: 'error', accion: vista === 'pagar' ? '' : 'Revisar pedido', ruta: '#/pagar', duracion: 12000 });
   }
 
-  function anotarPendiente(pedido, dudoso) {
-    pendiente = { pedido: pedido, dudoso: dudoso, hora: Date.now() };
+  function anotarPendiente(pedido, dudoso, enCamino) {
+    anotarDudas(otrosEnDuda(pedido.numero).concat(dudoso ? pedido.numero : []), enCamino ? pedido.numero : '');
+    pendiente = { pedido: pedido, dudoso: dudoso, hora: Date.now(), dudas: dudasSinGuardar };
     guardar('sessionStorage', CLAVE_PENDIENTE, pendiente);
-    anotarDudas(otrosEnDuda(pedido.numero).concat(dudoso ? pedido.numero : []));
   }
 
   // ¿Es el pedido que aún no se confirma, con el mismo carrito y los mismos datos? Entonces conserva su número. Ya no
@@ -1324,13 +1336,15 @@
       Array.isArray(valor.lineas) && valor.lineas.every(esObjeto);
   }
 
-  // El aviso de error (y sus enlaces de WhatsApp y correo) solo vale para el pedido que falló:
-  // si el cliente cambia el carrito o sus datos, se retira y vuelve a confirmar.
-  function ocultarErrorSiCambio() {
-    if ($('error-envio').hidden) return;
-    const datos = N.validarDatosCliente(leerFormulario(), departamentos).datos;
-    if (esElPendiente(armarPedido(datos))) return;
-    $('error-envio').hidden = true;
+  // El pedido con lo que hay ahora en el carrito y en el formulario
+  function pedidoActual() {
+    return armarPedido(N.validarDatosCliente(leerFormulario(), departamentos).datos);
+  }
+
+  // El bloque de error (con sus enlaces de WhatsApp y correo) solo vale para el pedido que falló: si el cliente cambia
+  // el carrito o sus datos, o si pasó un día, se retira y vuelve a confirmar. La nota del reemplazo depende de lo mismo
+  function revisarPendiente() {
+    if (!$('error-envio').hidden && !esElPendiente(pedidoActual())) $('error-envio').hidden = true;
     pintarReemplazo();
   }
 
@@ -1371,6 +1385,10 @@
       avisar('Tu carrito está vacío', { icono: 'info' });
       return;
     }
+    if (esperaPorOtraPestana()) {
+      avisar('Otra pestaña está enviando tu pedido. Espera unos segundos.', { icono: 'info' });
+      return;
+    }
     const repetido = esElPendiente(pedido);
     if (repetido) pedido = pendiente.pedido;
     const dudoso = repetido && pendiente.dudoso;
@@ -1378,7 +1396,7 @@
     const envio = N.construirEnvio(pedido, config.pedidos);
     guardarBorrador();
     // Mientras va en camino queda como dudoso: si se cierra la página, nadie sabrá si llegó
-    anotarPendiente(pedido, dudoso || envio.modo === 'real');
+    anotarPendiente(pedido, dudoso || envio.modo === 'real', envio.modo === 'real');
 
     if (envio.modo === 'error') {
       mostrarErrorEnvio('configuracion', envio.mensaje);
@@ -1398,7 +1416,7 @@
         confirmarPedido(pedido, false, enviado);
         return;
       }
-      if (!dudoso && resultado.motivo !== 'sin-respuesta') anotarPendiente(pedido, false); // es seguro que no llegó
+      anotarPendiente(pedido, dudoso || resultado.motivo === 'sin-respuesta'); // con otra respuesta es seguro que no llegó
       mostrarErrorEnvio(resultado.motivo);
     });
   }
@@ -1504,7 +1522,7 @@
 
   function mostrarErrorEnvio(motivo, detalle) {
     pintarErrorEnvio(motivo, detalle);
-    ocultarErrorSiCambio(); // el carrito pudo cambiar mientras se enviaba
+    revisarPendiente(); // el carrito pudo cambiar mientras se enviaba
     if (!carrito.length) { // el cliente lo vació: ya no hay nada que confirmar
       if (vista === 'pagar') reemplazarRuta('#/');
       avisar($('error-envio-titulo').textContent, { icono: 'error', duracion: 10000 });
@@ -1558,12 +1576,14 @@
     const guardado = leerGuardado('sessionStorage', CLAVE_PENDIENTE);
     if (esObjeto(guardado) && esPedido(guardado.pedido)) {
       pendiente = { pedido: guardado.pedido, dudoso: guardado.dudoso === true, hora: guardado.hora };
-      if (pendiente.dudoso) {
-        pintarErrorEnvio('sin-respuesta');
-        ocultarErrorSiCambio();
-        errorSinVer = !$('error-envio').hidden;
-      }
+      dudasSinGuardar = guardado.dudas || null;
+      if (pendiente.dudoso) pintarErrorEnvio('sin-respuesta');
     }
+    revisarPendiente();
+    errorSinVer = !$('error-envio').hidden;
+    // Un pedido en duda se olvida en un día, también si la tienda sigue abierta
+    document.addEventListener('visibilitychange', revisarPendiente);
+    window.setInterval(revisarPendiente, 60000);
 
     formulario.addEventListener('submit', function (evento) {
       evento.preventDefault();
@@ -1575,7 +1595,11 @@
       evento.preventDefault();
       enfocarCampo(NOMBRES_CAMPOS[NOMBRES_CAMPOS.indexOf(evento.target.id) + 1]);
     });
-    $('reintentar').addEventListener('click', enviarPedido);
+    $('reintentar').addEventListener('click', function () {
+      revisarPendiente();
+      if ($('error-envio').hidden) senalarErrorEnvio(); // ya no iría con el mismo número: que lo confirme de nuevo
+      else enviarPedido();
+    });
     $('copiar-pedido').addEventListener('click', function () {
       copiarTexto(N.textoPedido(pendiente.pedido)).then(function (copiado) {
         enfocar($('copiar-pedido'));
@@ -1592,7 +1616,7 @@
       revisarCampo(campo, evento.type === 'input');
       if (campo === 'departamento' && erroresVisibles.ciudad) revisarCampo('ciudad', false);
       pintarAyuda(campo); // al final: su anuncio importa más que la cuenta de errores
-      ocultarErrorSiCambio();
+      revisarPendiente();
     };
     formulario.addEventListener('input', alEscribir);
     formulario.addEventListener('change', alEscribir);
@@ -1843,7 +1867,7 @@
   // Lista lo que el dueño escribió mal en productos.js y configuracion.js. Sale mientras la tienda está en
   // demostración (todavía no hay clientes) y siempre que se abre con ?revisar, que además prueba las fotos.
   function revisarTienda(avisos, pedidos) {
-    const pintar = function (todos) {
+    const pintar = function (todos, probando) {
       const lista = $('revision-lista');
       vaciar(lista);
       todos.forEach(function (aviso) {
@@ -1851,17 +1875,23 @@
         item.textContent = aviso;
         lista.appendChild(item);
       });
-      $('revision-titulo').textContent = todos.length
-        ? 'Revisa ' + plural(todos.length, 'detalle', 'detalles') + ' de tu tienda' : 'Todo en orden';
+      let titulo = todos.length ? 'Revisa ' + plural(todos.length, 'detalle', 'detalles') + ' de tu tienda' : 'Todo en orden';
+      if (probando) titulo = 'Revisando tus fotos…';
+      $('revision-titulo').textContent = titulo;
       $('revision-resumen').textContent = plural(productos.length, 'producto', 'productos') + ' en ' +
         plural(categorias.length, 'categoría', 'categorías') + '. ' + (pedidos.estado === 'lista'
-        ? 'Los pedidos se envían de verdad: haz uno de prueba para confirmar que te llegan.' : 'Los pedidos todavía no se envían.');
+        ? 'Los pedidos se envían de verdad: haz uno de prueba para confirmar que te llegan.' : 'Los pedidos todavía no se envían.') +
+        (REVISAR ? ' Este recuadro es solo para ti: a tus clientes mándales la dirección sin «?revisar».' : '');
       $('revision').hidden = false;
     };
     if (pedidos.estado === 'error') avisos.unshift('Los pedidos no se pueden enviar: ' + pedidos.mensaje);
     avisos.forEach(function (aviso) { console.warn('[Kbal] ' + aviso); });
-    if (REVISAR) probarFotos(function (fallidas) { pintar(avisos.concat(fallidas)); });
-    else if (pedidos.estado === 'demo' && avisos.length) pintar(avisos);
+    if (REVISAR) {
+      pintar(avisos, true); // las fotos tardan; lo demás ya se sabe
+      probarFotos(function (fallidas) { pintar(avisos.concat(fallidas)); });
+    } else if (pedidos.estado === 'demo' && avisos.length) {
+      pintar(avisos);
+    }
   }
 
   function probarFotos(terminar) {
@@ -1994,10 +2024,10 @@
 
     const carritoGuardado = leerGuardado('localStorage', CLAVE_CARRITO);
     const avisos = cargarProductos();
+    prepararCatalogo(); // va antes que prepararPagina: la búsqueda pendiente se hace antes de mirar qué se tocó
     prepararPagina();
     prepararDialogo($('ventana-producto'));
     prepararDialogo($('panel-carrito'));
-    prepararCatalogo();
     prepararVentanaProducto();
     prepararCarrito();
     prepararPago();
@@ -2040,10 +2070,9 @@
     aplicarRuta('inicio');
     if (escrito && vista === 'catalogo' && !dialogoActivo) buscar(escrito);
     avisarPerdidos(carritoGuardado);
-    // Si el pedido en duda no es de esta pestaña, quizá otra lo está enviando todavía: se le da tiempo de terminar
-    const anotado = leerGuardado('localStorage', CLAVE_EN_DUDA);
-    const falta = !pendiente && esObjeto(anotado) ? anotado.hora + ESPERA_MAXIMA - Date.now() : 0;
-    if (falta > 0) window.setTimeout(recordarDuda, falta);
+    // Si otra pestaña está enviando el pedido, se le da tiempo de terminar
+    const falta = esperaPorOtraPestana();
+    if (falta) window.setTimeout(recordarDuda, falta);
     else recordarDuda();
   }
 

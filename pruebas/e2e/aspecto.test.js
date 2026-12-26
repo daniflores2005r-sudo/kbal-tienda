@@ -240,6 +240,19 @@ prueba('«Quitar» termina donde termina el precio, sin salirse del panel', { co
   }
 });
 
+prueba('en la pantalla más angosta (un teléfono con la letra muy grande) «Quitar» se ve completo', { config: TIENDA_LISTA, carrito: CARRITO }, async (t) => {
+  await t.abrir('#/carrito');
+  await visible(t.panel);
+  for (const ancho of [240, 260, 280, 300]) {
+    await tamano(t, ancho, 600);
+    for (const linea of await t.lineas.all()) {
+      const { derecha } = await cajaTexto(t.el('linea-quitar', linea));
+      assert.ok(derecha <= ancho, 'a ' + ancho + ' px, «Quitar» termina en ' + Math.round(derecha));
+    }
+    assert.equal(await t.panel.evaluate((p) => p.scrollWidth - p.clientWidth), 0, 'a ' + ancho + ' px el panel no se desliza de lado');
+  }
+});
+
 prueba('el recuadro del carrito vacío empieza donde empieza el título', async (t) => {
   await t.abrir('#/carrito');
   await visible(t.panel);

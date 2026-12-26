@@ -1537,11 +1537,50 @@ describe('3. Catálogo', () => {
       assert.strictEqual(r.productos[0].categoria, 'oficina');
     });
 
-    it('si el id lleva un espacio de más, el aviso lo deja ver', () => {
-      const r = N.prepararCatalogo([conCambios({ id: 'taza ' })], crearCategoriasCrudas());
-      assert.deepStrictEqual(r.productos, []);
-      assert.match(r.avisos[0], /"taza "/);
-    });
+    // El aviso dice cómo se escribe: quien vende no tiene por qué saber que la tilde o la ñ son el problema
+    for (const [id, escrito, corregido] of [
+      ['taza ', '"taza "', '"taza"'],
+      ['Gorra Negra', '"Gorra Negra"', '"gorra-negra"'],
+      ['muñeca-año-1', '"muñeca-año-1"', '"muneca-ano-1"'],
+      ['lámpara_luna', '"lámpara_luna"', '"lampara-luna"'],
+      [123, 'su id 123 ', '"123"'],
+      ['¡!', '"¡!"', '"taza-roja-2"'],
+      ['', '""', '"taza-roja-2"'],
+      ['X'.repeat(90), '"' + 'X'.repeat(40) + '"', '"' + 'x'.repeat(40) + '"'],
+    ]) {
+      it(`id ${mostrar(id)}: el aviso muestra lo escrito y propone ${corregido}`, () => {
+        const r = N.prepararCatalogo([conCambios({ id })], crearCategoriasCrudas());
+        assert.deepStrictEqual(r.productos, []);
+        assert.equal(r.avisos.length, 1, mostrar(r.avisos));
+        assert.ok(r.avisos[0].includes(escrito), r.avisos[0]);
+        assert.ok(r.avisos[0].includes((corregido === '"taza-roja-2"' ? 'Por ejemplo: ' : 'Escríbelo así: ') + corregido + '.'), r.avisos[0]);
+        const segundo = N.prepararCatalogo([conCambios({ id: JSON.parse(corregido) })], crearCategoriasCrudas());
+        assert.deepStrictEqual([ids(segundo.productos), segundo.avisos], [[JSON.parse(corregido)], []], 'lo que propone sirve');
+      });
+    }
+
+    for (const [categoria, dice] of [
+      ['Tecnología', 'Escríbela así: "tecnologia".'], ['tecnología', 'Escríbela así: "tecnologia".'], ['OFICINA', 'Escríbela así: "oficina".'],
+      ['Artículos de oficina', 'Escríbela así: "oficina".'], ['ropa y accesorios', 'Escríbela así: "ropa-accesorios".'],
+      ['jardineria', '"jardineria" no existe en la lista de categorías; se omitió.'], ['', 'le falta el dato categoria'], [null, 'le falta el dato categoria'],
+    ]) {
+      it(`categoría ${mostrar(categoria)}: el aviso dice «${dice}»`, () => {
+        const r = N.prepararCatalogo([conCambios({ categoria })], crearCategoriasCrudas());
+        assert.equal(r.avisos.length, 1, mostrar(r.avisos));
+        assert.ok(r.avisos[0].includes(dice), r.avisos[0]);
+      });
+    }
+
+    for (const [dato, dice] of [
+      ['categoría', 'Escríbelo así: categoria'], ['Categoria', 'Escríbelo así: categoria'], ['descripción', 'Escríbelo así: descripcion'],
+      ['precioanterior', 'Escríbelo así: precioAnterior'], ['disponble', 'va sin tildes y las mayúsculas también cuentan'], ['ñ', 'va sin tildes'],
+    ]) {
+      it(`el dato «${dato}» no existe: el aviso dice «${dice}»`, () => {
+        const r = N.prepararCatalogo([conCambios({ [dato]: 'oficina' })], crearCategoriasCrudas());
+        assert.equal(r.avisos.length, 1, mostrar(r.avisos));
+        assert.ok(r.avisos[0].includes(JSON.stringify(dato)) && r.avisos[0].includes(dice), r.avisos[0]);
+      });
+    }
 
     for (const id of ['a', '7', 'a1-b2-c3', 'mat-yoga', '100-natural', 'constructor', 'valueof', 'x-1-y']) {
       it(`acepta el id ${mostrar(id)}`, () => {
@@ -4680,17 +4719,17 @@ describe('8. Datos de la tienda', () => {
       it(`${mostrar(config)} → ningún aviso`, () => igual(N.revisarConfiguracion(config), []));
     }
 
-    for (const [nombre, config] of [
-      ['nombretienda', { nombretienda: 'Mi tienda' }],
-      ['Lema', Object.assign({}, COMPLETA, { Lema: 'Hola' })],
-      ['Correo', { pedidos: { Correo: 'yo@tienda.com' } }],
-      ['whatsap', { contacto: { whatsap: '71234567' } }],
+    for (const [nombre, config, dice] of [
+      ['nombretienda', { nombretienda: 'Mi tienda' }, 'Escríbelo así: nombreTienda'],
+      ['Lema', Object.assign({}, COMPLETA, { Lema: 'Hola' }), 'Escríbelo así: lema'],
+      ['Correo', { pedidos: { Correo: 'yo@tienda.com' } }, 'Escríbelo así: correo'],
+      ['whatsap', { contacto: { whatsap: '71234567' } }, 'Revisa cómo se escribe'],
     ]) {
-      it(`un dato con otro nombre (${nombre}) → un aviso que lo nombra`, () => {
+      it(`un dato con otro nombre (${nombre}) → un aviso que lo nombra y dice «${dice}»`, () => {
         const avisos = N.revisarConfiguracion(config);
         assert.equal(avisos.length, 1, mostrar(avisos));
         comprobarMensaje(avisos[0], 'aviso');
-        assert.ok(avisos[0].includes('configuracion.js') && avisos[0].includes(`"${nombre}"`), avisos[0]);
+        assert.ok(avisos[0].includes('configuracion.js') && avisos[0].includes(`"${nombre}"`) && avisos[0].includes(dice), avisos[0]);
       });
     }
 

@@ -419,6 +419,22 @@ prueba('en una tienda que ya vende, los clientes no ven los avisos del dueño; c
   });
 });
 
+prueba('con ?revisar el dueño ve enseguida lo que ya se sabe; las fotos, cuando terminan de probarse', {
+  config: { pedidos: FORMSUBMIT, contacto: { whatsapp: '5037123456' } }, tolerar: [/lenta/],
+  catalogo: PRODUCTOS.slice(0, 2).concat({ id: 'pesada', nombre: 'Foto pesada', categoria: 'hogar', precio: 5, imagen: 'imagenes/lenta.jpg' })
+}, async (t) => {
+  let soltar;
+  const espera = new Promise((listo) => { soltar = listo; });
+  await t.contexto.route(/lenta/, async (r) => { await espera; await r.fulfill({ status: 404, body: '' }); });
+  await t.abrir('?revisar');
+  await contiene(t.el('revision'), 'Revisando tus fotos…');
+  await contiene(t.el('revision'), 'WhatsApp "5037123456"');
+  await contiene(t.el('revision'), 'Este recuadro es solo para ti: a tus clientes mándales la dirección sin «?revisar».');
+  assert.equal(await t.el('revision').getByRole('listitem').count(), 1);
+  soltar();
+  await revisionDice(t, [/WhatsApp "5037123456"/, /«Foto pesada»: imagenes\/lenta\.jpg/]);
+});
+
 prueba('con ?revisar el catálogo publicado está «Todo en orden» y abren todas sus fotos', { config: 'real', catalogo: 'real', pantalla: ESCRITORIO }, async (t) => {
   const fotos = new Set();
   t.pagina.on('requestfinished', (p) => { if (/imagenes\/productos\//.test(p.url())) fotos.add(p.url()); });

@@ -1,7 +1,7 @@
 'use strict';
 /* Catálogo: productos, categorías, orden, búsqueda y contenido fijo de la portada. */
 const {
-  N, assert, prueba, hasta, limpio, visible, oculto, texto, textoEs, contiene, tieneFoco,
+  N, assert, prueba, hasta, limpio, visible, oculto, texto, textoEs, contiene, tieneFoco, enfocado,
   REAL, PRUEBA, PRODUCTOS, CATEGORIAS, FORMSUBMIT, ESCRITORIO, producto
 } = require('./ayudantes.js');
 
@@ -182,6 +182,26 @@ prueba('«Borrar búsqueda» aparece al escribir y devuelve todo el catálogo', 
   await oculto(t.el('borrar-busqueda'));
 });
 
+[
+  ['un teléfono', { width: 390, height: 844 }],
+  ['un teléfono girado', { width: 844, height: 390 }],
+  ['una computadora con zoom al 200 %', { width: 683, height: 384 }]
+].forEach(([donde, pantalla]) => {
+  prueba('en ' + donde + ' los resultados de la búsqueda quedan a la vista', { pantalla: pantalla }, async (t) => {
+    await t.abrir();
+    await visible(t.fichas.first());
+    await t.buscar('gorra');
+    await t.muestraProductos([producto('gorra-agotada')]);
+    await hasta(async () => {
+      const cabecera = await t.pagina.locator('#cabecera-barra').boundingBox();
+      const conteo = await t.el('contador-resultados').boundingBox();
+      const ficha = await t.fichas.first().boundingBox();
+      assert.ok(conteo.y >= cabecera.y + cabecera.height, 'la cabecera no tapa el conteo, que empieza en ' + conteo.y);
+      assert.ok(ficha.y < pantalla.height * 0.6, 'la primera ficha empieza en ' + ficha.y + ' de ' + pantalla.height);
+    });
+  });
+});
+
 prueba('Enter en el buscador cierra el teclado y no recarga la página', async (t) => {
   await t.abrir();
   await t.pagina.evaluate(() => { window.marcaDePrueba = 1; });
@@ -357,6 +377,18 @@ async function bajar(t, y) {
   await alturaEs(t, y);
 }
 
+prueba('la ✕ del buscador borra lo escrito sin mandar la página hasta arriba', { catalogo: LARGO }, async (t) => {
+  await t.abrir();
+  await t.buscar('espejo');
+  await t.muestraProductos(filtrar({ busqueda: 'espejo' }, DEL_LARGO));
+  const resultados = await altura(t);
+  assert.ok(resultados > 100, 'la búsqueda bajó hasta los resultados');
+  await t.el('borrar-busqueda').tap();
+  await t.muestraProductos(filtrar({}, DEL_LARGO));
+  await enfocado(t.control('buscador'));
+  await alturaEs(t, resultados);
+});
+
 prueba('«atrás» quita la búsqueda sin salir de la tienda y «adelante» la repone', async (t) => {
   await t.pagina.goto(t.base + OTRA_PAGINA);
   await t.abrir();
@@ -521,6 +553,16 @@ prueba('si toca el carrito apenas termina de escribir, se abre y al cerrarlo la 
 prueba('si toca una categoría apenas termina de escribir, se aplican las dos cosas', { reloj: true }, async (t) => {
   await t.abrir();
   await visible(t.fichas.first());
+  await t.control('buscador').fill('ca');
+  await t.el('categoria-tecnologia').click();
+  await t.pagina.clock.runFor(1000);
+  await t.rutaEs('#/categoria/tecnologia');
+  await t.muestraProductos(filtrar({ busqueda: 'ca', categoria: 'tecnologia' }));
+});
+
+prueba('si toca la categoría en la que ya estaba apenas termina de escribir, busca dentro de ella', { reloj: true }, async (t) => {
+  await t.abrir('#/categoria/tecnologia');
+  await t.muestraProductos(filtrar({ categoria: 'tecnologia' }));
   await t.control('buscador').fill('ca');
   await t.el('categoria-tecnologia').click();
   await t.pagina.clock.runFor(1000);

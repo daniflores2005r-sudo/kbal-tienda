@@ -1101,6 +1101,7 @@ abbr[title] {
   max-width: 30rem;
   min-height: 3.25rem;
   padding: var(--e-1) var(--e-1) var(--e-1) var(--e-4);
+  border: 1px solid rgb(255 255 255 / 0.3); /* sobre el pie, del mismo color, el aviso no se distinguiría */
   border-radius: var(--radio-m);
   background: var(--tinta);
   box-shadow: var(--sombra-media);
@@ -2654,6 +2655,7 @@ abbr[title] {
 
 .carrito__controles {
   display: flex;
+  flex-wrap: wrap;
   grid-area: controles;
   gap: var(--e-2);
   align-items: center;
