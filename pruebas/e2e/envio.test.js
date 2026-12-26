@@ -662,6 +662,17 @@ prueba('un pedido en duda y el carrito ya es otro: al recargar en el pago, un av
   await oculto(aviso.getByText('Revisar pedido')); // ya está ahí
 });
 
+prueba('al confirmarse el pedido se va el aviso del anterior: no debe contradecir a «Recibimos tu pedido»', con(FORMSUBMIT, [ABORTAR, EXITO]), async (t) => {
+  await t.pedir();
+  await muestraFallo(t, DUDA);
+  await sumarUnMouse(t);
+  await t.pagina.reload();
+  await visible(t.aviso('No sabemos si tu último pedido llegó a la tienda'));
+  await t.confirmar();
+  await t.muestraGracias();
+  assert.equal(await t.el('aviso').count(), 0, 'no quedan avisos en la confirmación');
+});
+
 ['#/', '#/producto/mouse', '#/carrito'].forEach((ruta) => {
   prueba('si recarga en ' + ruta + ' con un pedido en camino, un aviso lo lleva a revisarlo', con(FORMSUBMIT, RETENER), async (t) => {
     await t.pedir();

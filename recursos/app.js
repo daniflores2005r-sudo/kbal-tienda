@@ -1461,6 +1461,7 @@
     limpiarErrores();
     $('error-envio').hidden = true;
     cambiarCarrito(restante);
+    vaciar($('avisos')); // «No sabemos si tu último pedido llegó» o «Agregado al carrito» ya no valen
     $('voz').textContent = demo ? 'Pedido de prueba listo' : 'Recibimos tu pedido';
 
     // Reemplaza la entrada del historial: «atrás» no regresa al formulario enviado
