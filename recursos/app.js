@@ -1452,17 +1452,14 @@
     return new Promise(function (terminar) {
       const control = typeof AbortController === 'function' ? new AbortController() : null;
       const sinRed = navigator.onLine === false;
-      const inicio = Date.now();
-      const vencer = function () {
-        terminar({ ok: false, motivo: 'sin-respuesta' });
-        if (control) control.abort();
-      };
-      // El celular detiene la página si el cliente se va a otra app. Al volver, este reloj suena (tarde) antes de que se
-      // atienda la respuesta que llegó entretanto: se le da un momento
+      // El celular detiene la página si el cliente se va a otra app. Al volver, el reloj suena antes de que se atienda la
+      // respuesta que llegó entretanto; por eso la espera tiene dos partes, y la segunda da tiempo de atenderla
       let reloj = window.setTimeout(function () {
-        if (Date.now() - inicio < ESPERA_MAXIMA + 1000) vencer();
-        else reloj = window.setTimeout(vencer, 2000);
-      }, ESPERA_MAXIMA);
+        reloj = window.setTimeout(function () {
+          terminar({ ok: false, motivo: 'sin-respuesta' });
+          if (control) control.abort();
+        }, 2000);
+      }, ESPERA_MAXIMA - 2000);
       const opciones = Object.assign({}, envio.opciones);
       if (control) opciones.signal = control.signal;
       // Con keepalive el pedido sigue su camino aunque se cierre la página. Tiene un límite de 64 KB, y los

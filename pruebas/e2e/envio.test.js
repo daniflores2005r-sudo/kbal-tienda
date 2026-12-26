@@ -956,13 +956,12 @@ prueba('si la pestaña que enviaba el pedido se cerró, la otra puede mandarlo a
   assert.equal((await t.servicio.llegaron(2)).cuerpo['Reemplaza al pedido'], primero);
 });
 
-// El cliente confirma y se va a otra app: el celular detiene la página y, al volver, el reloj de la espera suena antes de
+// El cliente confirma y se va a otra app: el celular detiene la página y, al volver, los relojes vencidos suenan antes de
 // que se atienda la respuesta que llegó entretanto
 async function volverDeOtraApp(t) {
   await t.pedir();
   await t.servicio.llegaron(1);
-  await t.contexto.clock.setSystemTime(await t.pagina.evaluate(() => Date.now() + 25000));
-  await t.pagina.clock.runFor(20000);
+  await t.pagina.clock.fastForward(25000);
   await textoEs(t.el('confirmar-pedido'), 'Enviando pedido…');
 }
 
