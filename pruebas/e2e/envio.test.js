@@ -1,13 +1,14 @@
 'use strict';
 /* Envío del pedido: lo que recibe el dueño, confirmación, fallos, reintentos y modo demostración. */
 const {
-  N, assert, prueba, hasta, limpio, visible, oculto, texto, textoEs, contiene, PRUEBA,
+  N, assert, prueba, hasta, limpio, visible, oculto, texto, textoEs, contiene, enfocado, PRUEBA, SVG,
   CORREO_TIENDA, URL_PROPIA, FORMSUBMIT, WEB3FORMS, PERSONALIZADO, CLIENTE, CLIENTE_NORMALIZADO, CAMPOS, CARRITO,
   EXITO, EXITO_WEB3, ACTIVACION, ERROR_500, NO_JSON, ABORTAR, RETENER, ESCRITORIO
 } = require('./ayudantes.js');
 
 const NUMERO = /^KB-\d{6}-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}$/;
-const MENSAJE_FALLO = 'No pudimos enviar tu pedido. Revisa tu conexión e inténtalo de nuevo.';
+const FALLO = 'No pudimos enviar tu pedido.';     // seguro que no llegó
+const DUDA = 'No sabemos si tu pedido llegó.';    // quizá sí llegó
 const CON_WHATSAPP = { whatsapp: '50371234567', instagram: '', facebook: '', tiktok: '' };
 const con = (pedidos, respuestas, otros) => Object.assign({ carrito: CARRITO, config: { pedidos: pedidos }, respuestas: respuestas }, otros || {});
 
@@ -15,6 +16,22 @@ const con = (pedidos, respuestas, otros) => Object.assign({ carrito: CARRITO, co
 function pedidoEsperado(numero, fecha) {
   const pedido = N.crearPedido({ numero: numero, fecha: new Date(), cliente: CLIENTE_NORMALIZADO, carrito: CARRITO, productos: PRUEBA.productos, nombreTienda: 'Kbal' });
   return Object.assign(pedido, { fecha: fecha });
+}
+const mensajeDe = (enlace) => new URL(enlace).searchParams.get('text');
+/** El aviso de que el envío falló está a la vista, con ese título, y es lo que tiene el foco. */
+async function muestraFallo(t, titulo) {
+  await t.rutaEs('#/pagar');
+  await contiene(t.el('error-envio'), titulo);
+  await visible(t.el('error-envio'));
+  await enfocado(t.el('error-envio'));
+}
+/** Sale del formulario, cambia el carrito (un mouse más, $45.96) y vuelve a pagar. */
+async function sumarUnMouse(t) {
+  await t.ir('#/carrito');
+  await t.el('linea-mas', t.linea('mouse')).click();
+  await contiene(t.enPanel('carrito-total'), '$45.96');
+  await t.enPanel('carrito-finalizar').click();
+  await visible(t.el('vista-pagar'));
 }
 const fechaDe = (cuerpo) => cuerpo.Fecha.replace(' (hora de El Salvador)', '');
 
@@ -73,7 +90,7 @@ prueba('Web3Forms: manda la clave de acceso y todos los datos del pedido', con(W
   assert.equal(p.cuerpo.from_name, 'Kbal · Pedidos');
 });
 
-prueba('servidor propio: manda el pedido completo como texto plano y acepta una respuesta que no es JSON', con(PERSONALIZADO, { estado: 200, cuerpo: 'ok' }), async (t) => {
+prueba('servidor propio: manda el pedido completo como texto plano', con(PERSONALIZADO, { estado: 200, cuerpo: { ok: true } }), async (t) => {
   await t.pedir();
   await t.muestraGracias();
   const p = await t.servicio.llegaron(1);
@@ -89,6 +106,27 @@ prueba('servidor propio: manda el pedido completo como texto plano y acepta una 
   assert.equal(pedido.total, 3297);
   assert.equal(p.cuerpo.asunto, 'Nuevo pedido ' + pedido.numero + ' · Ana María Pérez Núñez · $32.97');
   assert.equal(p.cuerpo.texto, N.textoPedido(pedidoEsperado(pedido.numero, pedido.fecha)));
+});
+
+// Un servidor que falla puede contestar 200 con una página de error: sin un «sí» claro, el pedido no se da por recibido
+prueba('servidor propio: solo una confirmación clara cuenta como pedido recibido', con(PERSONALIZADO, [
+  { estado: 200, cuerpo: 'ok' },
+  { estado: 200, cuerpo: '<html>Exception: Service invoked too many times for one day: email</html>' },
+  { estado: 200, cuerpo: '' },
+  { estado: 200, cuerpo: { error: 'Cuota de correos agotada' } },
+  { estado: 200, cuerpo: { ok: 'false' } },
+  { estado: 200, cuerpo: { ok: true, success: false } },
+  { estado: 200, cuerpo: { success: 'true' } }
+]), async (t) => {
+  await t.pedir();
+  for (let n = 1; n <= 6; n++) {
+    await t.servicio.llegaron(n);
+    await muestraFallo(t, FALLO);
+    await t.contadorEs(3);
+    await t.el('reintentar').click();
+  }
+  await t.muestraGracias();
+  await t.servicio.llegaron(7);
 });
 
 prueba('sin indicaciones y con un solo producto, el pedido llega bien igual', {
@@ -207,21 +245,28 @@ prueba('mientras se envía, el botón queda ocupado y un doble clic o Enter no d
 
 // ---------------------------------------------------------------------------------------------- Fallos
 [
-  ['un error 500', FORMSUBMIT, ERROR_500],
-  ['una respuesta 200 que no es JSON', FORMSUBMIT, NO_JSON],
-  ['la conexión cortada', FORMSUBMIT, ABORTAR],
-  ['un rechazo de Web3Forms', WEB3FORMS, { estado: 400, cuerpo: { success: false, message: 'Invalid access key' } }],
-  ['un servidor propio que contesta ok: false', PERSONALIZADO, { estado: 200, cuerpo: { ok: false } }]
-].forEach(([caso, pedidos, respuesta]) => {
-  prueba('con ' + caso + ' lo dice y no se pierde ni el carrito ni lo escrito', con(pedidos, respuesta), async (t) => {
+  ['un error 500', FORMSUBMIT, ERROR_500, FALLO],
+  ['una respuesta 200 que no es JSON', FORMSUBMIT, NO_JSON, FALLO],
+  ['un rechazo de Web3Forms', WEB3FORMS, { estado: 400, cuerpo: { success: false, message: 'Invalid access key' } }, FALLO],
+  ['un servidor propio que contesta ok: false', PERSONALIZADO, { estado: 200, cuerpo: { ok: false } }, FALLO],
+  ['la conexión cortada', FORMSUBMIT, ABORTAR, DUDA]
+].forEach(([caso, pedidos, respuesta, titulo]) => {
+  prueba('con ' + caso + ' dice la verdad y no se pierde ni el carrito ni lo escrito', con(pedidos, respuesta), async (t) => {
     await t.pedir();
-    await visible(t.el('error-envio'));
-    await contiene(t.el('error-envio'), MENSAJE_FALLO);
-    assert.doesNotMatch(await texto(t.el('error-envio')), /activa el formulario/i);
+    await muestraFallo(t, titulo);
+    const { cuerpo } = await t.servicio.llegaron(1);
+    const aviso = await texto(t.el('error-envio'));
+    if (titulo === DUDA) {
+      assert.match(aviso, /mismo número/, 'reintentar no duplica el pedido');
+      assert.ok(aviso.includes('Número de pedido: ' + cuerpo.Pedido), aviso);
+      assert.ok(!aviso.includes(FALLO), 'no asegura que no llegó');
+    } else {
+      assert.doesNotMatch(aviso, /No sabemos|Número de pedido|mismo número/);
+    }
+    assert.match(aviso, /Tu carrito y tus datos siguen aquí/);
+    assert.doesNotMatch(aviso, /dueño/i);
     await visible(t.el('reintentar'));
     await visible(t.el('copiar-pedido'));
-    await t.servicio.llegaron(1);
-    await t.rutaEs('#/pagar');
     await t.contadorEs(3);
     assert.deepEqual(await t.carritoGuardado(), CARRITO);
     assert.equal(await t.campo('direccion').inputValue(), CLIENTE.direccion);
@@ -232,30 +277,70 @@ prueba('mientras se envía, el botón queda ocupado y un doble clic o Enter no d
   });
 });
 
-prueba('si el envío falla mientras el cliente mira otra cosa, se entera sin que el aviso tape los botones', con(FORMSUBMIT, RETENER), async (t) => {
+[
+  ['en el catálogo', async (t) => {
+    await t.el('vista-pagar').getByRole('link', { name: 'Seguir comprando' }).click();
+    await visible(t.el('vista-catalogo'));
+  }],
+  ['en la ventana de un producto', async (t) => { await t.ir('#/producto/mouse'); await visible(t.ventana); }],
+  ['con el carrito abierto', (t) => t.abrirCarrito()]
+].forEach(([donde, irse]) => {
+  prueba('si el envío falla cuando el cliente ya está ' + donde + ', la tienda lo lleva a su pedido', con(FORMSUBMIT, [RETENER, EXITO]), async (t) => {
+    await t.pedir();
+    await t.servicio.llegaron(1);
+    await irse(t);
+    t.servicio.liberar(ERROR_500);
+    await muestraFallo(t, FALLO);
+    await oculto(t.ventana);
+    await oculto(t.panel);
+    await oculto(t.el('vista-catalogo'));
+    assert.equal(await t.campo('direccion').inputValue(), CLIENTE.direccion);
+    await t.el('reintentar').click();
+    await t.muestraGracias();
+    await t.servicio.llegaron(2);
+  });
+});
+
+[
+  ['el cliente agregó otro producto', async (t) => { await t.ir('#/'); await t.agregar('crema'); }],
+  ['otra pestaña cambió el carrito', async (t) => {
+    await t.ir('#/producto/mouse');
+    await visible(t.ventana);
+    await (await t.otraPestana('#/')).agregar('crema');
+    await t.pagina.bringToFront();
+  }]
+].forEach(([caso, cambiar]) => {
+  prueba('si el envío falla y ' + caso + ', la tienda lo lleva a su pedido y un aviso pide confirmarlo de nuevo', con(FORMSUBMIT, RETENER), async (t) => {
+    await t.pedir();
+    await t.servicio.llegaron(1);
+    await cambiar(t);
+    await t.contadorEs(4);
+    t.servicio.liberar(ERROR_500);
+    await visible(t.el('vista-pagar'));
+    const aviso = t.aviso(FALLO + ' Revísalo y confírmalo de nuevo.');
+    await visible(aviso);
+    await oculto(t.el('error-envio')); // sus enlaces llevarían el pedido viejo
+    // Abrir una ventana retira los avisos de rutina, pero no este; y no tapa el botón
+    await t.ir('#/carrito');
+    await visible(t.panel);
+    await visible(aviso);
+    await hasta(async () => assert.ok(await t.enPanel('carrito-finalizar').evaluate((b) => {
+      const c = b.getBoundingClientRect();
+      return b.contains(document.elementFromPoint(c.x + c.width / 2, c.y + c.height / 2));
+    }), 'el aviso no tapa «Finalizar pedido»'));
+  });
+});
+
+prueba('si el envío falla y otra pestaña vació el carrito, vuelve al catálogo y lo dice', con(FORMSUBMIT, RETENER), async (t) => {
   await t.pedir();
   await t.servicio.llegaron(1);
-  await t.ir('#/producto/mouse');
-  await visible(t.ventana);
+  const otra = await t.otraPestana('#/carrito');
+  while (await otra.lineas.count()) await otra.lineas.first().locator('[data-prueba="linea-quitar"]').click();
+  await t.contadorEs(0);
   t.servicio.liberar(ERROR_500);
-  const aviso = t.aviso('No pudimos enviar tu pedido');
-  await visible(aviso);
-  const boton = t.enVentana('producto-agregar');
-  const cerrar = t.enVentana('producto-cerrar');
-  const libre = (control) => hasta(async () => assert.ok(await control.evaluate((b) => {
-    const c = b.getBoundingClientRect();
-    return b.contains(document.elementFromPoint(c.x + c.width / 2, c.y + c.height / 2));
-  }), 'el aviso no tapa ' + control));
-  await libre(boton);
-  await libre(cerrar);
-  // Abrir otra ventana retira los avisos de rutina, pero no este
-  await t.ir('#/carrito');
-  await visible(t.panel);
-  await visible(aviso);
-  await libre(t.enPanel('carrito-finalizar'));
-  await aviso.locator('a').click();
-  await visible(t.el('vista-pagar'));
-  await visible(t.el('error-envio'));
+  await visible(t.el('vista-catalogo'));
+  await contiene(t.aviso(FALLO), FALLO);
+  await oculto(t.aviso('confírmalo de nuevo'));
 });
 
 prueba('las alternativas llevan el texto completo del pedido: WhatsApp, correo y copiar', con(FORMSUBMIT, ERROR_500, {
@@ -309,6 +394,28 @@ prueba('si el destino es el código de FormSubmit y no un correo, no se ofrece �
   await visible(t.el('error-envio'));
   assert.equal((await t.servicio.llegaron(1)).url, 'https://formsubmit.co/ajax/a1b2c3d4e5');
   await oculto(t.el('enviar-correo'));
+});
+
+prueba('sin WhatsApp ni correo a la vista, el aviso dice por qué redes mandar el pedido copiado', {
+  carrito: CARRITO, respuestas: ERROR_500, config: {
+    pedidos: Object.assign({}, FORMSUBMIT, { correo: 'a1b2c3d4e5' }),
+    contacto: { whatsapp: '', instagram: '@kbal.sv', facebook: 'https://www.facebook.com/kbalsv', tiktok: '' }
+  }
+}, async (t) => {
+  await t.pedir();
+  await muestraFallo(t, FALLO);
+  const redes = t.el('error-envio-redes');
+  await contiene(redes, 'También puedes copiarlo y mandárnoslo por:');
+  assert.deepEqual(await redes.locator('a').evaluateAll((enlaces) => enlaces.map((a) => [a.textContent, a.href])),
+    [['Instagram', 'https://www.instagram.com/kbal.sv'], ['Facebook', 'https://www.facebook.com/kbalsv']]);
+});
+
+prueba('con WhatsApp configurado, el aviso de fallo no manda a las redes', con(PERSONALIZADO, ERROR_500, {
+  config: { pedidos: PERSONALIZADO, contacto: Object.assign({}, CON_WHATSAPP, { instagram: '@kbal.sv' }) }
+}), async (t) => {
+  await t.pedir();
+  await visible(t.el('enviar-whatsapp'));
+  await oculto(t.el('error-envio-redes'));
 });
 
 prueba('«Reintentar» vuelve a mandar el mismo pedido con el mismo número y termina bien', con(FORMSUBMIT, [ERROR_500, ABORTAR, EXITO]), async (t) => {
@@ -383,13 +490,12 @@ prueba('un segundo pedido en la misma pestaña empieza limpio y lleva otro núme
 
 prueba('si FormSubmit no está activado, lo explica al dueño y conserva el pedido', con(FORMSUBMIT, ACTIVACION), async (t) => {
   await t.pedir();
-  await contiene(t.el('error-envio'), 'Si eres el dueño de la tienda: revisa tu correo y activa el formulario de FormSubmit.');
-  await contiene(t.el('error-envio'), 'No pudimos enviar tu pedido');
+  await contiene(t.el('error-envio'), 'Si eres el dueño de la tienda, revisa tu correo y activa el formulario de FormSubmit.');
+  await muestraFallo(t, FALLO);
   await t.contadorEs(3);
-  await t.rutaEs('#/pagar');
 });
 
-prueba('si el servicio no contesta, a los 20 segundos se rinde y permite reintentar', con(FORMSUBMIT, [RETENER, EXITO], { reloj: true }), async (t) => {
+prueba('si el servicio no contesta, a los 20 segundos dice que no sabe si llegó y permite reintentar', con(FORMSUBMIT, [RETENER, EXITO], { reloj: true }), async (t) => {
   await t.pedir();
   await t.servicio.llegaron(1);
   await contiene(t.el('confirmar-pedido'), 'Enviando pedido…');
@@ -397,8 +503,8 @@ prueba('si el servicio no contesta, a los 20 segundos se rinde y permite reinten
   await contiene(t.el('confirmar-pedido'), 'Enviando pedido…');
   await oculto(t.el('error-envio'));
   await t.pagina.clock.runFor(2500);
-  await visible(t.el('error-envio'));
-  await contiene(t.el('error-envio'), MENSAJE_FALLO);
+  await muestraFallo(t, DUDA);
+  await contiene(t.el('error-envio'), 'Número de pedido: ' + t.servicio.peticiones[0].cuerpo.Pedido);
   await t.contadorEs(3);
   await t.el('reintentar').click();
   await t.muestraGracias();
@@ -411,7 +517,7 @@ prueba('sin internet lo dice y ofrece alternativas; al volver la conexión se pu
   await t.llenarFormulario();
   await t.contexto.setOffline(true);
   await t.confirmar();
-  await contiene(t.el('error-envio'), 'Parece que no tienes conexión a internet.');
+  await muestraFallo(t, FALLO + ' Parece que no tienes conexión a internet.');
   await visible(t.el('copiar-pedido'));
   await t.contadorEs(3);
   await t.contexto.setOffline(false);
@@ -421,23 +527,326 @@ prueba('sin internet lo dice y ofrece alternativas; al volver la conexión se pu
   assert.equal(ultima.cuerpo.Pedido, t.servicio.peticiones[0].cuerpo.Pedido);
 });
 
+// ---------------------------------------------------------------------------- Pedidos que quizá sí llegaron
+prueba('un pedido que quizá llegó sigue en duda aunque el reintento falle con una respuesta clara', con(FORMSUBMIT, [ABORTAR, ERROR_500, EXITO]), async (t) => {
+  await t.pedir();
+  await muestraFallo(t, DUDA);
+  const numero = (await t.servicio.llegaron(1)).cuerpo.Pedido;
+  await t.el('reintentar').click();
+  await t.servicio.llegaron(2);
+  await muestraFallo(t, DUDA);
+  await contiene(t.el('error-envio'), 'Número de pedido: ' + numero);
+  await t.pagina.reload();
+  await muestraFallo(t, DUDA);
+  await t.el('reintentar').click();
+  await t.muestraGracias();
+  assert.equal((await t.servicio.llegaron(3)).cuerpo.Pedido, numero);
+});
+
+[
+  ['recarga la página', (t) => t.pagina.reload()],
+  ['se va a otra página y vuelve', async (t) => {
+    await t.pagina.goto('about:blank');
+    await t.pagina.goBack({ waitUntil: 'domcontentloaded' });
+  }]
+].forEach(([caso, salir]) => {
+  prueba('si el cliente ' + caso + ' mientras se envía, la tienda le dice que no sabe si el pedido llegó', con(FORMSUBMIT, [RETENER, EXITO]), async (t) => {
+    await t.pedir();
+    const numero = (await t.servicio.llegaron(1)).cuerpo.Pedido;
+    await salir(t);
+    await muestraFallo(t, DUDA);
+    await contiene(t.el('error-envio'), 'Número de pedido: ' + numero);
+    await t.contadorEs(3);
+    assert.equal(await t.campo('direccion').inputValue(), CLIENTE.direccion);
+    await t.el('reintentar').click();
+    await t.muestraGracias();
+    assert.equal((await t.servicio.llegaron(2)).cuerpo.Pedido, numero, 'el mismo pedido, con su mismo número');
+    await t.pagina.reload();
+    await t.muestraGracias();
+    await oculto(t.aviso('No sabemos si tu último pedido llegó'));
+  });
+});
+
+prueba('si cierra la pestaña mientras se envía y abre la tienda en otra, se lo dice y el pedido nuevo reemplaza al anterior', con(FORMSUBMIT, [RETENER, EXITO], { reloj: true }), async (t) => {
+  await t.pedir();
+  const numero = (await t.servicio.llegaron(1)).cuerpo.Pedido;
+  await t.pagina.close();
+  const otra = await t.otraPestana('#/');
+  const anotado = await otra.pagina.evaluate(() => localStorage.getItem('kbal.pedidoEnDuda.v1'));
+  assert.deepEqual(Object.keys(JSON.parse(anotado)).sort(), ['hora', 'numeros'], 'en el dispositivo no queda ningún dato personal');
+  const aviso = otra.aviso('No sabemos si tu último pedido llegó a la tienda');
+  await otra.contadorEs(3);
+  await otra.pagina.clock.runFor(10000);
+  await oculto(aviso); // otra pestaña podría estar enviándolo todavía
+  await otra.pagina.clock.runFor(10000);
+  await visible(aviso);
+  await aviso.getByText('Revisar pedido').click();
+  await otra.llenarFormulario();
+  await otra.confirmar();
+  await otra.muestraGracias();
+  const { cuerpo } = await t.servicio.llegaron(2);
+  assert.notEqual(cuerpo.Pedido, numero);
+  assert.equal(cuerpo['Reemplaza al pedido'], numero);
+  assert.equal(await otra.pagina.evaluate(() => localStorage.getItem('kbal.pedidoEnDuda.v1')), null, 'ya no hay dudas');
+});
+
+prueba('la duda sobre un pedido dura un día en el dispositivo', con(FORMSUBMIT, EXITO), async (t) => {
+  const anotar = (horas) => t.pagina.evaluate((h) => localStorage.setItem('kbal.pedidoEnDuda.v1',
+    JSON.stringify({ numeros: 'KB-261225-ABCD', hora: Date.now() - h * 3600 * 1000 })), horas);
+  const aviso = t.aviso('No sabemos si tu último pedido llegó a la tienda');
+  await t.abrir();
+  await anotar(23);
+  await t.pagina.reload();
+  await visible(aviso);
+  await anotar(25);
+  await t.pagina.reload();
+  await t.contadorEs(3);
+  await oculto(aviso);
+  await t.pedir();
+  await t.muestraGracias();
+  assert.equal('Reemplaza al pedido' in (await t.servicio.llegaron(1)).cuerpo, false);
+});
+
+prueba('un pedido en duda y el carrito ya es otro: al recargar en el pago, un aviso lo recuerda', con(FORMSUBMIT, ABORTAR), async (t) => {
+  await t.pedir();
+  await muestraFallo(t, DUDA);
+  await sumarUnMouse(t);
+  await t.pagina.reload();
+  await visible(t.el('vista-pagar'));
+  await oculto(t.el('error-envio'));
+  const aviso = t.aviso('No sabemos si tu último pedido llegó a la tienda');
+  await visible(aviso);
+  await oculto(aviso.getByText('Revisar pedido')); // ya está ahí
+});
+
+['#/', '#/producto/mouse', '#/carrito'].forEach((ruta) => {
+  prueba('si recarga en ' + ruta + ' con un pedido en camino, un aviso lo lleva a revisarlo', con(FORMSUBMIT, RETENER), async (t) => {
+    await t.pedir();
+    await t.servicio.llegaron(1);
+    await t.ir(ruta);
+    await visible(t.el('vista-catalogo'));
+    await t.pagina.reload();
+    const aviso = t.aviso('No sabemos si tu último pedido llegó a la tienda');
+    await visible(aviso);
+    await aviso.getByText('Revisar pedido').click();
+    await muestraFallo(t, DUDA);
+  });
+});
+
+prueba('tras un fallo claro, recargar no siembra dudas y el pedido corregido no reemplaza a ninguno', con(FORMSUBMIT, [ERROR_500, EXITO], {
+  config: { pedidos: FORMSUBMIT, contacto: CON_WHATSAPP }
+}), async (t) => {
+  await t.pedir();
+  await muestraFallo(t, FALLO);
+  await t.pagina.reload();
+  await visible(t.el('vista-pagar'));
+  await oculto(t.el('error-envio'));
+  await oculto(t.aviso('No sabemos si tu último pedido llegó'));
+  await sumarUnMouse(t);
+  await t.confirmar();
+  await t.muestraGracias();
+  await t.servicio.llegaron(2);
+  t.servicio.peticiones.forEach((p) => assert.doesNotMatch(p.texto, /Reemplaza/i));
+});
+
+[
+  ['el carrito', sumarUnMouse],
+  ['un dato', (t) => t.campo('direccion').fill('Colonia Médica, casa 9')]
+].forEach(([caso, cambiar]) => {
+  prueba('si cambia ' + caso + ' después de un pedido en duda, el dueño sabe cuál reemplaza', con(FORMSUBMIT, [ABORTAR, ERROR_500, EXITO], {
+    config: { pedidos: FORMSUBMIT, contacto: CON_WHATSAPP }, contexto: { permissions: ['clipboard-read', 'clipboard-write'] }
+  }), async (t) => {
+    await t.pedir();
+    await muestraFallo(t, DUDA);
+    const primero = (await t.servicio.llegaron(1)).cuerpo;
+    assert.ok(!('Reemplaza al pedido' in primero));
+    assert.doesNotMatch(mensajeDe(await t.el('enviar-whatsapp').getAttribute('href')), /Reemplaza/);
+    await cambiar(t);
+    await oculto(t.el('error-envio')); // sus enlaces llevan el pedido anterior
+    await t.confirmar();
+    const segundo = (await t.servicio.llegaron(2)).cuerpo;
+    assert.match(segundo.Pedido, NUMERO);
+    assert.notEqual(segundo.Pedido, primero.Pedido);
+    assert.equal(segundo['Reemplaza al pedido'], primero.Pedido);
+    const claves = Object.keys(segundo);
+    assert.equal(claves.indexOf('Reemplaza al pedido'), claves.indexOf('Pedido') + 1, 'se ve junto al número');
+    // Lo mismo si lo manda por WhatsApp, por correo o copiado
+    await muestraFallo(t, FALLO);
+    const renglones = ['NUEVO PEDIDO ' + segundo.Pedido, 'Reemplaza al pedido: ' + primero.Pedido];
+    assert.deepEqual(mensajeDe(await t.el('enviar-whatsapp').getAttribute('href')).split('\n').slice(0, 2), renglones);
+    const correo = new URL(await t.el('enviar-correo').getAttribute('href'));
+    assert.deepEqual(correo.searchParams.get('body').split(/\r?\n/).slice(0, 2), renglones);
+    await t.el('copiar-pedido').click();
+    await visible(t.aviso('Pedido copiado').first());
+    const copiado = await t.pagina.evaluate(() => navigator.clipboard.readText());
+    assert.deepEqual(copiado.split(/\r?\n/).slice(0, 2), renglones);
+    await t.el('reintentar').click();
+    await t.muestraGracias();
+    assert.deepEqual((await t.servicio.llegaron(3)).cuerpo, segundo);
+    await contiene(t.el('gracias-numero'), segundo.Pedido);
+  });
+});
+
+prueba('con dos pedidos en duda seguidos, el tercero reemplaza a los dos y la siguiente compra a ninguno', con(FORMSUBMIT, [ABORTAR, ABORTAR, ERROR_500, EXITO]), async (t) => {
+  await t.pedir();
+  await muestraFallo(t, DUDA);
+  for (const casa of ['1', '2', '3']) { // el segundo de estos falla con respuesta clara: ese no llegó
+    await t.campo('direccion').fill('Colonia Médica, casa ' + casa);
+    await t.confirmar();
+    if (casa !== '3') await visible(t.el('error-envio'));
+  }
+  await t.muestraGracias();
+  await t.servicio.llegaron(4);
+  const [a, b, c, d] = t.servicio.peticiones.map((p) => p.cuerpo);
+  assert.equal(b['Reemplaza al pedido'], a.Pedido);
+  assert.equal(c['Reemplaza al pedido'], a.Pedido + ', ' + b.Pedido);
+  assert.equal(d['Reemplaza al pedido'], a.Pedido + ', ' + b.Pedido);
+  assert.equal(new Set([a, b, c, d].map((p) => p.Pedido)).size, 4);
+  await t.el('seguir-comprando', t.el('vista-gracias')).click();
+  await t.agregar('crema');
+  await t.ir('#/pagar');
+  await t.llenarFormulario();
+  await t.confirmar();
+  await t.muestraGracias();
+  assert.ok(!('Reemplaza al pedido' in (await t.servicio.llegaron(5)).cuerpo));
+});
+
+prueba('lo que el cliente agrega mientras se envía el pedido se queda en el carrito', con(FORMSUBMIT, RETENER), async (t) => {
+  await t.pedir();
+  await t.servicio.llegaron(1);
+  await t.ir('#/');
+  await t.agregar('crema');
+  await t.agregar('mouse');
+  await t.contadorEs(5);
+  t.servicio.liberar(EXITO);
+  await t.muestraGracias();
+  await contiene(t.el('gracias-total'), '$32.97');
+  await t.contadorEs(2);
+  assert.deepEqual((await t.carritoGuardado()).map((l) => [l.id, l.cantidad]), [['mouse', 1], ['crema', 1]]);
+});
+
+prueba('si el segundo pedido termina mientras el cliente mira la confirmación del primero, ve la del segundo', { config: { pedidos: FORMSUBMIT }, respuestas: [EXITO, RETENER] }, async (t) => {
+  await t.abrir();
+  await t.agregar('mouse');
+  await t.contadorEs(1);
+  await t.ir('#/pagar');
+  await t.llenarFormulario();
+  await t.confirmar();
+  await t.muestraGracias();
+  await t.el('seguir-comprando', t.el('vista-gracias')).click();
+  await t.agregar('crema');
+  await t.contadorEs(1);
+  await t.ir('#/pagar');
+  await t.llenarFormulario({ nombre: 'Luis' });
+  await t.confirmar();
+  const segundo = (await t.servicio.llegaron(2)).cuerpo;
+  await t.pagina.goBack();
+  await visible(t.el('vista-catalogo'));
+  await t.pagina.goBack();
+  await contiene(t.el('vista-gracias'), '¡Gracias, Ana María!');
+  t.servicio.liberar(EXITO);
+  await contiene(t.el('vista-gracias'), '¡Gracias, Luis!');
+  await textoEs(t.el('gracias-numero'), segundo.Pedido);
+  await contiene(t.el('gracias-total'), '$13.50');
+  await t.contadorEs(0);
+});
+
+prueba('quien usa lector de pantalla oye cada intento de envío y que el pedido se recibió', con(FORMSUBMIT, RETENER), async (t) => {
+  const voz = t.pagina.locator('#voz');
+  await t.pedir();
+  await t.servicio.llegaron(1);
+  await textoEs(voz, 'Enviando pedido…');
+  t.servicio.liberar(ERROR_500);
+  await muestraFallo(t, FALLO);
+  await textoEs(voz, '', 'si el texto no cambia, al reintentar no se volvería a oír');
+  await t.el('reintentar').click();
+  await t.servicio.llegaron(2);
+  await textoEs(voz, 'Enviando pedido…');
+  t.servicio.liberar(EXITO);
+  await t.muestraGracias();
+  await textoEs(voz, 'Recibimos tu pedido');
+});
+
+// «keepalive» hace que el pedido salga aunque se cierre la página; el navegador lo rechaza si pesa más de 64 KB
+prueba('el pedido sigue su camino aunque se cierre la página, salvo que sea demasiado grande para eso', {
+  carrito: [{ id: 'p0', opciones: {}, cantidad: 1 }], config: { pedidos: FORMSUBMIT }, respuestas: EXITO,
+  catalogo: Array.from({ length: 200 }, (_, i) => ({
+    id: 'p' + i, nombre: 'Producto ' + i + ' ' + 'con un nombre muy largo '.repeat(5), categoria: 'hogar', precio: 5, imagen: SVG
+  }))
+}, async (t) => {
+  await t.contexto.addInitScript(() => {
+    const enviar = window.fetch;
+    window.fetch = (url, opciones) => {
+      window.sigueAlCerrar = new Request(url, opciones).keepalive;
+      return enviar.call(window, url, opciones);
+    };
+  });
+  await t.pedir();
+  await t.muestraGracias();
+  assert.ok((await t.servicio.llegaron(1)).texto.length < 20000);
+  assert.equal(await t.pagina.evaluate(() => window.sigueAlCerrar), true);
+  await t.pagina.evaluate(() => localStorage.setItem('kbal.carrito.v1', JSON.stringify(
+    Array.from({ length: 200 }, (_, i) => ({ id: 'p' + i, opciones: {}, cantidad: 1 })))));
+  await t.pagina.reload();
+  await t.contadorEs(200);
+  await t.ir('#/pagar');
+  await t.llenarFormulario();
+  await t.confirmar();
+  assert.ok((await t.servicio.llegaron(2)).texto.length > 20000);
+  await contiene(t.el('gracias-total'), '$1,000.00');
+  assert.equal(await t.pagina.evaluate(() => window.sigueAlCerrar), false);
+});
+
 // ------------------------------------------------------------------------------------ Demostración y otros
 [
   ['FormSubmit sin correo', { proveedor: 'formsubmit', correo: '   ' }],
-  ['Web3Forms sin clave', { proveedor: 'web3forms', web3formsClave: '' }],
-  ['un servidor propio sin https', { proveedor: 'personalizado', urlPersonalizada: 'http://pedidos.servidor-propio.com/' }],
-  ['un proveedor mal escrito', { proveedor: 'fromsubmit', correo: CORREO_TIENDA }]
+  ['Web3Forms sin clave', { proveedor: 'web3forms', web3formsClave: '' }]
 ].forEach(([caso, pedidos]) => {
-  prueba('modo demostración con ' + caso + ': no envía nada y advierte que es una prueba', con(pedidos), async (t) => {
+  prueba('modo demostración con ' + caso + ': no envía nada y nunca dice que recibió el pedido', con(pedidos), async (t) => {
     await t.pedir();
     await t.muestraGracias();
-    await visible(t.el('franja-demo'));
-    await contiene(t.el('gracias-demo'), 'Pedido de prueba: no se envió a la tienda');
-    await visible(t.el('gracias-demo'));
-    assert.match(await texto(t.el('gracias-numero')), /KB-\d{6}-.{4}/);
-    await t.contadorEs(0);
+    const comprobar = async () => {
+      await visible(t.el('franja-demo'));
+      await oculto(t.el('franja-error'));
+      await textoEs(t.el('vista-gracias').locator('h1'), 'Pedido de prueba: no se envió');
+      await t.tituloEs('Pedido de prueba — Kbal');
+      await visible(t.el('gracias-demo'));
+      assert.doesNotMatch(await texto(t.el('vista-gracias')), /Recibimos tu pedido|¡Gracias/);
+      assert.match(await texto(t.el('gracias-numero')), /KB-\d{6}-.{4}/);
+      await t.contadorEs(0);
+    };
+    await comprobar();
+    await textoEs(t.pagina.locator('#voz'), 'Pedido de prueba listo');
     await t.pagina.reload();
-    await visible(t.el('gracias-demo'));
+    await comprobar();
+    assert.equal(t.servicio.peticiones.length, 0);
+  });
+});
+
+// Hay algo escrito, pero así no llegaría ningún pedido: el cliente no debe creer que compró
+[
+  ['el proveedor desconocido', { proveedor: 'fromsubmit', correo: CORREO_TIENDA }, 'el proveedor "fromsubmit" no existe'],
+  ['el correo sin arroba', { proveedor: 'formsubmit', correo: 'pedidos.tienda-kbal.com' }, 'le falta la @'],
+  ['un punto de más en el correo', { proveedor: 'formsubmit', correo: 'pedidos@tienda-kbal.com.' }, 'está mal escrito'],
+  ['la clave de Web3Forms sin poner', { proveedor: 'web3forms', correo: CORREO_TIENDA, web3formsClave: '' }, 'falta tu clave de acceso en "web3formsClave"'],
+  ['un servidor propio con http://', { proveedor: 'personalizado', urlPersonalizada: 'http://pedidos.servidor-propio.com/' }, 'debe empezar con https://']
+].forEach(([caso, pedidos, consejo]) => {
+  prueba('con ' + caso + ' no se confirma una compra que no se envió y el dueño ve qué corregir', con(pedidos), async (t) => {
+    await t.abrir('#/pagar');
+    await visible(t.el('franja-error'));
+    await contiene(t.el('franja-error'), 'Esta tienda no puede recibir pedidos. Corrige configuracion.js:');
+    await contiene(t.el('franja-error'), consejo);
+    await oculto(t.el('franja-demo'));
+    await t.llenarFormulario();
+    await t.confirmar();
+    await muestraFallo(t, FALLO);
+    await contiene(t.el('error-envio-dueno'), 'Si eres el dueño de la tienda, corrige configuracion.js:');
+    await contiene(t.el('error-envio-dueno'), consejo);
+    await oculto(t.el('reintentar'));
+    await visible(t.el('copiar-pedido'));
+    await oculto(t.el('vista-gracias'));
+    assert.deepEqual(await t.carritoGuardado(), CARRITO);
+    assert.equal(await t.campo('direccion').inputValue(), CLIENTE.direccion);
     assert.equal(t.servicio.peticiones.length, 0);
   });
 });

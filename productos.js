@@ -21,7 +21,8 @@
  *    precio          Precio en dólares, con punto y sin signo. Ejemplo: 24.99
  *    precioAnterior  (opcional) El precio de antes. Si lo pones, el producto sale
  *                    en oferta: precio anterior tachado y porcentaje de descuento.
- *    descripcion     Una o dos frases: qué es y para qué sirve.
+ *    descripcion     Una o dos frases: qué es y para qué sirve. Usa también otros
+ *                    nombres con que lo buscan (bocina, parlante): el buscador los lee.
  *    detalles        (opcional) Datos cortos que se muestran como lista.
  *    imagen          La foto del producto, guardada en la carpeta imagenes/productos
  *    etiqueta        (opcional) Texto corto sobre la foto: "Nuevo", "Más vendido"…
@@ -39,21 +40,27 @@
  *                          precio mayor que el actual). Para quitarla, borra esa línea.
  *    Marcarlo agotado      Agrega en su bloque la línea  disponible: false,  (sin
  *                          comillas). Cuando vuelvas a tenerlo, borra esa línea.
- *    Poner tu propia foto  Sube una foto cuadrada (lo ideal: 800 × 800 px, en .jpg
- *                          o .webp) a la carpeta imagenes/productos y escribe su
- *                          ruta:  imagen: "imagenes/productos/mi-foto.jpg",
+ *    Poner tu propia foto  Sube una foto cuadrada de 800 × 800 px, en .jpg o .webp y
+ *                          de menos de 300 KB, a la carpeta imagenes/productos y
+ *                          escribe su ruta:  imagen: "imagenes/productos/mi-foto.jpg",
  *                          Nombre del archivo: en minúsculas, sin espacios ni tildes.
  *                          ¿Aún no tienes foto? Deja  imagen: "",  y saldrá un recuadro.
  *    Tallas o colores      Agrega:  opciones: [{ nombre: "Talla", valores: ["S", "M"] }],
  *                          Para dos grupos (talla y color), mira "camiseta-basica".
  *
- *  LOS 3 ERRORES MÁS COMUNES
- *  Si después de un cambio la tienda deja de mostrar los productos, revisa esto:
+ *  DESPUÉS DE CADA CAMBIO
+ *  Guarda, espera unos minutos y abre tu tienda con /?revisar al final de la
+ *  dirección: te dice qué producto tiene algo mal escrito, o si todo está en orden.
+ *
+ *  LOS 4 ERRORES MÁS COMUNES
+ *  Si la tienda deja de mostrar los productos, el aviso te dice la línea del error.
+ *  Casi siempre es una de estas cosas:
  *    1. Falta una coma. Cada dato termina en coma y cada bloque termina en },
  *    2. Falta la comilla que cierra un texto. Así no:  nombre: "Gorra ajustable,
  *       Tampoco pongas comillas dentro de un texto: escribe 15 pulgadas, no 15"
- *    3. El precio lleva coma o signo de dólar. Así no: 24,99 ni $24.99  Así sí: 24.99
- *  Si solo falta un producto, revisa que su id no esté repetido y su categoria exista.
+ *    3. Las comillas son curvas “ ” en lugar de rectas ". Aparecen al pegar textos
+ *       desde WhatsApp, Notas o Word: bórralas y escríbelas aquí.
+ *    4. El precio lleva coma o signo de dólar. Así no: 24,99 ni $24.99  Así sí: 24.99
  *  Consejo: haz un cambio a la vez y revisa tu tienda después de guardar.
  * ============================================================================
  */
@@ -93,7 +100,7 @@ window.KBAL_PRODUCTOS = [
     categoria: "tecnologia",
     precio: 24.99,
     precioAnterior: 29.99,
-    descripcion: "Audífonos de diadema con almohadillas suaves para escuchar tu música y contestar llamadas sin cables. Se pliegan para llevarlos en la mochila.",
+    descripcion: "Auriculares de diadema con almohadillas suaves para escuchar tu música y contestar llamadas sin cables. Se pliegan para llevarlos en la mochila.",
     detalles: ["Batería de hasta 20 horas", "Bluetooth 5.0 y micrófono integrado", "Incluye cable de carga USB-C"],
     imagen: "imagenes/productos/audifonos-bluetooth.svg",
     etiqueta: "Más vendido",
@@ -106,7 +113,7 @@ window.KBAL_PRODUCTOS = [
     nombre: "Cargador rápido USB-C 20 W",
     categoria: "tecnologia",
     precio: 12.99,
-    descripcion: "Cargador de pared compacto de 20 W, con carga rápida para celulares y tablets compatibles. Trae su cable USB-C, listo para usar.",
+    descripcion: "Cargador de pared compacto de 20 W, con carga rápida para celulares y tablets compatibles. Trae su cable tipo C, listo para usar.",
     detalles: ["Potencia de 20 W", "Cubo de pared con puerto USB-C", "Incluye cable USB-C de 1 metro"],
     imagen: "imagenes/productos/cargador-rapido-usb-c.svg",
   },
@@ -127,7 +134,7 @@ window.KBAL_PRODUCTOS = [
     categoria: "tecnologia",
     precio: 22.99,
     precioAnterior: 27.99,
-    descripcion: "Bocina compacta con sonido claro y buen volumen para la casa, la playa o el paseo. Conéctala a tu celular por Bluetooth y cuélgala con su correa.",
+    descripcion: "Parlante compacto con sonido claro y buen volumen para la casa, la playa o el paseo. Conéctalo a tu celular por Bluetooth y cuélgalo con su correa.",
     detalles: ["Batería de hasta 10 horas", "Resistente a salpicaduras", "Incluye correa y cable de carga"],
     imagen: "imagenes/productos/bocina-bluetooth.svg",
     destacado: true,
@@ -151,7 +158,7 @@ window.KBAL_PRODUCTOS = [
     nombre: "Soporte ajustable para celular",
     categoria: "tecnologia",
     precio: 9.99,
-    descripcion: "Soporte de escritorio que sostiene tu celular a la altura y en el ángulo que prefieras, ideal para videollamadas, recetas o series. Se pliega para guardarlo.",
+    descripcion: "Portacelular de escritorio que sostiene tu teléfono a la altura y en el ángulo que prefieras, ideal para videollamadas, recetas o series. Se pliega para guardarlo.",
     detalles: ["Aluminio con base antideslizante", "Altura y ángulo ajustables", "Para celulares de 4 a 7 pulgadas"],
     imagen: "imagenes/productos/soporte-celular.svg",
   },
@@ -176,7 +183,7 @@ window.KBAL_PRODUCTOS = [
     nombre: "Set de 3 macetas de cerámica",
     categoria: "hogar",
     precio: 18.99,
-    descripcion: "Tres macetas de cerámica de tamaños distintos para tus suculentas, cactus o plantas pequeñas. Le dan un toque fresco a tu sala, tu escritorio o tu ventana.",
+    descripcion: "Tres maceteros de cerámica de tamaños distintos para tus suculentas, cactus o plantas pequeñas. Le dan un toque fresco a tu sala, tu escritorio o tu ventana.",
     detalles: ["Diámetros de 8, 10 y 12 cm", "Con agujero de drenaje", "No incluye plantas"],
     imagen: "imagenes/productos/set-macetas-ceramica.svg",
     etiqueta: "Más vendido",
@@ -188,7 +195,7 @@ window.KBAL_PRODUCTOS = [
     nombre: "Cojín decorativo 45 × 45 cm",
     categoria: "hogar",
     precio: 11.99,
-    descripcion: "Cojín suave con diseño geométrico que le da color a tu sofá o a tu cama. La funda tiene cierre para quitarla y lavarla.",
+    descripcion: "Almohada decorativa de diseño geométrico que le da color a tu sofá o a tu cama. La funda tiene cierre para quitarla y lavarla.",
     detalles: ["Mide 45 × 45 cm", "Funda lavable con cierre", "Incluye relleno"],
     imagen: "imagenes/productos/cojin-decorativo.svg",
     opciones: [{ nombre: "Color", valores: ["Mostaza", "Gris", "Verde"] }],
@@ -210,7 +217,7 @@ window.KBAL_PRODUCTOS = [
     nombre: "Difusor de aromas ultrasónico",
     categoria: "hogar",
     precio: 19.99,
-    descripcion: "Agrega agua y unas gotas de tu esencia favorita: este difusor silencioso llena el ambiente con una bruma fina. Su luz suave sirve también de lámpara de noche.",
+    descripcion: "Agrega agua y unas gotas de tu esencia favorita: este humidificador silencioso llena el ambiente con una bruma fina. Su luz suave sirve también de lámpara de noche.",
     detalles: ["Capacidad de 300 ml", "Se apaga solo al quedarse sin agua", "No incluye esencias ni aceites"],
     imagen: "imagenes/productos/difusor-aromas.svg",
     etiqueta: "Nuevo",
@@ -221,7 +228,7 @@ window.KBAL_PRODUCTOS = [
     nombre: "Guirnalda de luces LED 10 m",
     categoria: "hogar",
     precio: 9.99,
-    descripcion: "Diez metros de luces cálidas para decorar tu cuarto, la terraza o tus celebraciones. Déjalas fijas o elige uno de sus modos de parpadeo.",
+    descripcion: "Diez metros de luces cálidas para tu cuarto, la terraza o el árbol navideño. Déjalas fijas o elige uno de sus modos de parpadeo: lucen en Navidad y todo el año.",
     detalles: ["10 metros con 100 luces LED", "Luz cálida con 8 modos", "Se conecta al tomacorriente"],
     imagen: "imagenes/productos/guirnalda-luces-led.svg",
   },
@@ -235,7 +242,7 @@ window.KBAL_PRODUCTOS = [
     nombre: "Cepillos dentales de bambú (pack de 4)",
     categoria: "ecologicos",
     precio: 7.99,
-    descripcion: "Cuatro cepillos con mango de bambú, una alternativa sencilla para usar menos plástico. Cada uno trae cerdas de un color distinto para que nadie en casa se confunda.",
+    descripcion: "Cuatro cepillos de dientes con mango de bambú, una alternativa sencilla para usar menos plástico. Cada uno trae cerdas de un color distinto para que nadie en casa se confunda.",
     detalles: ["Pack de 4 cepillos para adulto", "Mango de bambú y cerdas suaves", "Empaque de cartón"],
     imagen: "imagenes/productos/cepillos-bambu.svg",
     destacado: true,
@@ -269,7 +276,7 @@ window.KBAL_PRODUCTOS = [
     nombre: "Pajillas de acero inoxidable con estuche",
     categoria: "ecologicos",
     precio: 6.99,
-    descripcion: "Pajillas reutilizables para tus frescos, licuados y café helado. Traen un cepillo para lavarlas por dentro y un estuche para llevarlas en tu bolso.",
+    descripcion: "Pajillas de metal reutilizables para tus frescos, licuados y café helado. Traen un cepillo para lavarlas por dentro y un estuche para llevarlas en tu bolso.",
     detalles: ["4 pajillas: 2 rectas y 2 curvas", "Incluye cepillo limpiador", "Estuche de tela con cordón"],
     imagen: "imagenes/productos/pajillas-acero.svg",
   },
@@ -326,7 +333,7 @@ window.KBAL_PRODUCTOS = [
     nombre: "Aceite de argán para cabello 100 ml",
     categoria: "cuidado-personal",
     precio: 13.99,
-    descripcion: "Aceite ligero que da brillo y suavidad a tu cabello y ayuda a controlar el frizz. Aplica unas gotas de medios a puntas, con el cabello húmedo o seco.",
+    descripcion: "Aceite ligero que da brillo y suavidad a tu pelo y ayuda a controlar el frizz. Aplica unas gotas de medios a puntas, con el cabello húmedo o seco.",
     detalles: ["Contenido: 100 ml", "Frasco de vidrio con gotero", "Para todo tipo de cabello"],
     imagen: "imagenes/productos/aceite-argan.svg",
   },
@@ -336,7 +343,7 @@ window.KBAL_PRODUCTOS = [
     nombre: "Recortadora de barba recargable",
     categoria: "cuidado-personal",
     precio: 24.99,
-    descripcion: "Máquina inalámbrica para recortar y perfilar tu barba al largo que te gusta. Trae peines guía de varias medidas y se recarga por USB.",
+    descripcion: "Máquina rasuradora inalámbrica para recortar y perfilar tu barba al largo que te gusta. Trae peines guía de varias medidas y se recarga por USB.",
     detalles: ["Hasta 90 minutos de uso por carga", "4 peines guía de 3 a 12 mm", "Incluye cable USB y cepillo de limpieza"],
     imagen: "imagenes/productos/recortadora-barba.svg",
     etiqueta: "Nuevo",
@@ -372,7 +379,7 @@ window.KBAL_PRODUCTOS = [
     nombre: "Camiseta básica de algodón",
     categoria: "ropa-accesorios",
     precio: 9.99,
-    descripcion: "Camiseta lisa de manga corta, fresca y cómoda para el calor de todos los días. Un básico que combina con todo lo que tienes en el clóset.",
+    descripcion: "Camisa lisa de manga corta, fresca y cómoda para el calor de todos los días. Un básico que combina con todo lo que tienes en el clóset.",
     detalles: ["100% algodón", "Cuello redondo y manga corta", "Corte regular unisex"],
     imagen: "imagenes/productos/camiseta-basica.svg",
     etiqueta: "Más vendido",
@@ -385,7 +392,7 @@ window.KBAL_PRODUCTOS = [
     nombre: "Sudadera con capucha",
     categoria: "ropa-accesorios",
     precio: 24.99,
-    descripcion: "Sudadera tipo hoodie con interior afelpado, capucha con cordones y bolsillo canguro. Para las mañanas frescas, el aire acondicionado o los viajes.",
+    descripcion: "Suéter tipo hoodie con interior afelpado, capucha con cordones y bolsillo canguro. Para las mañanas frescas, el aire acondicionado o los viajes.",
     detalles: ["Algodón con poliéster", "Capucha ajustable con cordones", "Corte regular unisex"],
     imagen: "imagenes/productos/sudadera-capucha.svg",
     opciones: [{ nombre: "Talla", valores: ["S", "M", "L", "XL"] }],
@@ -408,7 +415,7 @@ window.KBAL_PRODUCTOS = [
     categoria: "ropa-accesorios",
     precio: 27.99,
     precioAnterior: 33.99,
-    descripcion: "Mochila de líneas limpias con el cierre principal oculto contra la espalda y un espacio acolchado para tu laptop. Para el trabajo, la universidad o un viaje corto.",
+    descripcion: "Bolsón de líneas limpias con el cierre principal oculto contra la espalda y un espacio acolchado para tu laptop. Para el trabajo, la universidad o un viaje corto.",
     detalles: ["Para laptop de hasta 15.6 pulgadas", "Bolsillo frontal con cierre", "Tela resistente a salpicaduras"],
     imagen: "imagenes/productos/mochila-urbana.svg",
     destacado: true,
@@ -419,17 +426,17 @@ window.KBAL_PRODUCTOS = [
     nombre: "Lentes de sol polarizados",
     categoria: "ropa-accesorios",
     precio: 14.99,
-    descripcion: "Lentes de armazón clásico, livianos y cómodos. Su polarizado reduce los reflejos cuando manejas o caminas bajo el sol.",
+    descripcion: "Gafas de armazón clásico, livianas y cómodas. Su polarizado reduce los reflejos cuando manejas o caminas bajo el sol.",
     detalles: ["Polarizados con filtro UV400", "Armazón liviano unisex", "Incluye estuche y paño de limpieza"],
     imagen: "imagenes/productos/lentes-sol-polarizados.svg",
   },
 
   {
     id: "reloj-analogo",
-    nombre: "Reloj análogo clásico",
+    nombre: "Reloj analógico clásico",
     categoria: "ropa-accesorios",
     precio: 29.99,
-    descripcion: "Reloj de pulsera de carátula clara y diseño sencillo, con correa color café. Un clásico que va igual de bien con ropa formal o casual.",
+    descripcion: "Reloj de pulsera para hombre o mujer, de carátula clara y diseño sencillo, con correa color café. Va igual de bien con ropa formal o casual.",
     detalles: ["Carátula de 40 mm", "Correa tipo cuero color café", "Funciona con batería (incluida)"],
     imagen: "imagenes/productos/reloj-analogo.svg",
   },
@@ -487,7 +494,7 @@ window.KBAL_PRODUCTOS = [
     categoria: "oficina",
     precio: 19.99,
     precioAnterior: 24.99,
-    descripcion: "Base de aluminio que eleva la pantalla de tu laptop a una altura más cómoda y deja circular el aire por debajo. Se pliega para llevarla en tu mochila.",
+    descripcion: "Soporte de aluminio que eleva la pantalla de tu laptop a una altura más cómoda y deja circular el aire por debajo. Se pliega para llevarlo en tu mochila.",
     detalles: ["Aluminio con apoyos antideslizantes", "6 niveles de inclinación", "Para laptops de 10 a 15.6 pulgadas"],
     imagen: "imagenes/productos/base-laptop.svg",
   },
@@ -497,7 +504,7 @@ window.KBAL_PRODUCTOS = [
     nombre: "Cuadernos de tapa dura A5 (pack de 2)",
     categoria: "oficina",
     precio: 8.99,
-    descripcion: "Dos cuadernos de tapa dura con banda elástica para tus apuntes, listas e ideas. Tienen el tamaño justo para llevarlos en el bolso o la mochila.",
+    descripcion: "Dos libretas de tapa dura con banda elástica para tus apuntes, listas e ideas. Tienen el tamaño justo para llevarlas en el bolso o la mochila.",
     detalles: ["Tamaño A5 (14.8 × 21 cm)", "80 hojas rayadas cada uno", "Vienen en 2 colores distintos"],
     imagen: "imagenes/productos/cuadernos-a5.svg",
   },
@@ -511,7 +518,7 @@ window.KBAL_PRODUCTOS = [
     nombre: "Bandas de resistencia (set de 5)",
     categoria: "deportes-gym",
     precio: 12.99,
-    descripcion: "Cinco ligas elásticas de distinta resistencia para entrenar piernas, glúteos y brazos en casa o en el gym. Empieza con la más suave y sube de nivel a tu ritmo.",
+    descripcion: "Cinco ligas elásticas de distinta resistencia para hacer ejercicio en casa o en el gym: piernas, glúteos y brazos. Empieza con la más suave y sube de nivel a tu ritmo.",
     detalles: ["5 niveles, de extra suave a extra fuerte", "Bandas tipo aro de 30 × 5 cm", "Incluye bolsa para guardarlas"],
     imagen: "imagenes/productos/bandas-resistencia.svg",
     etiqueta: "Más vendido",

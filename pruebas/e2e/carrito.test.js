@@ -1,7 +1,9 @@
 'use strict';
 /* Carrito: agregar, cantidades, totales, guardado en el dispositivo y sincronización entre pestañas. */
 const {
-  N, assert, prueba, hasta, visible, oculto, textoEs, contiene, enfocado, PRUEBA, CARRITO, ESCRITORIO, producto
+  N, assert, prueba, hasta, visible, oculto, textoEs, contiene, enfocado,
+  PRUEBA, CARRITO, ESCRITORIO, FORMSUBMIT, EXITO, producto,
+  QUIETO, CELULARES, centro, dobleToque
 } = require('./ayudantes.js');
 
 const CLAVE_CAMISETA = 'camiseta|Color=Negro|Talla=M';
@@ -51,12 +53,16 @@ prueba('el panel muestra cada línea con opciones, precios y subtotales, y el to
   await contiene(t.enPanel('carrito-total'), '$32.97');
 });
 
+const apagado = async (boton, si) => assert.equal(await boton.getAttribute('aria-disabled'), String(si), 'aria-disabled de ' + boton);
+
 prueba('cambiar la cantidad actualiza subtotal, total, contador y lo guardado, entre 1 y el máximo', {
   carrito: CARRITO, config: { maximoPorProducto: 3 }
 }, async (t) => {
   await t.abrir('#/carrito');
   const mouse = t.linea('mouse');
-  assert.ok(await t.el('linea-menos', mouse).isDisabled(), 'con 1 unidad no se puede restar');
+  await apagado(t.el('linea-menos', mouse), true);
+  await t.el('linea-menos', mouse).click({ force: true });
+  await textoEs(t.el('linea-cantidad', mouse), '1', 'con 1 unidad «−» no resta ni quita el producto');
   await t.el('linea-mas', mouse).click();
   await textoEs(t.el('linea-cantidad', mouse), '2');
   await contiene(t.el('linea-subtotal', mouse), '$25.98');
@@ -64,10 +70,14 @@ prueba('cambiar la cantidad actualiza subtotal, total, contador y lo guardado, e
   await t.contadorEs(4);
   await t.el('linea-mas', mouse).click();
   await textoEs(t.el('linea-cantidad', mouse), '3');
-  assert.ok(await t.el('linea-mas', mouse).isDisabled(), 'en el máximo no se puede sumar');
+  await apagado(t.el('linea-mas', mouse), true);
+  await oculto(t.aviso('Solo se permiten'));
+  await t.el('linea-mas', mouse).click({ force: true });
+  await visible(t.aviso('Solo se permiten 3 unidades por producto'));
+  await textoEs(t.el('linea-cantidad', mouse), '3', 'en el máximo «+» no suma');
   await t.el('linea-menos', mouse).click();
   await textoEs(t.el('linea-cantidad', mouse), '2');
-  assert.ok(await t.el('linea-mas', mouse).isEnabled());
+  await apagado(t.el('linea-mas', mouse), false);
   assert.equal((await t.carritoGuardado()).find((l) => l.id === 'mouse').cantidad, 2);
 });
 
@@ -200,13 +210,22 @@ Object.keys(cierres).forEach((como) => {
   });
 });
 
-prueba('un enlace directo a #/carrito abre el panel y cerrarlo deja en el catálogo', { carrito: CARRITO }, async (t) => {
-  await t.abrir('#/carrito');
-  await visible(t.panel);
-  await t.enPanel('carrito-cerrar').click();
-  await oculto(t.panel);
-  await t.rutaEs('#/');
-  await t.muestraProductos(N.filtrarProductos(PRUEBA.productos, {}));
+const alSalir = {
+  'el botón ✕': (t) => t.enPanel('carrito-cerrar').click(),
+  '«atrás» del navegador': (t) => t.pagina.goBack()
+};
+Object.keys(alSalir).forEach((como) => {
+  prueba('un enlace directo a #/carrito abre el panel y ' + como + ' deja en el catálogo, sin salir de la tienda', { carrito: CARRITO }, async (t) => {
+    await t.pagina.goto(t.base + '404.html'); // hace de la página donde estaba el enlace
+    await t.abrir('#/carrito');
+    await visible(t.panel);
+    await alSalir[como](t);
+    await oculto(t.panel);
+    await t.rutaEs('#/');
+    await t.muestraProductos(N.filtrarProductos(PRUEBA.productos, {}));
+    await t.pagina.goBack();
+    assert.match(t.pagina.url(), /404\.html/, 'el siguiente «atrás» sí sale, sin volver a abrir el carrito');
+  });
 });
 
 prueba('en celular el carrito ocupa toda la pantalla y en escritorio es un panel lateral', { carrito: CARRITO }, async (t) => {
@@ -294,4 +313,211 @@ prueba('los avisos se anuncian a los lectores de pantalla', async (t) => {
   await t.agregar('mouse');
   const anunciado = await t.aviso('Agregado al carrito').first().evaluate((a) => !!a.closest('[role="status"], [aria-live="polite"]'));
   assert.ok(anunciado, 'el aviso va dentro de una región que se anuncia');
+});
+
+// ------------------------------------------------------------------------------------------------
+//  Lo que el cliente dejó en su carrito y ya no se puede pedir
+// ------------------------------------------------------------------------------------------------
+const GUARDADO = [{ id: 'crema', opciones: {}, cantidad: 2 }, { id: 'mouse', opciones: {}, cantidad: 1 }];
+[
+  ['se agotó', [{ id: 'gorra-agotada', opciones: {}, cantidad: 1 }], 'Quitamos «Gorra de colección» de tu carrito: ya no está disponible'],
+  ['perdió la talla elegida', [{ id: 'camiseta', opciones: { Talla: 'XXL', Color: 'Negro' }, cantidad: 1 }],
+    'Quitamos «Camiseta básica de algodón» de tu carrito: ya no está disponible'],
+  ['dejó de venderse', [{ id: 'ya-no-existe', opciones: {}, cantidad: 1 }], 'Quitamos 1 producto de tu carrito: ya no está disponible'],
+  ['ya no está, y otro se agotó', [{ id: 'ya-no-existe', opciones: {}, cantidad: 1 }, { id: 'gorra-agotada', opciones: {}, cantidad: 3 }],
+    'Quitamos 2 productos de tu carrito: ya no están disponibles']
+].forEach(([que, perdidos, mensaje]) => {
+  prueba('si un producto del carrito ' + que + ', al volver se avisa una sola vez', { carrito: perdidos.concat(GUARDADO) }, async (t) => {
+    await t.abrir();
+    await textoEs(t.el('aviso').locator('.aviso__texto'), mensaje);
+    await t.contadorEs(3);
+    assert.deepEqual(await t.carritoGuardado(), GUARDADO, 'el carrito guardado ya quedó corregido');
+    await t.aviso('Quitamos').getByText('Ver carrito').click();
+    await visible(t.panel);
+    assert.equal(await t.lineas.count(), 2);
+    await t.pagina.reload();
+    await visible(t.panel);
+    await t.contadorEs(3);
+    assert.equal(await t.el('aviso').count(), 0, 'no se repite');
+  });
+});
+
+prueba('si lo único que había en el carrito se agotó, al entrar al pago se explica por qué quedó vacío', {
+  carrito: [{ id: 'gorra-agotada', opciones: {}, cantidad: 2 }]
+}, async (t) => {
+  await t.abrir('#/pagar');
+  await visible(t.el('vista-catalogo'));
+  await visible(t.aviso('Quitamos «Gorra de colección» de tu carrito'));
+  await t.contadorEs(0);
+  await oculto(t.aviso('Quitamos').getByText('Ver carrito'));
+});
+
+prueba('un carrito en el que todo sigue a la venta no muestra ningún aviso', { carrito: CARRITO }, async (t) => {
+  await t.abrir();
+  await t.contadorEs(3);
+  assert.equal(await t.el('aviso').count(), 0);
+});
+
+prueba('después de comprar, «atrás» lleva al catálogo y no al carrito vacío', {
+  config: { pedidos: FORMSUBMIT }, respuestas: EXITO, carrito: CARRITO
+}, async (t) => {
+  await t.abrir('#/categoria/oficina');
+  await t.abrirCarrito();
+  await t.enPanel('carrito-finalizar').click();
+  await visible(t.el('vista-pagar'));
+  await t.llenarFormulario();
+  await t.confirmar();
+  await t.muestraGracias();
+  await t.contadorEs(0);
+  await t.pagina.goBack();
+  await visible(t.el('vista-catalogo'));
+  await t.rutaEs('#/categoria/oficina');
+  await oculto(t.panel);
+  await t.agregar('mouse');
+  await t.contadorEs(1);
+});
+
+// ------------------------------------------------------------------------------------------------
+//  Doble toque: el segundo no debe pulsar lo que acaba de aparecer bajo el dedo
+// ------------------------------------------------------------------------------------------------
+async function abierto(t) {
+  await visible(t.panel);
+  await t.panel.evaluate((p) => Promise.all(p.getAnimations({ subtree: true }).map((a) => a.finished)).then(() => true));
+}
+// La página bajada, con el botón del carrito arriba del todo, justo donde sale la ✕ del panel
+async function bajar(t) {
+  await visible(t.fichas.first());
+  await t.pagina.evaluate(() => window.scrollTo(0, 400));
+}
+
+// iPhone avisa de cada movimiento del dedo, aunque sea un temblor; al deslizar sí es otro toque
+[['tiembla', 2, 2], ['desliza la lista', 80, 1]].forEach(([caso, distancia, quedan]) => {
+  prueba('entre dos toques en «Quitar» el dedo ' + caso + ': quedan ' + quedan + ' de 3', { carrito: GUARDADO.concat({ id: 'agenda', opciones: {}, cantidad: 1 }), contexto: QUIETO }, async (t) => {
+    await t.abrir('#/carrito');
+    await abierto(t);
+    await t.pagina.evaluate(() => new Promise((r) => setTimeout(r, 600 - performance.now()))); // la página ya no está recién abierta
+    const [x, y] = await centro(t.el('linea-quitar', t.linea('crema')));
+    await dobleToque(t, [x, y], async () => {
+      await hasta(async () => assert.equal(await t.lineas.count(), 2));
+      await t.lineas.first().evaluate((en, [px, py]) => {
+        const dedo = new Touch({ identifier: 1, target: en, clientX: px, clientY: py });
+        en.dispatchEvent(new TouchEvent('touchmove', { bubbles: true, touches: [dedo], changedTouches: [dedo] }));
+      }, [x, y + distancia]);
+    });
+    await t.pagina.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    await hasta(async () => assert.equal(await t.lineas.count(), quedan));
+  });
+});
+
+Object.keys(CELULARES).forEach((celular) => {
+  prueba('en ' + celular + ', un doble toque en el botón del carrito lo deja abierto', { carrito: CARRITO, contexto: QUIETO }, async (t) => {
+    await CELULARES[celular](t);
+    await t.abrir();
+    await bajar(t);
+    assert.equal(await dobleToque(t, await centro(t.el('boton-carrito')), () => abierto(t)), 'carrito-cerrar');
+    await t.el('linea-mas', t.linea('mouse')).click(); // el panel sigue ahí y se puede usar
+    await t.contadorEs(4);
+    await t.rutaEs('#/carrito');
+  });
+
+  prueba('en ' + celular + ', un doble toque en la ✕ cierra el carrito y no lo vuelve a abrir', { carrito: CARRITO, contexto: QUIETO }, async (t) => {
+    await CELULARES[celular](t);
+    await t.abrir();
+    await bajar(t);
+    await t.el('boton-carrito').evaluate((e) => e.click());
+    await abierto(t);
+    assert.equal(await dobleToque(t, await centro(t.enPanel('carrito-cerrar')), () => oculto(t.panel)), 'boton-carrito');
+    await t.rutaEs('#/');
+    await t.agregar('crema');
+    await t.contadorEs(4);
+    assert.equal(await t.panel.isVisible(), false);
+  });
+
+  prueba('en ' + celular + ', un doble toque en «Seguir comprando» no agrega ni abre lo que hay detrás', { carrito: CARRITO, contexto: QUIETO }, async (t) => {
+    await CELULARES[celular](t);
+    const otra = await t.otraPestana('#/carrito'); // se mide aparte dónde queda el botón
+    await abierto(otra);
+    const caja = await otra.enPanel('carrito-seguir').boundingBox();
+    const punto = [caja.x + caja.width / 4, caja.y + caja.height / 2]; // hacia la izquierda: en el centro solo hay un hueco detrás
+    await otra.pagina.close();
+    await t.abrir();
+    await visible(t.fichas.first());
+    await t.enFicha('cargador', 'enlace-producto').evaluate((e, y) => {
+      const c = e.getBoundingClientRect();
+      window.scrollBy(0, c.top + c.height / 2 - y);
+    }, punto[1]);
+    await t.el('boton-carrito').evaluate((e) => e.click());
+    await abierto(t);
+    assert.equal(await dobleToque(t, punto, () => oculto(t.panel)), 'enlace-producto');
+    await t.rutaEs('#/');
+    await t.agregar('crema');
+    await t.contadorEs(4);
+    assert.equal(await t.ventana.isVisible(), false, 'no se abre el producto');
+  });
+
+  prueba('en ' + celular + ', un doble toque en «Quitar» quita solo ese producto', { carrito: GUARDADO.concat({ id: 'agenda', opciones: {}, cantidad: 1 }), contexto: QUIETO }, async (t) => {
+    await CELULARES[celular](t);
+    await t.abrir('#/carrito');
+    await abierto(t);
+    const punto = await centro(t.el('linea-quitar', t.linea('crema')));
+    const debajo = await dobleToque(t, punto, () => hasta(async () => assert.equal(await t.lineas.count(), 2)));
+    assert.equal(debajo, 'linea-quitar', 'la línea siguiente subió al mismo sitio');
+    await t.contadorEs(2);
+    assert.deepEqual((await t.carritoGuardado()).map((l) => l.id), ['mouse', 'agenda']);
+    await t.pagina.waitForTimeout(600); // un toque aparte, medio segundo después, sí cuenta
+    await t.pagina.touchscreen.tap(...punto);
+    await t.contadorEs(1);
+  });
+
+  prueba('en ' + celular + ', los toques rápidos en «+» y «−» del carrito cuentan todos', { carrito: GUARDADO, contexto: QUIETO }, async (t) => {
+    await CELULARES[celular](t);
+    await t.abrir('#/carrito');
+    await abierto(t);
+    const mas = await centro(t.el('linea-mas', t.linea('crema')));
+    const menos = await centro(t.el('linea-menos', t.linea('crema')));
+    for (const punto of [mas, mas, mas, mas, mas, mas, menos, mas, menos, menos]) await t.pagina.touchscreen.tap(...punto);
+    await textoEs(t.el('linea-cantidad', t.linea('crema')), '6');
+    await t.contadorEs(7);
+  });
+
+  prueba('en ' + celular + ', si el aviso sale bajo el dedo, un segundo toque no abre el carrito', { contexto: QUIETO }, async (t) => {
+    await CELULARES[celular](t);
+    await t.abrir();
+    await t.agregar('agenda');
+    const punto = await centro(t.aviso('Agregado al carrito').getByText('Ver carrito'));
+    await t.pagina.reload();
+    await visible(t.fichas.first());
+    const boton = t.enFicha('cepillos', 'agregar');
+    await boton.evaluate((e, y) => {
+      const c = e.getBoundingClientRect();
+      window.scrollBy(0, c.top + c.height / 2 - y);
+    }, punto[1]);
+    assert.equal(await dobleToque(t, punto, () => visible(t.aviso('Agregado al carrito'))), 'Ver carrito');
+    await t.contadorEs(2);
+    await t.agregar('crema');
+    await t.contadorEs(3);
+    assert.equal(await t.panel.isVisible(), false);
+    // Un doble toque en «Ver carrito» sí lo abre, y lo deja abierto
+    await dobleToque(t, await centro(t.aviso('Agregado al carrito').getByText('Ver carrito')), () => abierto(t));
+    await t.el('linea-mas', t.linea('crema')).click();
+    await t.contadorEs(4);
+  });
+});
+
+prueba('Enter mantenido en «Quitar» quita un producto y en «Agregar» agrega uno; en «+» sí suma', { carrito: GUARDADO, pantalla: ESCRITORIO }, async (t) => {
+  const teclado = t.pagina.keyboard;
+  const mantenerEnter = async (localizador, veces) => {
+    await localizador.focus();
+    for (let i = 0; i < veces; i++) await teclado.down('Enter'); // sin soltarla, el teclado la repite
+    await teclado.up('Enter');
+  };
+  await t.abrir();
+  await mantenerEnter(t.enFicha('agenda', 'agregar'), 5);
+  await t.contadorEs(4);
+  await t.abrirCarrito();
+  await mantenerEnter(t.el('linea-quitar', t.linea('mouse')), 5);
+  await t.contadorEs(3);
+  assert.equal(await t.lineas.count(), 2);
+  await mantenerEnter(t.el('linea-mas', t.linea('crema')), 5);
+  await textoEs(t.el('linea-cantidad', t.linea('crema')), '7');
 });

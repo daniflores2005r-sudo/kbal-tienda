@@ -103,6 +103,8 @@ cómo hacer lo más común. Para editarlo: ábrelo, presiona el lápiz, cambia l
   los valores. Ponle un `id` nuevo, que no se repita.
 - **Quitar un producto:** borra su bloque completo.
 - **Tallas o colores:** `opciones: [{ nombre: "Talla", valores: ["S", "M", "L"] }],`
+- **Que lo encuentren al buscar:** usa en la `descripcion` los otros nombres con que la gente lo pide (bocina,
+  parlante). El buscador lee toda la ficha.
 
 ### Revisa cada cambio
 
@@ -161,8 +163,8 @@ cliente puede mandártelo por WhatsApp con un toque.
 Dos casos especiales, cuando al cliente se le corta la conexión justo al confirmar:
 
 - **Dos correos con el mismo número** son un solo pedido: lo envió otra vez para asegurarse.
-- **Un correo que dice «Reemplaza al pedido»** y otro número: el cliente cambió algo y volvió a enviar. Entrega solo el
-  nuevo.
+- **Un correo que dice «Reemplaza al pedido»** y otro número: el cliente volvió a hacer su pedido, quizá con cambios.
+  Entrega solo el nuevo.
 
 La tienda no lleva inventario ni cobra en línea: es tu vitrina y tu libreta de pedidos. Si un producto se te acaba,
 márcalo como agotado en `productos.js`.

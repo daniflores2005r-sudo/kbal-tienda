@@ -1,10 +1,14 @@
 'use strict';
-/* La tienda aguanta errores del dueño, enlaces raros, navegadores viejos y dispositivos sin almacenamiento. */
+/* La tienda aguanta errores del dueño (y le dice qué corregir), enlaces raros, navegadores viejos y dispositivos sin almacenamiento. */
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+const { setTimeout: esperar } = require('node:timers/promises');
 const {
-  N, assert, prueba, hasta, limpio, visible, oculto, textoEs, contiene,
-  RAIZ, CONFIG_REAL, REAL, PRUEBA, PRODUCTOS, CATEGORIAS, SVG, CARRITO, FORMSUBMIT, EXITO, ESCRITORIO, producto
+  N, assert, prueba, hasta, limpio, visible, oculto, textoEs, contiene, enfocado,
+  RAIZ, CONFIG_REAL, REAL, PRUEBA, PRODUCTOS, CATEGORIAS, SVG, CARRITO, CORREO_TIENDA, SIN_PEDIDOS, FORMSUBMIT, WEB3FORMS, PERSONALIZADO, CLIENTE,
+  EXITO, ESCRITORIO, producto
 } = require('./ayudantes.js');
 
 const TODOS = N.filtrarProductos(PRUEBA.productos, {});
@@ -30,7 +34,8 @@ prueba('la página lleva los datos para compartir, la política de seguridad y l
       viewport: meta('meta[name="viewport"]'),
       descripcion: meta('meta[name="description"]'),
       csp: meta('meta[http-equiv="Content-Security-Policy"]'),
-      og: ['title', 'description', 'image', 'url', 'type', 'locale', 'site_name'].map((p) => meta('meta[property="og:' + p + '"]')),
+      og: ['title', 'description', 'image', 'type', 'locale', 'site_name'].map((p) => meta('meta[property="og:' + p + '"]')),
+      direccion: meta('meta[property="og:url"]'),
       tarjeta: meta('meta[name="twitter:card"]'),
       color: meta('meta[name="theme-color"]'),
       iconos: Array.from(document.querySelectorAll('link[rel~="icon"], link[rel="apple-touch-icon"]')).map((l) => l.getAttribute('href')),
@@ -44,8 +49,11 @@ prueba('la página lleva los datos para compartir, la política de seguridad y l
   assert.match(cabeza.viewport, /width=device-width/);
   assert.doesNotMatch(cabeza.viewport, /user-scalable\s*=\s*no|maximum-scale/);
   assert.ok(cabeza.descripcion && cabeza.og.every(Boolean), 'descripción y Open Graph: ' + JSON.stringify(cabeza.og));
-  assert.equal(cabeza.og[2], 'https://daniflores2005r-sudo.github.io/kbal-tienda/imagenes/marca/compartir.png');
-  assert.equal(cabeza.og[3], 'https://daniflores2005r-sudo.github.io/kbal-tienda/');
+  // Sirven en cualquier alojamiento: sin og:url, y la imagen desde el repositorio
+  assert.equal(cabeza.direccion, null, 'no lleva og:url');
+  const compartir = 'https://raw.githubusercontent.com/daniflores2005r-sudo/kbal-tienda/HEAD/';
+  assert.equal(cabeza.og[2], compartir + 'imagenes/marca/compartir.png');
+  assert.ok(fs.existsSync(path.join(RAIZ, cabeza.og[2].replace(compartir, ''))), 'la imagen para compartir existe');
   assert.equal(cabeza.tarjeta, 'summary_large_image');
   assert.ok(cabeza.color);
   assert.ok(cabeza.iconos.length >= 3, 'favicon SVG, PNG y apple-touch-icon');
@@ -63,6 +71,7 @@ prueba('sin JavaScript se muestra un mensaje', { contexto: { javaScriptEnabled: 
   const mensaje = t.pagina.locator('noscript').first();
   await hasta(async () => assert.match(await t.pagina.locator('body').innerText(), /JavaScript/i));
   assert.equal(await mensaje.count(), 1);
+  await oculto(t.pagina.getByText('Cargando productos'));
 });
 
 prueba('una dirección que no existe muestra la página 404 con un enlace a la portada de la tienda', { tolerar: [/no-existe/] }, async (t) => {
@@ -96,22 +105,191 @@ prueba('abierta con doble clic (file://) funciona y permite un pedido de prueba'
   await visible(t.el('gracias-demo'));
 });
 
-// ------------------------------------------------------------------------------ Errores en los archivos del dueño
-prueba('sin KBAL_CONFIG usa los valores por defecto y queda en demostración', { config: '/* vacío */', carrito: [{ id: 'mouse', opciones: {}, cantidad: 50 }] }, async (t) => {
+// ------------------------------------------------------------------------------ Un archivo falta o está dañado
+/** En lugar del catálogo sale el aviso: qué hacer si estás comprando y, para el dueño, qué archivo corregir. */
+async function noCarga(t, paraElDueno) {
+  await contiene(t.el('catalogo-error'), 'No pudimos cargar la tienda. Revisa tu conexión a internet y recarga la página.');
+  await contiene(t.el('catalogo-error'), paraElDueno);
+  assert.equal(await t.fichas.count(), 0, 'no hay productos');
+  await oculto(t.pagina.getByText('Cargando productos'));
+  await oculto(t.el('franja-demo'));
+}
+const revisa = (archivo) => 'Si eres el dueño de la tienda, revisa el archivo ' + archivo + '. Casi siempre es una coma o una comilla que falta, o comillas curvas';
+
+[
+  ['configuracion.js vacío', { config: '/* vacío */' }, 'configuracion.js'],
+  ['configuracion.js con algo que no es una configuración', { config: 'window.KBAL_CONFIG = "hola";' }, 'configuracion.js'],
+  ['productos.js sin la lista de categorías', { catalogo: 'window.KBAL_PRODUCTOS = [];' }, 'productos.js'],
+  ['productos.js sin la lista de productos', { catalogo: 'window.KBAL_CATEGORIAS = [];' }, 'productos.js']
+].forEach(([caso, opciones, archivo]) => {
+  prueba(caso + ': la tienda no vende y dice qué archivo revisar', Object.assign({ carrito: CARRITO }, opciones), async (t) => {
+    await t.abrir();
+    await noCarga(t, revisa(archivo));
+    await visible(t.el('boton-carrito'));
+    for (const ruta of ['#/pagar', '#/producto/mouse']) {
+      await t.ir(ruta);
+      await t.pagina.reload();
+      await noCarga(t, revisa(archivo));
+      await oculto(t.el('vista-pagar'));
+    }
+    assert.deepEqual(await t.carritoGuardado(), CARRITO, 'el carrito del cliente sigue ahí');
+  });
+});
+
+// Los archivos reales con un error de escritura metido: el aviso dice en qué línea está (o en la siguiente, «o en la anterior»)
+const NOMBRE = /^ *nombre: "(.*)",$/m;
+const PRECIO = /^ *precio: (\d+)\.(\d+),$/m;
+[
+  ['le falta la coma a un precio', 'productos.js', PRECIO, '    precio: $1.$2'],
+  ['le falta la comilla que cierra un nombre', 'productos.js', NOMBRE, '    nombre: "$1,'],
+  ['un nombre lleva comillas curvas', 'productos.js', NOMBRE, '    nombre: “$1”,'],
+  ['un nombre lleva comillas por dentro', 'productos.js', NOMBRE, '    nombre: "$1 de 15" de alto",'],
+  ['un precio lleva coma decimal', 'productos.js', PRECIO, '    precio: $1,$2,'],
+  ['un precio lleva signo de dólar', 'productos.js', PRECIO, '    precio: $$$1.$2,'],
+  ['le falta la coma entre dos productos', 'productos.js', /^  \},(?=\n\n  \{)/m, '  }'],
+  ['el WhatsApp lleva comillas curvas', 'configuracion.js', /^ *whatsapp: ".*",$/m, '    whatsapp: “50371234567”,'],
+  ['al WhatsApp le falta la comilla que cierra', 'configuracion.js', /^ *whatsapp: ".*",$/m, '    whatsapp: "50371234567,'],
+  ['le falta la coma al lema', 'configuracion.js', /^ *lema: (".*"),$/m, '  lema: $1'],
+  ['le falta la coma al correo', 'configuracion.js', /^ *correo: ".*",$/m, '    correo: "yo@tienda.com"'],
+  ['al proveedor le faltan las comillas', 'configuracion.js', /^ *proveedor: ".*",$/m, '    proveedor: formsubmit,']
+].forEach(([caso, archivo, bien, mal]) => {
+  const original = fs.readFileSync(path.join(__dirname, '..', '..', archivo), 'utf8');
+  const donde = original.search(bien);
+  const linea = original.slice(0, donde).split('\n').length;
+  const danado = original.replace(bien, mal);
+  prueba('si en ' + archivo + ' ' + caso + ', el aviso dice en qué línea', Object.assign(
+    { config: 'real', catalogo: 'real', tolerar: [/SyntaxError|ReferenceError/] }, archivo === 'productos.js' ? { catalogo: danado } : { config: danado }
+  ), async (t) => {
+    assert.notEqual(donde, -1, 'en ' + archivo + ' ya no hay ' + bien);
+    await t.abrir();
+    await noCarga(t, 'hay un error en ' + archivo + ', en la línea');
+    const aviso = await t.el('catalogo-error').innerText();
+    const dichas = aviso.match(/\d+/g).map(Number);
+    assert.ok(dichas.includes(linea) || (dichas.includes(linea + 1) && /o en la anterior/.test(aviso)), 'el error está en la línea ' + linea + ' y el aviso dice: ' + aviso);
+    assert.match(aviso, /una coma o una comilla que falta, o comillas curvas \(“ ”\) en lugar de rectas \("\)/);
+  });
+});
+
+['configuracion.js', 'productos.js', 'recursos/departamentos.js', 'recursos/nucleo.js'].forEach((archivo) => {
+  prueba('si no llega ' + archivo + ' el cliente sabe que debe recargar, y al hacerlo la tienda abre con su carrito', { carrito: CARRITO, tolerar: [new RegExp(archivo)] }, async (t) => {
+    const cortar = (r) => r.abort('connectionreset');
+    const esEse = (url) => url.pathname.endsWith('/' + archivo);
+    await t.contexto.route(esEse, cortar);
+    await t.abrir('#/pagar');
+    await noCarga(t, 'Si eres el dueño de la tienda, no se pudo abrir el archivo ' + archivo + ': revisa que siga en su lugar y con ese nombre.');
+    await oculto(t.el('vista-pagar'));
+    await t.contexto.unroute(esEse, cortar);
+    await t.pagina.getByRole('link', { name: 'recarga la página' }).click();
+    await t.muestraProductos(TODOS);
+    await t.contadorEs(3);
+  });
+});
+
+prueba('si el dueño borra o cambia de nombre un archivo (error 404), el aviso lo dice', { tolerar: [/productos\.js/] }, async (t) => {
+  await t.contexto.route((url) => url.pathname.endsWith('/productos.js'), (r) => r.fulfill({ status: 404, contentType: 'text/html', body: '<h1>404</h1>' }));
+  await t.abrir();
+  await noCarga(t, 'no se pudo abrir el archivo productos.js');
+});
+
+// Con file:// de verdad (una copia de la tienda): ahí el navegador no dice la línea
+prueba('abierta con doble clic (file://) con productos.js dañado o borrado, dice qué archivo revisar', {
+  config: 'real', catalogo: 'real', tolerar: [/\.woff2/, /SyntaxError|Script error/, /productos\.js/]
+}, async (t) => {
+  const copia = fs.mkdtempSync(path.join(os.tmpdir(), 'kbal-'));
+  try {
+    ['index.html', 'configuracion.js', 'recursos'].forEach((f) => fs.cpSync(path.join(RAIZ, f), path.join(copia, f), { recursive: true }));
+    fs.writeFileSync(path.join(copia, 'productos.js'), 'window.KBAL_PRODUCTOS = [{ id: "x" nombre: "y" }];');
+    await t.pagina.goto(pathToFileURL(path.join(copia, 'index.html')).href);
+    await noCarga(t, revisa('productos.js'));
+    fs.unlinkSync(path.join(copia, 'productos.js'));
+    await t.pagina.reload();
+    await noCarga(t, 'no se pudo abrir el archivo productos.js');
+  } finally {
+    fs.rmSync(copia, { recursive: true, force: true });
+  }
+});
+
+// ------------------------------------------------------------------------------ Mientras carga
+prueba('mientras llegan los productos se lee «Cargando productos…», y desaparece al abrir la tienda', async (t) => {
+  let soltar;
+  const retenido = new Promise((listo) => { soltar = listo; });
+  await t.contexto.route((url) => url.pathname.endsWith('/productos.js'), async (r) => { await retenido; await r.fallback(); });
+  await t.pagina.goto(t.base, { waitUntil: 'commit' });
+  await visible(t.pagina.getByText('Cargando productos…'));
+  soltar();
+  await t.muestraProductos(TODOS);
+  await oculto(t.pagina.getByText('Cargando productos…'));
+});
+
+[['', {}], [', también con movimiento reducido', { reducedMotion: 'reduce' }]].forEach(([caso, contexto]) => {
+  prueba('si la tienda no termina de cargar, a los 8 segundos propone recargar la página' + caso, { contexto: contexto, tolerar: [/app\.js/] }, async (t) => {
+    await t.contexto.route((url) => url.pathname.endsWith('/app.js'), (r) => r.abort());
+    await t.abrir();
+    const inicio = Date.now();
+    const demora = t.pagina.getByText('Está tardando más de lo normal: recarga la página.');
+    await visible(t.pagina.getByText('Cargando productos…'));
+    await esperar(6500);
+    assert.equal(await demora.isVisible(), false, 'todavía no');
+    await visible(demora);
+    const tardo = Date.now() - inicio;
+    assert.ok(tardo > 7000 && tardo < 10000, 'salió a los ' + tardo + ' ms');
+  });
+});
+
+// ------------------------------------------------------------------------------ Configuración incompleta o mal escrita
+prueba('una configuración incompleta usa los valores por defecto y queda en demostración', {
+  config: 'window.KBAL_CONFIG = { pedidos: null, contacto: "nada", maximoPorProducto: "muchos", lema: 5, prefijoPedido: null };',
+  carrito: [{ id: 'mouse', opciones: {}, cantidad: 50 }]
+}, async (t) => {
   await t.abrir();
   await t.muestraProductos(TODOS);
   await visible(t.el('franja-demo'));
-  await contiene(t.el('vista-catalogo'), 'Todo lo que buscas, directo a tu puerta');
   await t.contadorEs(20);
+  await t.pedir();
+  await t.muestraGracias();
+  await visible(t.el('gracias-demo'));
+  await contiene(t.el('gracias-numero'), /KB-\d{6}-.{4}/);
 });
 
-['window.KBAL_CONFIG = { pedidos: null, contacto: "nada", maximoPorProducto: "muchos", lema: 5, prefijoPedido: null };', 'window.KBAL_CONFIG = "hola";'].forEach((config) => {
-  prueba('una configuración incompleta o mal escrita no rompe la compra: ' + config, { config: config, carrito: CARRITO }, async (t) => {
-    await t.pedir();
-    await t.muestraGracias();
-    await visible(t.el('gracias-demo'));
-    await contiene(t.el('gracias-numero'), /KB-\d{6}-.{4}/);
+prueba('un KBAL_CONFIG vacío usa el nombre y el lema de siempre', { config: 'window.KBAL_CONFIG = {};' }, async (t) => {
+  await t.abrir();
+  await contiene(t.el('vista-catalogo'), 'Todo lo que buscas, directo a tu puerta');
+  await textoEs(t.pagina.locator('#marca'), 'Kbal');
+  await visible(t.el('franja-demo'));
+});
+
+[
+  ['el correo sin arroba', { correo: 'tienda.kbalgmail.com' }, /correo/],
+  ['el correo con un espacio', { correo: 'tienda.kbal @gmail.com' }, /correo/],
+  ['el correo con una coma', { correo: 'tienda.kbal@gmail,com' }, /correo/],
+  ['el proveedor mal escrito', { proveedor: 'form submit', correo: CORREO_TIENDA }, /proveedor/],
+  ['la clave en el lugar equivocado', Object.assign({}, WEB3FORMS, { proveedor: 'formsubmit' }), /correo/],
+  ['una dirección propia sin https', Object.assign({}, PERSONALIZADO, { urlPersonalizada: 'http://mi-servidor.com/pedidos' }), /https/]
+].forEach(([caso, pedidos, motivo]) => {
+  prueba('con ' + caso + ' una franja roja le dice al dueño qué corregir', { config: { pedidos: Object.assign({}, SIN_PEDIDOS, pedidos) } }, async (t) => {
+    await t.abrir();
+    await contiene(t.el('franja-error'), /^Esta tienda no puede recibir pedidos\. Corrige configuracion\.js: .{15,}/);
+    await contiene(t.el('franja-error'), motivo);
+    await oculto(t.el('franja-demo'));
+    await t.muestraProductos(TODOS);
   });
+});
+
+prueba('con el correo mal escrito un cliente nunca lee «¡Gracias!»: conserva su carrito y sus datos, y puede mandarlo por otro lado', {
+  config: { pedidos: Object.assign({}, FORMSUBMIT, { correo: 'tienda.kbal@gmail' }), contacto: { whatsapp: '50371234567' } }, carrito: CARRITO
+}, async (t) => {
+  await t.pedir();
+  await contiene(t.el('error-envio'), 'No pudimos enviar tu pedido.');
+  await contiene(t.el('error-envio-dueno'), 'Si eres el dueño de la tienda, corrige configuracion.js: ');
+  await enfocado(t.el('error-envio'));
+  await oculto(t.el('reintentar'));
+  await visible(t.el('enviar-whatsapp'));
+  await visible(t.el('copiar-pedido'));
+  await oculto(t.el('vista-gracias'));
+  await t.rutaEs('#/pagar');
+  assert.deepEqual(await t.carritoGuardado(), CARRITO);
+  assert.equal(await t.campo('nombre').inputValue(), CLIENTE.nombre);
+  assert.equal(t.servicio.peticiones.length, 0);
 });
 
 prueba('una configuración con solo el correo completa lo demás y envía pedidos', {
@@ -124,23 +302,7 @@ prueba('una configuración con solo el correo completa lo demás y envía pedido
   assert.match(p.cuerpo.Pedido, /^KB-/);
 });
 
-const AVISO_CATALOGO = /No pudimos cargar los productos\. Si eres el dueño de la tienda, revisa el archivo productos\.js: suele faltar una coma o una comilla\./;
-[
-  ['un error de sintaxis', 'window.KBAL_CATEGORIAS = [{ id: "a", nombre: "A" }]; window.KBAL_PRODUCTOS = [{ id: "x" nombre: "y" }];'],
-  ['un archivo sin la lista de categorías', 'window.KBAL_PRODUCTOS = [];'],
-  ['un archivo sin la lista de productos', 'window.KBAL_CATEGORIAS = [];']
-].forEach(([caso, contenido]) => {
-  prueba('productos.js con ' + caso + ' muestra un mensaje claro en lugar del catálogo', { catalogo: contenido, carrito: CARRITO, tolerar: [/SyntaxError/] }, async (t) => {
-    await t.abrir();
-    await hasta(async () => assert.match(limpio(await t.pagina.locator('body').innerText()), AVISO_CATALOGO));
-    await visible(t.el('boton-carrito'));
-    await t.ir('#/pagar');
-    await t.rutaEs('#/');
-    await t.ir('#/producto/mouse');
-    await hasta(async () => assert.match(limpio(await t.pagina.locator('body').innerText()), AVISO_CATALOGO));
-  });
-});
-
+// ------------------------------------------------------------------------------ Productos y contacto mal escritos
 prueba('los productos mal escritos se omiten con un aviso en la consola y los demás se muestran', {
   catalogo: [
     { id: 'Con Espacios', nombre: 'Malo', categoria: 'hogar', precio: 5 },
@@ -162,6 +324,124 @@ prueba('los productos mal escritos se omiten con un aviso en la consola y los de
   await textoEs(t.enVentana('producto-nombre'), 'Datos raros');
   await t.enVentana('producto-agregar').click();
   await t.contadorEs(1);
+});
+
+// Lo que el dueño suele escribir mal: el aviso nombra el producto y dice qué corregir
+const CON_ERRORES = {
+  categorias: CATEGORIAS.concat({ id: 'mascotas' }),
+  productos: [
+    { id: 'con-coma', nombre: 'Taza', categoria: 'hogar', precio: '8,99' },
+    { id: 'con-dolar', nombre: 'Plato', categoria: 'hogar', precio: '$8.99' },
+    { id: 'Gorra Negra', nombre: 'Gorra negra', categoria: 'hogar', precio: 5 },
+    { id: 'con-tilde', nombre: 'Cable', categoria: 'tecnología', precio: 5 },
+    { id: 'una', nombre: 'Una', categoria: 'hogar', precio: 5 },
+    { id: 'una', nombre: 'Copia de una', categoria: 'hogar', precio: 5 },
+    { id: 'oferta-menor', nombre: 'Oferta menor', categoria: 'hogar', precio: 5, precioAnterior: 4 },
+    { id: 'oferta-texto', nombre: 'Oferta con coma', categoria: 'hogar', precio: 5, precioAnterior: '11,99' },
+    { id: 'sin-valores', nombre: 'Sin valores', categoria: 'hogar', precio: 5, opciones: 'Talla' },
+    { id: 'quizas', nombre: 'Quizás', categoria: 'hogar', precio: 5, disponible: 'quizás' }
+  ]
+};
+const ERRORES = [/con-coma.*precio/, /con-dolar.*precio/, /Gorra Negra.*id/, /con-tilde.*tecnología/, /una.*repetido/, /oferta-menor.*precioAnterior/,
+  /oferta-texto.*precioAnterior/, /sin-valores.*opciones/, /quizas.*disponible/, /[Cc]ategoría.*id o el nombre/];
+
+/** La sección «Revisa N detalles de tu tienda» tiene un renglón por cada expresión y ninguno más. */
+async function revisionDice(t, esperados) {
+  const n = esperados.length;
+  await contiene(t.el('revision'), 'Revisa ' + n + (n === 1 ? ' detalle' : ' detalles') + ' de tu tienda');
+  const renglones = await t.el('revision').getByRole('listitem').allInnerTexts();
+  esperados.forEach((e) => assert.ok(renglones.some((r) => e.test(r)), 'falta ' + e + ' en:\n' + renglones.join('\n')));
+  assert.equal(renglones.length, n, renglones.join('\n'));
+}
+
+prueba('en demostración el dueño ve en la página qué productos escribió mal y qué corregir', { catalogo: CON_ERRORES }, async (t) => {
+  await t.abrir();
+  await revisionDice(t, ERRORES);
+  await contiene(t.el('revision'), '5 productos en 7 categorías. Los pedidos todavía no se envían.');
+  assert.deepEqual((await t.idsVisibles()).sort(), ['oferta-menor', 'oferta-texto', 'quizas', 'sin-valores', 'una']);
+});
+
+prueba('en demostración, con todo bien escrito, no sale la revisión', async (t) => {
+  await t.abrir();
+  await t.muestraProductos(TODOS);
+  await visible(t.el('franja-demo'));
+  await oculto(t.el('revision'));
+});
+
+prueba('en una tienda que ya vende, los clientes no ven los avisos del dueño; con ?revisar sí salen', {
+  config: { pedidos: FORMSUBMIT, contacto: { whatsapp: '5037123456', instagram: 'instagram' } }, catalogo: CON_ERRORES, carrito: [{ id: 'una', opciones: {}, cantidad: 1 }]
+}, async (t) => {
+  await t.abrir();
+  await visible(t.ficha('una'));
+  for (const ruta of ['#/', '#/producto/una', '#/carrito', '#/pagar']) {
+    await t.ir(ruta);
+    await t.pagina.waitForLoadState('networkidle');
+    for (const ayuda of ['revision', 'franja-demo', 'franja-error', 'catalogo-error']) await oculto(t.el(ayuda));
+  }
+  await t.abrir('?revisar');
+  await revisionDice(t, ERRORES.concat(/WhatsApp "5037123456"/));
+  await contiene(t.el('revision'), 'Los pedidos se envían de verdad: haz uno de prueba para confirmar que te llegan.');
+});
+
+['?revisar', '#/?revisar'].forEach((direccion) => {
+  prueba('con ' + direccion + ' el dueño sabe qué foto no abre', {
+    config: { pedidos: FORMSUBMIT }, tolerar: [/fotos?\//],
+    catalogo: PRODUCTOS.slice(0, 2).concat(
+      { id: 'sin-foto', nombre: 'Sin foto', categoria: 'hogar', precio: 5, imagen: '' },
+      { id: 'mal-foto', nombre: 'Taza grande', categoria: 'hogar', precio: 5, imagen: 'imagenes/productos/Taza Grande.JPG' })
+  }, async (t) => {
+    await t.contexto.route(/Taza%20Grande/, (r) => r.fulfill({ status: 200, contentType: 'image/jpeg', body: 'no es una foto' }));
+    await t.abrir(direccion);
+    await revisionDice(t, [/No se encontró la foto de «Taza grande»: imagenes\/productos\/Taza Grande\.JPG/]);
+    await visible(t.ficha('sin-foto'));
+  });
+});
+
+prueba('con ?revisar el catálogo publicado está «Todo en orden» y abren todas sus fotos', { config: 'real', catalogo: 'real', pantalla: ESCRITORIO }, async (t) => {
+  const fotos = new Set();
+  t.pagina.on('requestfinished', (p) => { if (/imagenes\/productos\//.test(p.url())) fotos.add(p.url()); });
+  await t.abrir('?revisar');
+  await contiene(t.el('revision'), 'Todo en orden');
+  await contiene(t.el('revision'), REAL.productos.length + ' productos en ' + REAL.categorias.length + ' categorías.');
+  assert.equal(await t.el('revision').getByRole('listitem').count(), 0);
+  assert.equal(fotos.size, new Set(REAL.productos.map((p) => p.imagen).filter(Boolean)).size, 'probó todas las fotos');
+});
+
+prueba('con ?revisar y el correo mal escrito, lo primero de la lista son los pedidos', { config: { pedidos: Object.assign({}, FORMSUBMIT, { correo: 'yo@tienda' }) } }, async (t) => {
+  await t.abrir('?revisar');
+  await revisionDice(t, [/^Los pedidos no se pueden enviar: .*correo/]);
+  await contiene(t.el('revision'), 'Los pedidos todavía no se envían.');
+  await visible(t.el('franja-error'));
+});
+
+prueba('lo que el dueño escribe a su manera se entiende: «no» es agotado, «sí» es destacado y «S, M, L» son tres tallas', {
+  catalogo: [
+    { id: 'normal', nombre: 'Normal', categoria: 'hogar', precio: 5 },
+    { id: 'agotado-texto', nombre: 'Agotado', categoria: 'hogar', precio: 5, disponible: 'false' },
+    { id: 'agotado-no', nombre: 'Agotado también', categoria: 'hogar', precio: 5, disponible: 'no' },
+    { id: 'primero', nombre: 'Primero', categoria: 'hogar', precio: 5, destacado: 'sí', opciones: [{ nombre: 'Talla', valores: 'S, M, L' }] }
+  ]
+}, async (t) => {
+  await t.abrir();
+  await hasta(async () => assert.deepEqual(await t.idsVisibles(), ['primero', 'normal', 'agotado-texto', 'agotado-no']));
+  await contiene(t.ficha('agotado-texto'), 'Agotado');
+  await contiene(t.ficha('agotado-no'), 'Agotado');
+  await oculto(t.el('revision'));
+  await t.abrirProducto('primero');
+  await t.elegir('Talla', 'M');
+  await t.enVentana('producto-agregar').click();
+  await hasta(async () => assert.deepEqual(await t.carritoGuardado(), [{ id: 'primero', opciones: { Talla: 'M' }, cantidad: 1 }]));
+});
+
+prueba('el contacto escrito como «@usuario» o «www…» sale en la tienda, y un WhatsApp incompleto no abre el chat de otra persona', {
+  config: { contacto: { whatsapp: '5037123456', instagram: '@kbal.sv', facebook: 'www.facebook.com/kbal', tiktok: 'http://www.tiktok.com/@kbal' } }
+}, async (t) => {
+  await t.abrir();
+  await visible(t.pagina.getByRole('link', { name: 'Instagram' }));
+  assert.deepEqual(await t.pagina.locator('#lista-contacto a').evaluateAll((a) => a.map((e) => [e.textContent, e.href])), [
+    ['Instagram', 'https://www.instagram.com/kbal.sv'], ['Facebook', 'https://www.facebook.com/kbal'], ['TikTok', 'https://www.tiktok.com/@kbal']
+  ]);
+  await revisionDice(t, [/WhatsApp "5037123456" no se muestra en la tienda: debe tener 503 y los 8 dígitos/]);
 });
 
 prueba('un nombre con HTML se muestra tal cual en el catálogo, la ventana, el carrito y el pago', {

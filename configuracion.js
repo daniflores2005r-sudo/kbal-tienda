@@ -3,7 +3,7 @@
  *  CONFIGURACIÓN DE TU TIENDA KBAL
  * ============================================================================
  *  Aquí están los datos generales de tu tienda: su nombre, a qué correo llegan
- *  los pedidos y tus enlaces de contacto.
+ *  los pedidos y tus datos de contacto.
  *
  *  LO PRIMERO, y lo único obligatorio: escribe tu correo en la sección
  *  "PEDIDOS POR CORREO" (más abajo). Mientras no lo hagas, la tienda trabaja en
@@ -12,10 +12,13 @@
  *  CÓMO EDITAR ESTE ARCHIVO (no necesitas saber programar)
  *    - Cambia solo lo que está entre comillas "así" (o los números).
  *    - No borres las comillas ni la coma que va al final de cada dato.
+ *    - Las comillas van rectas " y no curvas “ ”. Las curvas aparecen al pegar
+ *      textos desde WhatsApp, Notas o Word: bórralas y escríbelas aquí.
  *    - Las líneas que empiezan con // son explicaciones: la tienda no las lee.
  *    - Lo que no uses, déjalo vacío, así: ""
  *    - No escribas contraseñas aquí: lo que pongas en este archivo es público.
- *    - Guarda el archivo y recarga tu tienda para ver el cambio.
+ *    - Guarda el archivo, espera unos minutos y abre tu tienda con /?revisar al
+ *      final de la dirección: te dice si algo quedó mal escrito.
  * ============================================================================
  */
 window.KBAL_CONFIG = {
@@ -34,27 +37,27 @@ window.KBAL_CONFIG = {
   //  externo que recibe el pedido y lo reenvía a tu correo. El asunto de esos
   //  correos empieza con "Nuevo pedido", para que los encuentres fácil.
   //
-  //  Mientras esta sección no esté configurada, la tienda trabaja en MODO
-  //  DEMOSTRACIÓN: se puede ver y probar, pero NO envía pedidos (y muestra un
-  //  aviso arriba para que no se te olvide).
+  //  Mientras esta sección esté vacía, la tienda trabaja en MODO DEMOSTRACIÓN:
+  //  se puede ver y probar, pero NO envía pedidos (lo dice una franja amarilla).
+  //  Si algo queda mal escrito, la franja es roja y dice qué corregir.
   //
   //  Hay tres opciones. Se elige una en "proveedor":
   //
   //  OPCIÓN 1: "formsubmit"  (la recomendada: es gratis y no hay que crear cuenta)
   //    1. Escribe tu correo en "correo". Ejemplo:  correo: "tucorreo@ejemplo.com",
+  //       Lo mejor es uno creado solo para la tienda: aquí cualquiera puede verlo.
   //    2. Con la tienda ya publicada en internet, haz un pedido de prueba.
   //    3. FormSubmit te manda un correo (en inglés) con un botón que dice
   //       "Activate Form". Haz clic en ese botón una sola vez.
   //       Si no ves el correo, búscalo en Spam o correo no deseado.
-  //    4. Ese primer pedido solo sirve para activar el servicio: no te llega, y
-  //       la tienda puede avisar que no se pudo enviar (es normal). Repite el
-  //       pedido de prueba: ese ya te llega a tu bandeja de entrada, igual que
-  //       todos los pedidos de ahí en adelante.
+  //    4. Ese primer pedido solo sirve para activar el servicio: la tienda avisa
+  //       que no se pudo enviar (es normal). Repite el pedido de prueba: ese ya
+  //       te llega, igual que todos los pedidos de ahí en adelante.
   //    5. Opcional: después de activar, FormSubmit te manda un código (una serie
   //       de letras y números). Puedes escribirlo en "correo" en lugar de tu
-  //       dirección para que tu correo no quede a la vista en el código de la
-  //       página. Si lo cambias, haz otro pedido de prueba para confirmar que
-  //       te sigue llegando.
+  //       dirección: tu correo deja de verse en la página, pero no en el
+  //       historial de cambios de GitHub. Si lo usas, pon también tu WhatsApp en
+  //       CONTACTO y haz otro pedido de prueba para confirmar que te llega.
   //    Si más adelante cambias de correo o de dirección web, repite estos pasos.
   //
   //  OPCIÓN 2: "web3forms"  (otra alternativa gratis)
@@ -66,7 +69,8 @@ window.KBAL_CONFIG = {
   //
   //  OPCIÓN 3: "personalizado"  (avanzada: solo si tienes tu propio servidor)
   //    Escribe en "urlPersonalizada" la dirección que recibirá los pedidos (debe
-  //    empezar con https://) y cambia proveedor a "personalizado".
+  //    empezar con https://) y cambia proveedor a "personalizado". Tu servidor
+  //    debe contestar {"ok": true} cuando reciba bien un pedido.
   // ==========================================================================
   pedidos: {
 
@@ -89,8 +93,9 @@ window.KBAL_CONFIG = {
   // Usa solo letras y números (6 como máximo).
   prefijoPedido: "KB",
 
-  // Cuántas unidades de un mismo producto se pueden pedir, como máximo,
-  // en un solo pedido. Es un número: va sin comillas.
+  // Cuántas unidades de un mismo producto se pueden pedir, como máximo, en un
+  // solo pedido. Si tiene tallas o colores, el límite es para cada talla o color.
+  // Es un número: va sin comillas.
   maximoPorProducto: 20,
 
   // ==========================================================================
@@ -98,20 +103,20 @@ window.KBAL_CONFIG = {
   // ==========================================================================
   contacto: {
 
-    // Tu WhatsApp. Solo números, sin espacios ni guiones: primero 503 (el código
-    // de El Salvador) y luego los 8 dígitos. Ejemplo: "50371234567"
+    // Tu WhatsApp: 503 (el código de El Salvador) y luego los 8 dígitos.
+    // Ejemplo: "50371234567"
     whatsapp: "",
 
-    // Tu Instagram. Pega el enlace completo, empezando con https://
-    // Ejemplo: "https://www.instagram.com/tu_usuario"
+    // Tu Instagram: tu usuario o el enlace completo.
+    // Ejemplo: "@tu_usuario" o "https://www.instagram.com/tu_usuario"
     instagram: "",
 
     // Tu página de Facebook, con el enlace completo.
     // Ejemplo: "https://www.facebook.com/tu_pagina"
     facebook: "",
 
-    // Tu TikTok, con el enlace completo.
-    // Ejemplo: "https://www.tiktok.com/@tu_usuario"
+    // Tu TikTok: tu usuario o el enlace completo.
+    // Ejemplo: "@tu_usuario" o "https://www.tiktok.com/@tu_usuario"
     tiktok: "",
   },
 };

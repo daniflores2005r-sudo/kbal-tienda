@@ -106,6 +106,7 @@
   // ════════════════════════════════════════════════════════════════════════
 
   const CONTROL = /[\u0000-\u001f\u007f]/g;
+  const INVISIBLES = /[\u200b\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g;   // vienen al copiar de un chat o de una página
   const BLANCOS = /\s+/g;
   const BLANCOS_FINALES = /\s+$/;
   const DIACRITICOS = /[\u0300-\u036f]/g;
@@ -130,7 +131,7 @@
    * Si "maximo" es un entero positivo, corta el texto a esa cantidad de caracteres.
    */
   function limpiarTexto(valor, maximo) {
-    const texto = aTexto(valor).replace(CONTROL, ' ').replace(BLANCOS, ' ').trim();
+    const texto = aTexto(valor).replace(INVISIBLES, '').replace(CONTROL, ' ').replace(BLANCOS, ' ').trim();
     if (!Number.isInteger(maximo) || maximo <= 0 || texto.length <= maximo) { return texto; }
     // Al cortar no se deja medio emoji al final (rompería los enlaces de WhatsApp y correo).
     return texto.slice(0, maximo).replace(MEDIO_EMOJI_FINAL, '').replace(BLANCOS_FINALES, '');
@@ -226,12 +227,13 @@
     return categorias;
   }
 
-  // Lista de textos limpios y no vacíos (para "detalles").
+  // Lista de textos limpios y no vacíos (para "detalles"). También acepta un solo texto, sin corchetes.
   function limpiarLista(cruda) {
+    const textos = typeof cruda === 'string' ? [cruda] : cruda;
     const lista = [];
-    if (!Array.isArray(cruda)) { return lista; }
-    for (let i = 0; i < cruda.length; i += 1) {
-      const texto = limpiarTexto(cruda[i]);
+    if (!Array.isArray(textos)) { return lista; }
+    for (let i = 0; i < textos.length; i += 1) {
+      const texto = limpiarTexto(textos[i]);
       if (texto !== '') { lista.push(texto); }
     }
     return lista;
@@ -287,7 +289,7 @@
     }
     const id = leer(crudo, 'id');
     if (typeof id !== 'string' || !ID_VALIDO.test(id)) {
-      avisos.push('Producto ' + posicion + ': su id ' + JSON.stringify(limpiarTexto(id, 40)) +
+      avisos.push('Producto ' + posicion + ': su id ' + JSON.stringify(aTexto(id).slice(0, 40)) +
         ' no es válido (usa solo minúsculas, números y guiones, por ejemplo "taza-roja-2"); se omitió.');
       return null;
     }
@@ -302,8 +304,8 @@
       avisos.push(quien + ': le falta el nombre; se omitió.');
       return null;
     }
-    const categoria = leer(crudo, 'categoria');
-    if (typeof categoria !== 'string' || !nombresCategoria.has(categoria)) {
+    const categoria = limpiarTexto(leer(crudo, 'categoria'));
+    if (!nombresCategoria.has(categoria)) {
       avisos.push(quien + ': su categoría ' + JSON.stringify(limpiarTexto(categoria, 40)) +
         ' no existe en la lista de categorías; se omitió.');
       return null;
@@ -329,7 +331,7 @@
     const imagen = leer(crudo, 'imagen');
     const etiqueta = limpiarTexto(leer(crudo, 'etiqueta'));
     const opciones = prepararOpciones(leer(crudo, 'opciones'), quien, avisos);
-    const valores = opciones.map(function (grupo) { return grupo.valores.join(' '); });
+    const valores = opciones.map(function (grupo) { return grupo.nombre + ' ' + grupo.valores.join(' '); });
     return {
       id: id,
       nombre: nombre,
@@ -418,28 +420,39 @@
   function palabrasDeBusqueda(texto) {
     const escritas = normalizarTexto(texto).replace(COMA_DE_MILES, '$1');
     const utiles = escritas.split(/[^a-z0-9-]+/).filter(function (palabra) {
-      return palabra !== '' && PALABRAS_VACIAS.indexOf(palabra) === -1;
+      return /[a-z0-9]/.test(palabra) && PALABRAS_VACIAS.indexOf(palabra) === -1;
     });
     if (utiles.length) { return utiles; }
     return escritas === '' ? [] : [escritas];   // solo un artículo, o letras de otro alfabeto
   }
 
-  // Una palabra sin el final del plural ni del género: gorras y gorra → 'gorr'; luces y luz → 'luz'
+  // Una palabra sin el final del plural ni del género: gorras y gorra → 'gorr'; rojas y rojo → 'roj'
   function raizDe(palabra) {
-    const corta = palabra.length > 4 ? palabra.replace(/(as|os|es|a|o|e|s)$/, '') : palabra;
-    return corta.replace(/c$/, 'z');
+    return palabra.replace(palabra.length > 4 ? /(as|os|es|a|o|e|s)$/ : /[aoe]$/, '').replace(/c$/, 'z');
+  }
+
+  // ¿"plural" es el plural de "palabra"? aro → aros; mes → meses; luz → luces
+  function esPlural(plural, palabra) {
+    return plural === palabra + 's' || plural === palabra.replace(/z$/, 'c') + 'es';
+  }
+
+  // ¿Son la misma palabra en singular o plural, masculino o femenino? Si una es muy corta solo cuenta el
+  // plural exacto: 'mesas' no es 'mes'.
+  function esLaMisma(una, otra) {
+    if (una.length < 4 || otra.length < 4) { return esPlural(una, otra) || esPlural(otra, una); }
+    return raizDe(una) === raizDe(otra);
   }
 
   // ¿El texto trae la palabra tal cual (también a medio escribir) u otra con la misma raíz?
   function contienePalabra(texto, palabra) {
-    if (texto.indexOf(palabra) !== -1) { return true; }
-    const raiz = raizDe(palabra);
-    return texto.split(/[^a-z0-9]+/).some(function (otra) { return raizDe(otra) === raiz; });
+    return texto.indexOf(palabra) !== -1 ||
+      texto.split(/[^a-z0-9]+/).some(function (otra) { return esLaMisma(otra, palabra); });
   }
 
-  // Deja solo letras y números, todo junto: 'power bank' → 'powerbank'
-  function sinSeparadores(texto) {
-    return texto.replace(/[^a-z0-9]+/g, '');
+  // ¿El texto trae la palabra escrita con espacios o guiones? 'powerbank' → 'power bank'; '5lb' → '5 lb'
+  function contieneSeparada(texto, palabra) {
+    const letras = palabra.replace(/[^a-z0-9]+/g, '').split('');
+    return letras.length > 0 && new RegExp('(^|[^a-z0-9])' + letras.join('[^a-z0-9]*')).test(texto);
   }
 
   /**
@@ -457,13 +470,15 @@
         candidatos.push({ producto: producto, posicion: posicion, texto: aTexto(producto.busqueda) });
       }
     });
-    let elegidos = candidatos.filter(function (candidato) {
-      return palabras.every(function (palabra) { return contienePalabra(candidato.texto, palabra); });
-    });
-    const junta = sinSeparadores(palabras.join(''));
-    if (!elegidos.length && junta.length > 3) {   // 'powerbank' también encuentra 'Power bank', y 'usbc', 'USB-C'
-      elegidos = candidatos.filter(function (candidato) {
-        return sinSeparadores(candidato.texto).indexOf(junta) !== -1;
+    const losQueTraen = function (coincide) {
+      return candidatos.filter(function (candidato) {
+        return palabras.every(function (palabra) { return coincide(candidato.texto, palabra); });
+      });
+    };
+    let elegidos = losQueTraen(contienePalabra);
+    if (!elegidos.length) {   // solo si no hay nada: 'powerbank' también encuentra 'Power bank', y '5lb', '5 lb'
+      elegidos = losQueTraen(function (texto, palabra) {
+        return contienePalabra(texto, palabra) || contieneSeparada(texto, palabra);
       });
     }
     return elegidos.sort(comparadorDe(leer(filtros, 'orden'))).map(function (elegido) {
@@ -1014,7 +1029,7 @@
 
   const CODIGO_FORMSUBMIT = /^[a-z0-9]{6,}$/i;
   const CLAVE_WEB3FORMS = /^[\w-]+$/;
-  const URL_SEGURA = /^https:\/\/[^\s/]/i;
+  const URL_SEGURA = /^https:\/\/[^\s/:]+\.[^\s/]\S*$/i;
 
   // Lo que está mal en la configuración de pedidos, como [motivo, explicación]; null si todo está bien.
   function problemaDePedidos(proveedor, correo, clave, url) {
@@ -1034,7 +1049,7 @@
     if (proveedor === 'personalizado') {
       if (url === '') { return ['falta-url', 'falta la dirección de tu servidor en "urlPersonalizada".']; }
       return URL_SEGURA.test(url) ? null
-        : ['url-invalida', 'la dirección de "urlPersonalizada" debe empezar con https://.'];
+        : ['url-invalida', 'la dirección de "urlPersonalizada" está mal copiada; debe empezar con https:// y no llevar espacios.'];
     }
     return ['proveedor-desconocido', 'el proveedor ' + entreComillas(proveedor) +
       ' no existe; escribe "formsubmit", "web3forms" o "personalizado".'];
@@ -1179,19 +1194,21 @@
    * motivo: '', 'activacion', 'servidor' o 'rechazado'.
    */
   function interpretarRespuesta(proveedor, estadoHttp, cuerpo) {
-    // Un "sí" del servicio: true, o "true" como texto (así responde FormSubmit)
-    const afirma = function (valor) { return valor === true || aCadena(valor).toLowerCase() === 'true'; };
+    // Un "sí" del servicio: true, o "true" como texto (así responde FormSubmit). Y lo mismo para un "no".
+    const afirma = function (valor) { return aCadena(valor).toLowerCase() === 'true'; };
+    const niega = function (valor) { return aCadena(valor).toLowerCase() === 'false'; };
     const servicio = aTexto(proveedor).trim().toLowerCase();
     const estado = aNumero(estadoHttp);
     const exito = estado >= 200 && estado < 300;
     const success = leer(cuerpo, 'success');
+    const listo = leer(cuerpo, 'ok');
     const message = leer(cuerpo, 'message');
     const mensaje = typeof message === 'string' ? message : '';
 
     // Sin una confirmación clara, el pedido se da por no recibido: hay páginas de error que contestan 200
     let ok = exito && afirma(success);
     if (servicio !== 'formsubmit' && servicio !== 'web3forms') {   // un servidor propio puede contestar {"ok": true}
-      ok = exito && success !== false && leer(cuerpo, 'ok') !== false && (afirma(success) || afirma(leer(cuerpo, 'ok')));
+      ok = exito && !niega(success) && !niega(listo) && (afirma(success) || afirma(listo));
     }
 
     let motivo = '';

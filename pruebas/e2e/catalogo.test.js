@@ -290,3 +290,342 @@ prueba('una categoría nueva agregada por el dueño aparece y filtra', {
   await hasta(async () => assert.deepEqual(await t.idsVisibles(), ['correa']));
   await contiene(t.enFicha('correa', 'precio'), '$6.50');
 });
+
+// ------------------------------------------------------------------------------------------------
+//  Búsqueda como la escribe la gente
+// ------------------------------------------------------------------------------------------------
+const VARIADO = PRODUCTOS.concat(
+  { id: 'gorra', nombre: 'Gorra ajustable', categoria: 'ropa-accesorios', precio: 8.99, opciones: [{ nombre: 'Color', valores: ['Negro', 'Beige'] }] },
+  { id: 'reloj', nombre: 'Reloj clásico', categoria: 'ropa-accesorios', precio: 24.99 },
+  { id: 'luces', nombre: 'Guirnalda de luces', categoria: 'hogar', precio: 9.99 },
+  { id: 'bateria', nombre: 'Batería portátil', categoria: 'tecnologia', precio: 22.99, descripcion: 'Un power bank de 10,000 mAh con puerto USB-C.' }
+);
+[
+  ['en plural', { gorras: ['gorra', 'gorra-agotada'], relojes: ['reloj'], camisetas: ['camiseta'], 'lámparas': ['lampara'], cargadores: ['cargador'] }],
+  ['en singular lo que se llama en plural', { luz: ['lampara', 'luces'], cepillo: ['cepillos'], 'audífono inalámbrico': ['audifonos'] }],
+  ['con el color o la talla, en femenino o en plural', { 'camiseta negra': ['camiseta'], 'camisetas negras XL': ['camiseta'], 'gorra negra': ['gorra'], 'audífonos blancos': ['audifonos'],
+    'gorra de color negro': ['gorra'], 'camiseta talla M': ['camiseta'] }],
+  ['con artículos y signos', { 'la lámpara de mesa': ['lampara'], 'una lámpara para el hogar': ['lampara'], '¿relojes?': ['reloj'], 'audífonos.': ['audifonos'] }],
+  ['junto lo que va separado', { powerbank: ['bateria'], 'power-bank': ['bateria'], usbc: ['bateria'], '10000 mah': ['bateria'], 'powerbank usbc': ['bateria'] }]
+].forEach(([como, busquedas]) => {
+  prueba('encuentra el producto aunque se escriba ' + como, { catalogo: VARIADO }, async (t) => {
+    await t.abrir();
+    for (const termino of Object.keys(busquedas)) {
+      await t.control('buscador').fill(termino);
+      await hasta(async () => assert.deepEqual(await t.idsVisibles(), busquedas[termino], '«' + termino + '»'));
+    }
+  });
+});
+
+prueba('las palabras cortas también se encuentran en plural y en femenino', {
+  catalogo: [
+    { id: 'vela', nombre: 'Vela aromática', categoria: 'hogar', precio: 5 },
+    { id: 'taza', nombre: 'Taza de cerámica', categoria: 'hogar', precio: 6, opciones: [{ nombre: 'Color', valores: ['Rojo', 'Azul'] }] }
+  ]
+}, async (t) => {
+  await t.abrir();
+  for (const [termino, esperado] of [['velas', 'vela'], ['tazas', 'taza'], ['taza roja', 'taza'], ['tazas azules', 'taza']]) {
+    await t.control('buscador').fill(termino);
+    await hasta(async () => assert.deepEqual(await t.idsVisibles(), [esperado], '«' + termino + '»'));
+  }
+});
+
+prueba('un color que el producto no tiene no lo encuentra', { catalogo: VARIADO }, async (t) => {
+  await t.abrir();
+  await t.buscar('gorra morada');
+  await visible(t.el('sin-resultados'));
+});
+
+// ------------------------------------------------------------------------------------------------
+//  «Atrás», «adelante», recargar y volver
+// ------------------------------------------------------------------------------------------------
+const OTRA_PAGINA = '404.html'; // hace de página ajena a la tienda (Instagram, WhatsApp…)
+// Un catálogo largo, para poder bajar: 30 espejos (hogar) y 20 libretas (oficina) con precios revueltos
+const LARGO = Array.from({ length: 50 }, (_, i) => ({
+  id: 'producto-' + i, nombre: (i % 5 < 3 ? 'Espejo número ' : 'Libreta número ') + (i + 1), categoria: i % 5 < 3 ? 'hogar' : 'oficina', precio: 5 + (i * 7) % 50
+}));
+const DEL_LARGO = N.prepararCatalogo(LARGO, CATEGORIAS);
+const altura = (t) => t.pagina.evaluate(() => Math.round(window.scrollY));
+const alturaEs = (t, y, mensaje) => hasta(async () => {
+  const ahora = await altura(t);
+  assert.ok(Math.abs(ahora - y) <= 2, (mensaje || 'posición de la página') + ': se esperaba ' + y + ' y está en ' + ahora);
+});
+const terminoEs = (t, termino) => hasta(async () => assert.equal(await t.control('buscador').inputValue(), termino, 'texto del buscador'));
+async function bajar(t, y) {
+  await visible(t.fichas.first());
+  await t.pagina.evaluate((d) => window.scrollTo(0, d), y);
+  await alturaEs(t, y);
+}
+
+prueba('«atrás» quita la búsqueda sin salir de la tienda y «adelante» la repone', async (t) => {
+  await t.pagina.goto(t.base + OTRA_PAGINA);
+  await t.abrir();
+  await t.buscar('yoga');
+  await t.muestraProductos([producto('mat')]);
+  await t.pagina.goBack();
+  await t.muestraProductos(filtrar({}), 'vuelve todo el catálogo');
+  await terminoEs(t, '');
+  await oculto(t.el('borrar-busqueda'));
+  await t.pagina.goForward();
+  await t.muestraProductos([producto('mat')], '«adelante» repone la búsqueda');
+  await terminoEs(t, 'yoga');
+  await visible(t.el('borrar-busqueda'));
+  await t.pagina.goBack();
+  await t.pagina.goBack();
+  assert.match(t.pagina.url(), new RegExp(OTRA_PAGINA), 'el siguiente «atrás» sí sale');
+});
+
+prueba('una búsqueda hecha desde una categoría: «atrás» devuelve a la categoría, donde estaba', { catalogo: LARGO }, async (t) => {
+  const enHogar = filtrar({ categoria: 'hogar' }, DEL_LARGO);
+  await t.abrir();
+  await t.el('categoria-hogar').click();
+  await t.muestraProductos(enHogar);
+  await bajar(t, 900);
+  const caja = await t.control('buscador').boundingBox();
+  await t.pagina.touchscreen.tap(caja.x + 60, caja.y + 20); // con .tap(), Playwright movería la página
+  await t.pagina.keyboard.type('libreta'); // letra a letra: la página no debe moverse con cada una
+  await t.muestraProductos(filtrar({ busqueda: 'libreta' }, DEL_LARGO));
+  await t.rutaEs('#/');
+  assert.ok(await t.fichas.first().evaluate((f) => f.getBoundingClientRect().top < window.innerHeight / 2), 'los resultados quedan a la vista');
+  await t.pagina.goBack();
+  await t.rutaEs('#/categoria/hogar');
+  await t.muestraProductos(enHogar);
+  await t.categoriaActiva('hogar');
+  await terminoEs(t, '');
+  await alturaEs(t, 900);
+});
+
+prueba('corregir lo buscado no gasta un «atrás» por cada letra', async (t) => {
+  await t.abrir('#/categoria/oficina');
+  await t.buscar('lamp');
+  await t.muestraProductos([producto('lampara')]);
+  await t.control('buscador').pressSequentially('ara');
+  await terminoEs(t, 'lampara');
+  await t.control('buscador').fill('yoga');
+  await t.muestraProductos([producto('mat')]);
+  await t.pagina.goBack();
+  await t.rutaEs('#/categoria/oficina');
+  await t.muestraProductos(filtrar({ categoria: 'oficina' }));
+});
+
+prueba('cada entrada del historial recuerda su búsqueda, también al pasar por categorías, un producto y el carrito', async (t) => {
+  await t.abrir();
+  await t.buscar('ca');
+  await t.muestraProductos(filtrar({ busqueda: 'ca' }));
+  await t.el('categoria-tecnologia').click();
+  const enTecnologia = filtrar({ busqueda: 'ca', categoria: 'tecnologia' });
+  await t.muestraProductos(enTecnologia);
+  await t.abrirProducto('cargador');
+  await t.pagina.goBack();
+  await oculto(t.ventana);
+  await t.abrirCarrito();
+  await t.pagina.goBack();
+  await oculto(t.panel);
+  await t.muestraProductos(enTecnologia, 'las ventanas no cambian lo que hay detrás');
+  await t.el('borrar-busqueda').click();
+  await t.muestraProductos(filtrar({ categoria: 'tecnologia' }));
+  await t.pagina.goBack();
+  await t.rutaEs('#/');
+  await t.muestraProductos(filtrar({ busqueda: 'ca' }));
+  await terminoEs(t, 'ca');
+  await t.pagina.goBack();
+  await t.muestraProductos(filtrar({}));
+  await terminoEs(t, '');
+  await t.pagina.goForward();
+  await t.pagina.goForward();
+  await t.rutaEs('#/categoria/tecnologia');
+  await t.muestraProductos(filtrar({ categoria: 'tecnologia' }));
+  await terminoEs(t, '');
+});
+
+prueba('en la primera visita, tocar «Todos» o el logotipo no gasta un «atrás»', async (t) => {
+  await t.pagina.goto(t.base + OTRA_PAGINA);
+  await t.abrir('');
+  await t.muestraProductos(filtrar({}));
+  await t.el('categoria-todos').click();
+  await t.pagina.locator('header a[href="#/"]').click();
+  await t.pagina.goBack();
+  assert.match(t.pagina.url(), new RegExp(OTRA_PAGINA));
+});
+
+prueba('si toca el carrito apenas termina de escribir, se abre y al cerrarlo la búsqueda sigue puesta', { reloj: true }, async (t) => {
+  await t.abrir('#/categoria/oficina');
+  await t.muestraProductos(filtrar({ categoria: 'oficina' }));
+  await t.control('buscador').fill('lampara');
+  await t.el('boton-carrito').click();
+  await visible(t.panel);
+  await t.pagina.clock.runFor(1000);
+  await t.muestraProductos([producto('lampara')], 'detrás ya se buscó');
+  assert.ok(await t.panel.isVisible(), 'el carrito sigue abierto');
+  await t.rutaEs('#/carrito');
+  await t.enPanel('carrito-cerrar').click();
+  await oculto(t.panel);
+  await t.muestraProductos([producto('lampara')]);
+  await terminoEs(t, 'lampara');
+});
+
+prueba('si toca una categoría apenas termina de escribir, se aplican las dos cosas', { reloj: true }, async (t) => {
+  await t.abrir();
+  await visible(t.fichas.first());
+  await t.control('buscador').fill('ca');
+  await t.el('categoria-tecnologia').click();
+  await t.pagina.clock.runFor(1000);
+  await t.rutaEs('#/categoria/tecnologia');
+  await t.muestraProductos(filtrar({ busqueda: 'ca', categoria: 'tecnologia' }));
+});
+
+prueba('borrar lo escrito antes de que se busque no gasta un «atrás»', { reloj: true }, async (t) => {
+  await t.pagina.goto(t.base + OTRA_PAGINA);
+  await t.abrir();
+  await visible(t.fichas.first());
+  await t.control('buscador').fill('lampara');
+  await t.el('borrar-busqueda').click();
+  await t.pagina.clock.runFor(1000);
+  await t.muestraProductos(filtrar({}));
+  await t.pagina.goBack();
+  assert.match(t.pagina.url(), new RegExp(OTRA_PAGINA));
+});
+
+const alVolver = {
+  'recargar la página': (t) => t.pagina.reload(),
+  'volver desde otra página': async (t) => {
+    await t.pagina.goto(t.base + OTRA_PAGINA);
+    await t.pagina.goBack();
+  }
+};
+Object.keys(alVolver).forEach((como) => {
+  prueba('al ' + como + ' siguen la búsqueda, el orden y la altura', { catalogo: LARGO }, async (t) => {
+    const espejos = filtrar({ busqueda: 'espejos', orden: 'precio-asc' }, DEL_LARGO);
+    await t.abrir();
+    await t.buscar('espejos');
+    await t.ordenar('Precio: menor a mayor');
+    await t.muestraProductos(espejos);
+    await bajar(t, 1200);
+    await alVolver[como](t);
+    await t.muestraProductos(espejos);
+    await terminoEs(t, 'espejos');
+    assert.equal(await t.control('orden').inputValue(), 'precio-asc');
+    await alturaEs(t, 1200);
+    await t.pagina.goBack();
+    await t.muestraProductos(filtrar({ orden: 'precio-asc' }, DEL_LARGO), '«atrás» sigue quitando la búsqueda');
+    await terminoEs(t, '');
+  });
+});
+
+prueba('si el celular descarta la pestaña, al volver siguen la altura y el orden', { catalogo: LARGO }, async (t) => {
+  // Android descarta la pestaña sin avisar: solo llega visibilitychange, nunca pagehide
+  await t.pagina.addInitScript(() => window.addEventListener('pagehide', (e) => e.stopImmediatePropagation(), true));
+  await t.abrir();
+  await t.ordenar('Nombre (A–Z)');
+  await bajar(t, 1500);
+  await t.pagina.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await t.pagina.reload();
+  await t.muestraProductos(filtrar({ orden: 'nombre' }, DEL_LARGO));
+  await alturaEs(t, 1500);
+});
+
+prueba('recargar con un producto abierto conserva la altura de la lista que hay detrás', { catalogo: LARGO }, async (t) => {
+  await t.abrir();
+  await bajar(t, 1600);
+  await t.pagina.evaluate(() => { location.hash = '#/producto/producto-20'; });
+  await visible(t.ventana);
+  await t.pagina.reload();
+  await visible(t.ventana);
+  await t.pagina.goBack();
+  await oculto(t.ventana);
+  await alturaEs(t, 1600);
+});
+
+prueba('después de recargar en el pago, «atrás» devuelve a la altura del catálogo donde estaba', {
+  catalogo: LARGO, carrito: [{ id: 'producto-1', opciones: {}, cantidad: 1 }]
+}, async (t) => {
+  await t.abrir();
+  await bajar(t, 1800);
+  await t.ir('#/pagar');
+  await visible(t.el('vista-pagar'));
+  await t.pagina.reload();
+  await visible(t.el('vista-pagar'));
+  await t.pagina.goBack();
+  await visible(t.el('vista-catalogo'));
+  await alturaEs(t, 1800);
+});
+
+prueba('en Safari, volver desde otra página (de la memoria del navegador) deja la lista a la misma altura', { catalogo: LARGO }, async (t) => {
+  await t.abrir();
+  await bajar(t, 1500);
+  await t.pagina.evaluate(() => { // lo que hace Safari: guarda la página entera y la devuelve arriba del todo
+    window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
+    window.scrollTo(0, 0);
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+  });
+  await alturaEs(t, 1500);
+});
+
+// ------------------------------------------------------------------------------------------------
+//  Conexión lenta: la página ya se ve, pero todavía no llega app.js
+// ------------------------------------------------------------------------------------------------
+async function abrirSinGuion(t, ruta) {
+  let soltar;
+  const espera = new Promise((listo) => { soltar = listo; });
+  await t.pagina.route('**/recursos/app.js', async (r) => {
+    await espera;
+    await r.continue().catch(() => {});
+  });
+  await t.pagina.goto(t.base + (ruta || ''), { waitUntil: 'commit' });
+  await visible(t.control('buscador'));
+  return soltar;
+}
+
+prueba('lo que se escribe en el buscador mientras carga la tienda se busca al terminar', async (t) => {
+  const terminarDeCargar = await abrirSinGuion(t);
+  await t.buscar('yoga');
+  terminarDeCargar();
+  await t.muestraProductos([producto('mat')]);
+  await terminoEs(t, 'yoga');
+  await visible(t.el('borrar-busqueda'));
+  await t.pagina.goBack();
+  await t.muestraProductos(filtrar({}), '«atrás» quita la búsqueda');
+});
+
+prueba('pulsar «Buscar» mientras carga la tienda también busca, y la dirección queda limpia', async (t) => {
+  const terminarDeCargar = await abrirSinGuion(t);
+  await t.buscar('camiseta básica');
+  await Promise.all([t.pagina.waitForURL(/buscar=/, { waitUntil: 'commit' }), t.pagina.keyboard.press('Enter')]);
+  terminarDeCargar();
+  await t.muestraProductos([producto('camiseta')]);
+  await terminoEs(t, 'camiseta básica');
+  assert.equal(await t.pagina.evaluate(() => location.search), '', 'sin ?buscar= en la dirección');
+  await t.el('borrar-busqueda').click();
+  await t.pagina.reload();
+  await t.muestraProductos(filtrar({}), 'la búsqueda borrada no reaparece al recargar');
+});
+
+prueba('un enlace con ?buscar= abre la tienda ya buscando', async (t) => {
+  await t.abrir('?buscar=' + encodeURIComponent('lámparas'));
+  await t.muestraProductos([producto('lampara')]);
+  await terminoEs(t, 'lámparas');
+});
+
+// ------------------------------------------------------------------------------------------------
+//  Sin productos
+// ------------------------------------------------------------------------------------------------
+prueba('una categoría sin productos lo dice sin prometer novedades y ofrece ver los demás', {
+  catalogo: PRODUCTOS.filter((p) => p.categoria !== 'ecologicos')
+}, async (t) => {
+  await t.abrir('#/categoria/ecologicos');
+  await contiene(t.el('sin-resultados'), 'Todavía no hay productos en esta categoría');
+  assert.doesNotMatch(await texto(t.el('sin-resultados')), /secci[oó]n|novedades|pronto/i);
+  await t.el('ver-todos').click();
+  await t.rutaEs('#/');
+  await visible(t.ficha('mouse'));
+  await oculto(t.el('sin-resultados'));
+});
+
+prueba('la tienda sin ningún producto lo dice, sin un botón que no lleva a nada', { catalogo: [] }, async (t) => {
+  await t.abrir();
+  await contiene(t.el('sin-resultados'), /Todavía no hay productos$/);
+  await oculto(t.el('ver-todos'));
+});

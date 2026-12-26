@@ -436,7 +436,9 @@ let servidor = null;
 let navegador = null;
 before(async () => {
   servidor = await iniciarServidor({ raiz: RAIZ });
-  navegador = await chromium.launch();
+  // Sin salida a internet: si la página se cierra con un pedido en camino, el navegador lo saca del simulador
+  // para enviarlo de verdad (keepalive). Este proxy no existe, así que no llega a ninguna parte
+  navegador = await chromium.launch({ proxy: { server: 'http://127.0.0.1:9', bypass: '127.0.0.1' } });
 });
 after(async () => {
   if (navegador) await navegador.close();
@@ -544,10 +546,37 @@ function prueba(nombre, opciones, cuerpo) {
   });
 }
 
+// ------------------------------------------------------------------------------ Toques seguidos en el celular
+const QUIETO = { reducedMotion: 'reduce' }; // las ventanas aparecen de golpe, así se sabe qué hay bajo el dedo
+// En iPhone cada toque es un clic suelto (detail = 1); en Android el segundo llega marcado como doble (detail = 2)
+const CELULARES = {
+  Android: async () => {},
+  iPhone: (t) => t.pagina.addInitScript(() => {
+    const detalle = Object.getOwnPropertyDescriptor(UIEvent.prototype, 'detail').get;
+    Object.defineProperty(UIEvent.prototype, 'detail', { get() { return Math.min(detalle.call(this), 1); } });
+  })
+};
+const centro = async (localizador) => {
+  const c = await localizador.boundingBox();
+  return [c.x + c.width / 2, c.y + c.height / 2];
+};
+/** Toca dos veces el mismo punto, la segunda cuando ya cambió la pantalla, y devuelve qué botón o enlace había entonces bajo el dedo. */
+async function dobleToque(t, [x, y], cambia) {
+  await t.pagina.touchscreen.tap(x, y);
+  await cambia();
+  const debajo = await t.pagina.evaluate(([x, y]) => {
+    const control = document.elementFromPoint(x, y).closest('a, button, label');
+    return control ? control.getAttribute('data-prueba') || control.textContent.trim() : '';
+  }, [x, y]);
+  await t.pagina.touchscreen.tap(x, y);
+  return debajo;
+}
+
 module.exports = {
   N, assert, prueba, hasta, limpio, visible, oculto, texto, textoEs, contiene, tieneFoco, enfocado,
   RAIZ, CONFIG_REAL, DEPARTAMENTOS, REAL, PRUEBA, PRODUCTOS, CATEGORIAS, SVG, producto,
   configuracion, CORREO_TIENDA, URL_PROPIA, SIN_PEDIDOS, FORMSUBMIT, WEB3FORMS, PERSONALIZADO,
   CLIENTE, CLIENTE_NORMALIZADO, CAMPOS, OBLIGATORIOS, CARRITO,
-  EXITO, EXITO_WEB3, ACTIVACION, ERROR_500, NO_JSON, ABORTAR, RETENER, MOVIL, ESCRITORIO
+  EXITO, EXITO_WEB3, ACTIVACION, ERROR_500, NO_JSON, ABORTAR, RETENER, MOVIL, ESCRITORIO,
+  QUIETO, CELULARES, centro, dobleToque
 };

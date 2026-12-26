@@ -1,7 +1,7 @@
 'use strict';
 /* Teclado, lectores de pantalla, contraste, tamaño de los botones, movimiento reducido y ajuste a cada pantalla. */
 const {
-  assert, prueba, hasta, visible, oculto, contiene, enfocado,
+  assert, prueba, hasta, visible, oculto, textoEs, contiene, enfocado,
   PRODUCTOS, CARRITO, CLIENTE, CAMPOS, FORMSUBMIT, EXITO, ERROR_500, MOVIL, ESCRITORIO, producto
 } = require('./ayudantes.js');
 
@@ -328,4 +328,94 @@ prueba('los cambios de cantidad de productos y del carrito se anuncian', async (
   await contiene(t.enVentana('producto-nombre'), producto('crema').nombre);
   assert.ok(await t.ventana.evaluate((d) => !!(d.getAttribute('aria-label') || d.getAttribute('aria-labelledby'))), 'la ventana tiene nombre');
   assert.ok(await t.panel.evaluate((d) => !!(d.getAttribute('aria-label') || d.getAttribute('aria-labelledby'))), 'el panel tiene nombre');
+});
+
+// Lo mismo en el carrito que en la ventana del producto
+const CANTIDADES = {
+  'el carrito': { ruta: '#/carrito', menos: (t) => t.enPanel('linea-menos'), mas: (t) => t.enPanel('linea-mas'), valor: (t) => t.enPanel('linea-cantidad') },
+  'la ventana del producto': { ruta: '#/producto/mouse', menos: (t) => t.enVentana('cantidad-menos'), mas: (t) => t.enVentana('cantidad-mas'), valor: (t) => t.enVentana('cantidad-valor') }
+};
+Object.keys(CANTIDADES).forEach((donde) => {
+  const { ruta, menos, mas, valor } = CANTIDADES[donde];
+  prueba('en ' + donde + ', insistir con Enter en «−» o en «+» se queda en el tope sin perder el foco ni cambiar de botón', {
+    carrito: [{ id: 'mouse', opciones: {}, cantidad: 2 }], config: { maximoPorProducto: 4 }, pantalla: ESCRITORIO
+  }, async (t) => {
+    const insistir = async (boton, veces) => {
+      await boton.focus();
+      for (let i = 0; i < veces; i++) await t.pagina.keyboard.press('Enter');
+      await enfocado(boton);
+    };
+    await t.abrir(ruta);
+    await visible(valor(t));
+    await insistir(menos(t), 5);
+    await textoEs(valor(t), '1');
+    assert.equal(await menos(t).getAttribute('aria-disabled'), 'true', 'el lector dice que «−» no está disponible');
+    await insistir(mas(t), 7);
+    await textoEs(valor(t), '4');
+    assert.equal(await mas(t).getAttribute('aria-disabled'), 'true', 'el lector dice que «+» no está disponible');
+    assert.equal(await menos(t).getAttribute('aria-disabled'), 'false');
+    await contiene(t.pagina.locator('dialog[open] [role="status"]'), 'Solo se permiten 4 unidades por producto');
+  });
+});
+
+/** Junta lo que se va escribiendo en una región que el lector de pantalla lee sola. */
+const escuchar = (region) => region.evaluate((e) => {
+  window.oido = [];
+  new MutationObserver(() => window.oido.push(e.textContent.trim())).observe(e, { childList: true, characterData: true, subtree: true });
+});
+const oido = (t) => t.pagina.evaluate(() => window.oido);
+
+prueba('al cambiar de categoría se anuncia cuál es, aunque tenga los mismos productos que la anterior', { pantalla: ESCRITORIO }, async (t) => {
+  await t.abrir();
+  await visible(t.fichas.first());
+  const voz = t.pagina.locator('#voz');
+  assert.ok(await voz.evaluate((e) => e.matches('[aria-live="polite"][role="status"]')));
+  await escuchar(voz);
+  // Hogar y Cuidado personal tienen un producto cada una: el contador no cambia
+  for (const id of ['hogar', 'cuidado-personal', 'todos']) {
+    await t.el('categoria-' + id).focus();
+    await t.pagina.keyboard.press('Enter');
+    await t.categoriaActiva(id);
+  }
+  await hasta(async () => assert.deepEqual(await oido(t), ['Decoración para el hogar', 'Cuidado personal', 'Productos']));
+  await t.pagina.goBack();
+  await hasta(async () => assert.equal((await oido(t)).pop(), 'Cuidado personal', 'también con «atrás»'));
+});
+
+prueba('en el carrito solo se anuncia la cantidad que cambió', { carrito: CARRITO.concat({ id: 'crema', opciones: {}, cantidad: 5 }) }, async (t) => {
+  // Los <output> se leen solos al cambiar, salvo que lleven aria-live="off"
+  const seAnuncian = () => t.enPanel('linea-cantidad').evaluateAll((lista) => lista
+    .filter((e) => e.getAttribute('aria-live') !== 'off').map((e) => e.closest('[data-clave]').getAttribute('data-clave') + ': ' + e.textContent));
+  await t.abrir('#/carrito');
+  await visible(t.panel);
+  assert.deepEqual(await seAnuncian(), [], 'al abrirlo no se recitan los números');
+  await t.el('linea-mas', t.linea('mouse')).click();
+  await hasta(async () => assert.deepEqual(await seAnuncian(), ['mouse: 2']));
+  await t.el('linea-menos', t.linea('crema')).click();
+  await hasta(async () => assert.deepEqual(await seAnuncian(), ['crema: 4']));
+});
+
+prueba('al agregar desde la ventana el contador cambia al instante y el aviso se anuncia cuando ya se cerró', {
+  reloj: true, config: { maximoPorProducto: 2 }
+}, async (t) => {
+  await t.abrir('#/producto/mouse');
+  await visible(t.ventana);
+  await t.pagina.clock.pauseAt(Date.now() + 60000);
+  await t.enVentana('producto-agregar').click();
+  await oculto(t.ventana);
+  await t.contadorEs(1);
+  // Si llega en el mismo instante en que se cierra la ventana, en Firefox el lector no lo dice
+  const region = t.pagina.locator('body > [role="status"]').filter({ has: t.el('aviso') });
+  assert.equal(await t.el('aviso').count(), 0, 'el aviso espera a que termine de cerrarse');
+  await t.pagina.clock.runFor(200);
+  await visible(t.aviso('Agregado al carrito'));
+  await contiene(region, 'Agregado al carrito');
+  // Igual cuando no se pudo agregar todo
+  await t.abrirProducto('mouse');
+  await t.enVentana('cantidad-mas').click();
+  await t.enVentana('producto-agregar').click();
+  await oculto(t.ventana);
+  await t.contadorEs(2);
+  await t.pagina.clock.runFor(200);
+  await contiene(region, 'Solo se permiten 2 unidades por producto');
 });

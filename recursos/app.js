@@ -61,6 +61,7 @@
   const CLAVE_BORRADOR = 'kbal.datos.v1';
   const CLAVE_ULTIMO = 'kbal.ultimoPedido.v1';
   const CLAVE_PENDIENTE = 'kbal.pedidoPendiente.v1';
+  const CLAVE_EN_DUDA = 'kbal.pedidoEnDuda.v1';
   const CLAVE_POSICION = 'kbal.posicion.v1';
 
   // tipo: 'localStorage' (dura entre visitas) o 'sessionStorage' (solo esta pestaña)
@@ -380,10 +381,11 @@
 
     if (producto && (dialogoActivo !== deseado || seleccion.producto !== producto)) prepararProducto(producto);
     if (deseado && dialogoActivo !== deseado) abrirDialogo(deseado, origen);
+    medirVentana();
     ponerTitulo(ruta.tipo, producto);
     if (nueva === 'pagar' && errorSinVer) {
       errorSinVer = false;
-      $('error-envio').focus();
+      senalarErrorEnvio();
     }
     return undefined;
   }
@@ -437,6 +439,13 @@
       dialogo.classList.add('dialogo--manual');
     }
     enfocar(dialogo.querySelector('h2'));
+  }
+
+  // Anota el alto de la ventana abierta: con él la centra la hoja de estilos en pantallas grandes
+  function medirVentana() {
+    if (!dialogoActivo) return;
+    dialogoActivo.style.removeProperty('--alto');
+    dialogoActivo.style.setProperty('--alto', dialogoActivo.offsetHeight + 'px');
   }
 
   function ocultarDialogo(dialogo) {
@@ -622,7 +631,7 @@
   function mostrarResultados(forzar) {
     const arriba = $('resultados').getBoundingClientRect().top;
     const cabecera = $('cabecera-barra').getBoundingClientRect().height;
-    if (forzar || arriba < cabecera) $('resultados').scrollIntoView({ block: 'start' });
+    if (forzar || arriba < cabecera) window.scrollTo(0, window.pageYOffset + arriba - cabecera - 16);
   }
 
   function ponerBusqueda(termino) {
@@ -670,15 +679,26 @@
   function prepararCatalogo() {
     const entrada = $('buscar');
     let reloj = 0;
+    const buscarYa = function () {
+      window.clearTimeout(reloj);
+      reloj = 0;
+      buscar(entrada.value);
+    };
     entrada.addEventListener('input', function () {
       $('borrar-busqueda').hidden = !entrada.value;
       window.clearTimeout(reloj);
-      reloj = window.setTimeout(function () { buscar(entrada.value); }, 150);
+      reloj = window.setTimeout(buscarYa, 150);
     });
+    // Si toca otra cosa antes de esos 150 ms, primero se busca: así «atrás» vuelve a los resultados
+    document.addEventListener('click', function (evento) {
+      if (reloj && !$('buscador').contains(evento.target)) buscarYa();
+    }, true);
+    // El margen que deja a la vista lo enfocado bajo la cabecera haría subir la página con cada letra del buscador
+    entrada.addEventListener('focus', function () { document.documentElement.style.scrollPaddingTop = '0px'; });
+    entrada.addEventListener('blur', function () { document.documentElement.style.scrollPaddingTop = ''; });
     $('buscador').addEventListener('submit', function (evento) {
       evento.preventDefault();
-      window.clearTimeout(reloj);
-      buscar(entrada.value);
+      buscarYa();
       entrada.blur(); // cierra el teclado del celular
     });
     $('borrar-busqueda').addEventListener('click', function () {
@@ -1205,8 +1225,6 @@
 
   function armarPedido(cliente) {
     const fecha = new Date();
-    // Números de los intentos anteriores que quizá sí llegaron: la tienda sabrá que este los reemplaza
-    const dudosos = pendiente ? [pendiente.pedido.reemplaza, pendiente.dudoso && pendiente.pedido.numero] : [];
     return N.crearPedido({
       numero: N.generarNumeroPedido(config.prefijoPedido, fecha),
       fecha: fecha,
@@ -1214,13 +1232,34 @@
       carrito: carrito,
       productos: productos,
       nombreTienda: config.nombreTienda,
-      reemplaza: dudosos.filter(Boolean).join(', ')
+      reemplaza: pedidosEnDuda()
     });
+  }
+
+  // Números de los pedidos que quizá sí llegaron: la tienda sabrá que el siguiente los reemplaza. Si el cliente
+  // cerró la pestaña, quedan un día en su dispositivo (solo los números, ningún dato personal)
+  function pedidosEnDuda() {
+    if (pendiente) {
+      return [pendiente.pedido.reemplaza, pendiente.dudoso && pendiente.pedido.numero].filter(Boolean).join(', ');
+    }
+    const anotado = leerGuardado('localStorage', CLAVE_EN_DUDA);
+    const vale = esObjeto(anotado) && typeof anotado.numeros === 'string' && Date.now() - anotado.hora < 24 * 3600 * 1000;
+    return vale ? anotado.numeros : '';
+  }
+
+  // Al abrir la tienda con un pedido en duda, un aviso lo dice si no está a la vista el bloque que lo explica
+  function recordarDuda() {
+    if (enviando || !carrito.length || !pedidosEnDuda() || (vista === 'pagar' && !$('error-envio').hidden)) return;
+    avisar('No sabemos si tu último pedido llegó a la tienda',
+      { icono: 'error', accion: vista === 'pagar' ? '' : 'Revisar pedido', ruta: '#/pagar', duracion: 12000 });
   }
 
   function anotarPendiente(pedido, dudoso) {
     pendiente = { pedido: pedido, dudoso: dudoso };
     guardar('sessionStorage', CLAVE_PENDIENTE, pendiente);
+    const numeros = pedidosEnDuda();
+    if (numeros) guardar('localStorage', CLAVE_EN_DUDA, { numeros: numeros, hora: Date.now() });
+    else borrarGuardado('localStorage', CLAVE_EN_DUDA);
   }
 
   function esPedido(valor) {
@@ -1341,6 +1380,7 @@
     guardar('sessionStorage', CLAVE_ULTIMO, ultimoPedido);
     pendiente = null;
     borrarGuardado('sessionStorage', CLAVE_PENDIENTE);
+    borrarGuardado('localStorage', CLAVE_EN_DUDA);
 
     // Se quita del carrito lo que iba en el pedido; lo agregado mientras se enviaba se conserva
     const restante = enviado.reduce(function (actual, linea) {
@@ -1402,15 +1442,22 @@
 
   function mostrarErrorEnvio(motivo, detalle) {
     pintarErrorEnvio(motivo, detalle);
-    ocultarErrorSiCambio(); // el carrito pudo cambiar en otra pestaña mientras se enviaba
-    if ($('error-envio').hidden) {
-      avisar($('error-envio-titulo').textContent + ' Revísalo y confírmalo de nuevo.', { icono: 'error', duracion: 10000 });
+    ocultarErrorSiCambio(); // el carrito pudo cambiar mientras se enviaba
+    if (!carrito.length) { // el cliente lo vació: ya no hay nada que confirmar
+      if (vista === 'pagar') reemplazarRuta('#/');
+      avisar($('error-envio-titulo').textContent, { icono: 'error', duracion: 10000 });
     } else if (vista === 'pagar') {
-      $('error-envio').focus();
+      senalarErrorEnvio();
     } else { // el cliente se fue a otra parte de la tienda: vuelve a su pedido
       errorSinVer = true;
       navegar('#/pagar');
     }
+  }
+
+  // Lleva la atención al bloque de error. Si el carrito ya es otro, el bloque no vale y basta un aviso
+  function senalarErrorEnvio() {
+    if (!$('error-envio').hidden) $('error-envio').focus();
+    else avisar($('error-envio-titulo').textContent + ' Revísalo y confírmalo de nuevo.', { icono: 'error', duracion: 10000 });
   }
 
   function ponerEnlace(enlace, href) {
@@ -1478,11 +1525,11 @@
       const campo = evento.target.id;
       if (!CAMPOS[campo]) return;
       revisarCiudades();
-      pintarAyuda(campo);
       window.clearTimeout(relojBorrador);
       relojBorrador = window.setTimeout(guardarBorrador, 250);
       revisarCampo(campo, evento.type === 'input');
       if (campo === 'departamento' && erroresVisibles.ciudad) revisarCampo('ciudad', false);
+      pintarAyuda(campo); // al final: su anuncio importa más que la cuenta de errores
       ocultarErrorSiCambio();
     };
     formulario.addEventListener('input', alEscribir);
@@ -1708,7 +1755,17 @@
     window.addEventListener('error', alFallar);
     guion.addEventListener('load', function () {
       window.removeEventListener('error', alFallar);
-      if (linea) decir('hay un error en ' + archivo + ', en la línea ' + linea + ' o en la anterior.' + consejo);
+      if (!linea) return;
+      const senalar = function (lineas) { decir('hay un error en ' + archivo + ', en la línea ' + lineas + '.' + consejo); };
+      senalar(linea + ' o en la anterior');
+      // Si falta una coma, el navegador señala el dato que sigue. Cuando entre los dos hay notas o líneas vacías, «la
+      // anterior» no sirve: se nombra la última línea con datos
+      window.fetch(guion.src).then(function (respuesta) { return respuesta.text(); }).then(function (texto) {
+        const lineas = texto.split('\n');
+        let previa = linea - 1;
+        while (previa > 1 && /^\s*(\/\/.*)?$/.test(lineas[previa - 1])) previa -= 1;
+        if (previa < linea - 1) senalar(previa + ' o en la ' + linea);
+      }).catch(function () { /* sin servidor (doble clic en index.html) no se puede leer */ });
     });
     guion.addEventListener('error', function () {
       window.removeEventListener('error', alFallar);
@@ -1782,7 +1839,10 @@
     // Un doble toque solo vale si cae dos veces en el mismo control: el segundo no debe pulsar lo que acaba de
     // aparecer bajo el dedo (una ventana, un aviso, la línea siguiente del carrito). Se permite pasar rápido entre
     // controles vecinos, como dos tallas o − y +.
-    let ultimo = { control: null, momento: 0, x: 0, y: 0 };
+    let ultimo = { control: null, momento: -Infinity, x: 0, y: 0 };
+    const cerca = function (punto) {
+      return Math.abs(punto.clientX - ultimo.x) < 30 && Math.abs(punto.clientY - ultimo.y) < 30;
+    };
     document.addEventListener('click', function (evento) {
       const control = evento.target.closest('a, button, label, input, select, textarea');
       if (control && ultimo.control && ultimo.control.control === control) return; // al tocar una etiqueta llega otro clic
@@ -1790,8 +1850,7 @@
       const seguido = evento.detail > (evento.pointerType === 'mouse' ? 1 : 0);
       const repetido = seguido && control !== ultimo.control &&
         !(control && ultimo.control && control.parentNode === ultimo.control.parentNode) &&
-        evento.timeStamp - ultimo.momento < 500 &&
-        Math.abs(evento.clientX - ultimo.x) < 30 && Math.abs(evento.clientY - ultimo.y) < 30;
+        evento.timeStamp - ultimo.momento < 500 && cerca(evento);
       if (repetido) {
         evento.preventDefault();
         evento.stopPropagation();
@@ -1800,9 +1859,11 @@
       if (evento.detail > 0) ultimo = { control: control, momento: evento.timeStamp, x: evento.clientX, y: evento.clientY };
       ultimoActivador = control && /^(A|BUTTON)$/.test(control.tagName) ? control : null;
     }, true);
-    ['wheel', 'touchmove'].forEach(function (nombre) { // si el cliente desplazó la página, ya es otro toque
-      window.addEventListener(nombre, function () { ultimo.momento = 0; }, { capture: true, passive: true });
-    });
+    // Si el cliente desplazó la página, ya es otro toque (que el dedo tiemble un poco no la desplaza)
+    window.addEventListener('wheel', function () { ultimo.momento = -Infinity; }, { capture: true, passive: true });
+    window.addEventListener('touchmove', function (evento) {
+      if (!cerca(evento.touches[0])) ultimo.momento = -Infinity;
+    }, { capture: true, passive: true });
 
     // Enter mantenido no repite la acción de un enlace o un botón (salvo − y +)
     document.addEventListener('keydown', function (evento) {
@@ -1816,6 +1877,9 @@
         cerrarVentana(dialogoActivo);
       }
     });
+
+    window.addEventListener('resize', medirVentana);
+    if (document.fonts) document.fonts.addEventListener('loadingdone', medirVentana); // con otra letra, otro alto
 
     // Se guarda el desplazamiento para recuperarlo al recargar o al volver desde otra página
     const anotar = function () {
@@ -1892,7 +1956,8 @@
     } else {
       // Sin «#» también es el catálogo: así tocar «Todos» o el logotipo no agrega una entrada que no cambia nada
       const hash = window.location.hash;
-      const directo = ['producto', 'carrito'].indexOf(analizarRuta(hash).tipo) !== -1;
+      const pedida = analizarRuta(hash);
+      const directo = pedida.tipo === 'carrito' || Boolean(pedida.tipo === 'producto' && buscarProducto(pedida.id));
       window.history.replaceState(null, '', (enDireccion === null ? '' : window.location.pathname) + (directo ? '#/' : hash || '#/'));
       marcarEntrada();
       if (directo) { // enlace a un producto: debajo queda el catálogo, para que «atrás» cierre la ventana
@@ -1907,10 +1972,11 @@
     aplicarRuta('inicio');
     if (escrito && vista === 'catalogo' && !dialogoActivo) buscar(escrito);
     avisarPerdidos(carritoGuardado);
-    if (errorSinVer) {
-      avisar('No sabemos si tu último pedido llegó a la tienda',
-        { icono: 'error', accion: 'Revisar pedido', ruta: '#/pagar', duracion: 12000 });
-    }
+    // Si el pedido en duda no es de esta pestaña, quizá otra lo está enviando todavía: se le da tiempo de terminar
+    const anotado = leerGuardado('localStorage', CLAVE_EN_DUDA);
+    const falta = !pendiente && esObjeto(anotado) ? anotado.hora + ESPERA_MAXIMA - Date.now() : 0;
+    if (falta > 0) window.setTimeout(recordarDuda, falta);
+    else recordarDuda();
   }
 
   arrancar();

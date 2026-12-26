@@ -3,9 +3,9 @@
 /*
  * Pruebas unitarias de recursos/nucleo.js: la lógica pura de la tienda Kbal.
  *
- * Se escribieron solo a partir del contrato del módulo, sin mirar el código:
- * cada valor esperado sale del texto del contrato. Si una prueba falla, lo
- * primero es comparar el código con el contrato, no cambiar la prueba.
+ * Cada valor esperado sale de las reglas de la tienda (el contrato del módulo), no
+ * del código. Si una prueba falla, lo primero es comparar el código con la regla,
+ * no cambiar la prueba.
  *
  * Cómo ejecutarlas (Node 18 o superior; no hay que instalar nada):
  *     node --test pruebas/unitarias/
@@ -156,11 +156,12 @@ const FUNCIONES = [
   'aCentavos', 'formatearPrecio', 'porcentajeDescuento',
   'prepararCatalogo', 'filtrarProductos',
   'claveLinea', 'validarOpciones', 'agregarAlCarrito', 'cambiarCantidad', 'quitarDelCarrito',
-  'contarUnidades', 'reconciliarCarrito', 'resumenCarrito',
+  'contarUnidades', 'reconciliarCarrito', 'productosPerdidos', 'resumenCarrito',
   'normalizarTelefono', 'esCorreo', 'validarDatosCliente',
   'fechaElSalvador', 'formatearFecha', 'generarNumeroPedido', 'crearPedido',
   'textoProductos', 'asuntoPedido', 'textoPedido',
-  'construirEnvio', 'pedidosConfigurados', 'interpretarRespuesta', 'enlaceWhatsApp', 'enlaceCorreo',
+  'revisarPedidos', 'construirEnvio', 'pedidosConfigurados', 'interpretarRespuesta', 'enlaceWhatsApp', 'enlaceCorreo',
+  'revisarContacto',
 ];
 
 // --- Catálogo crudo (como lo escribiría el dueño en productos.js) -----------
@@ -295,7 +296,7 @@ const CATALOGO = congelar([
     destacado: true,
     orden: 0,
     busqueda:
-      'audifonos inalambricos bluetooth sonido claro y bateria de larga duracion. mas vendido tecnologia bateria de 20 horas estuche de carga',
+      'audifonos inalambricos bluetooth sonido claro y bateria de larga duracion. mas vendido tecnologia bateria de 20 horas estuche de carga negro blanco',
   },
   {
     id: 'cargador-rapido',
@@ -352,7 +353,7 @@ const CATALOGO = congelar([
     disponible: true,
     destacado: true,
     orden: 5,
-    busqueda: 'camiseta basica de algodon algodon suave para todos los dias. ropa y accesorios',
+    busqueda: 'camiseta basica de algodon algodon suave para todos los dias. ropa y accesorios s m l negro blanco',
   },
   {
     id: 'gorra-ajustable',
@@ -370,7 +371,7 @@ const CATALOGO = congelar([
     disponible: false,
     destacado: true,
     orden: 7,
-    busqueda: 'gorra ajustable ropa y accesorios',
+    busqueda: 'gorra ajustable ropa y accesorios negro beige',
   },
   {
     id: 'mouse-inalambrico',
@@ -725,7 +726,14 @@ const CUERPO_WEB3FORMS = congelar(
 );
 
 const DEMO_SIN_CONFIGURAR = congelar({ modo: 'demo', motivo: 'sin-configurar' });
-const DEMO_PROVEEDOR_DESCONOCIDO = congelar({ modo: 'demo', motivo: 'proveedor-desconocido' });
+
+/** Un envío que no se puede hacer porque la configuración está mal: dice por qué y qué corregir. */
+function comprobarEnvioConError(envio, motivo, contexto) {
+  assert.deepStrictEqual(Object.keys(envio).sort(), ['mensaje', 'modo', 'motivo'], contexto);
+  assert.strictEqual(envio.modo, 'error', contexto);
+  assert.strictEqual(envio.motivo, motivo, contexto);
+  comprobarMensaje(envio.mensaje, contexto);
+}
 
 // ===========================================================================
 // 0. Reglas generales
@@ -929,6 +937,9 @@ describe('1. Texto', () => {
       [['a\tb'], 'a b'],
       [['a\u0000b\u001fc\u007fd'], 'a b c d'],
       [['\u0007 Hola \u001b'], 'Hola'],
+      [['\u202a+503 7123-4567\u202c'], '+503 7123-4567'], // copiado de los contactos del celular
+      [['ana\u200b@correo.com\ufeff'], 'ana@correo.com'], // copiado de un chat
+      [['\u{1F469}\u200d\u{1F4BB} Ana'], '\u{1F469}\u200d\u{1F4BB} Ana'], // un emoji compuesto queda entero
       [['ÁRBOL  Ñandú  ÜBER'], 'ÁRBOL Ñandú ÜBER'], // conserva mayúsculas y acentos
       [['abc', 10], 'abc'],
       [['abcdef', 6], 'abcdef'],
@@ -1166,7 +1177,8 @@ describe('3. Catálogo', () => {
     for (const esperado of CATALOGO) {
       it(`normaliza "${esperado.id}" con la forma exacta del contrato`, () => {
         const producto = preparar().productos.find((p) => p.id === esperado.id);
-        igual(producto, esperado);
+        igual(Object.assign({}, producto, { busqueda: '' }), Object.assign({}, esperado, { busqueda: '' }));
+        for (const palabra of esperado.busqueda.split(' ')) assert.ok(producto.busqueda.includes(palabra), palabra);
       });
     }
 
@@ -1191,8 +1203,8 @@ describe('3. Catálogo', () => {
       assert.deepStrictEqual(ids(r.productos), ids(CATALOGO));
       assert.deepStrictEqual(r.productos.map((p) => p.orden), [0, 1, 2, 3, 4, 5, 6, 7, 8]);
       igual(
-        r.productos.map((p) => Object.assign({}, p, { orden: -1 })),
-        CATALOGO.map((p) => Object.assign({}, p, { orden: -1 }))
+        r.productos.map((p) => Object.assign({}, p, { orden: -1, busqueda: '' })),
+        CATALOGO.map((p) => Object.assign({}, p, { orden: -1, busqueda: '' }))
       );
     });
 
@@ -1209,6 +1221,18 @@ describe('3. Catálogo', () => {
       const r = N.prepararCatalogo([Object.assign({}, BASE, cambios)], crearCategoriasCrudas());
       assert.equal(r.productos.length, 1, `el producto debió aceptarse: ${JSON.stringify(r.avisos)}`);
       return r.productos[0];
+    }
+
+    /** Los avisos que deja un catálogo de un solo producto. */
+    function avisosDe(cambios) {
+      return N.prepararCatalogo([Object.assign({}, BASE, cambios)], crearCategoriasCrudas()).avisos;
+    }
+
+    /** Un solo aviso, que dice en qué producto y en qué dato está el problema. */
+    function comprobarAvisoDe(cambios, dato) {
+      const avisos = avisosDe(cambios);
+      assert.equal(avisos.length, 1, `${mostrar(cambios)}: ${mostrar(avisos)}`);
+      assert.ok(avisos[0].includes(BASE.id) && avisos[0].includes(dato), avisos[0]);
     }
 
     it('producto mínimo: valores por defecto de todos los campos opcionales', () => {
@@ -1277,18 +1301,38 @@ describe('3. Catálogo', () => {
       });
     }
 
+    it('un precioAnterior que no sirve deja un aviso; si no hay o está bien, ninguno', () => {
+      for (const precioAnterior of [10, 9.99, 0, -20, 'abc', '29,99', '$29.99', true]) {
+        comprobarAvisoDe({ precioAnterior }, 'precioAnterior');
+      }
+      for (const precioAnterior of [undefined, null, '', 15, '15']) {
+        assert.deepStrictEqual(avisosDe({ precioAnterior }), [], mostrar(precioAnterior));
+      }
+    });
+
     for (const [crudo, esperado] of [
-      [undefined, true], [true, true], [false, false], [0, true], [null, true], ['false', true], ['', true],
+      [undefined, true], [true, true], [false, false], [null, true], ['', true],
+      ['false', false], ['no', false], [' No ', false], ['FALSE', false], ['true', true], ['sí', true], // escrito entre comillas
+      [0, true], ['agotado', true], // no se entiende: se puede comprar (y se avisa)
     ]) {
-      it(`disponible ${mostrar(crudo)} → ${esperado} (crudo.disponible !== false)`, () => {
+      it(`disponible ${mostrar(crudo)} → ${esperado ? 'se puede comprar' : 'agotado'}`, () => {
         assert.strictEqual(prepararUno({ disponible: crudo }).disponible, esperado);
       });
     }
 
+    it('un "disponible" que no se entiende deja un aviso; sí, no, true y false entre comillas, no', () => {
+      for (const disponible of ['agotado', 0, 1, {}]) comprobarAvisoDe({ disponible }, 'disponible');
+      for (const disponible of [undefined, null, '', true, false, 'true', 'false', 'sí', 'no']) {
+        assert.deepStrictEqual(avisosDe({ disponible }), [], mostrar(disponible));
+      }
+    });
+
     for (const [crudo, esperado] of [
-      [undefined, false], [true, true], [false, false], [1, false], ['true', false], ['sí', false], [null, false],
+      [undefined, false], [true, true], [false, false], [null, false], ['', false],
+      ['true', true], ['sí', true], ['Si', true], ['false', false], ['no', false],
+      [1, false], ['claro', false],
     ]) {
-      it(`destacado ${mostrar(crudo)} → ${esperado} (crudo.destacado === true)`, () => {
+      it(`destacado ${mostrar(crudo)} → ${esperado}`, () => {
         assert.strictEqual(prepararUno({ destacado: crudo }).destacado, esperado);
       });
     }
@@ -1320,7 +1364,8 @@ describe('3. Catálogo', () => {
       [[], []],
       [undefined, []],
       [null, []],
-      ['no es un arreglo', []],
+      ['  Hecha a mano, de barro ', ['Hecha a mano, de barro']],
+      ['   ', []],
       [{ 0: 'tampoco' }, []],
     ]) {
       it(`detalles ${mostrar(crudo)} → ${mostrar(esperado)}`, () => {
@@ -1328,17 +1373,18 @@ describe('3. Catálogo', () => {
       });
     }
 
-    it('busqueda = nombre + descripción + etiqueta + categoría + detalles, normalizado', () => {
+    it('se puede buscar por el nombre, la descripción, la etiqueta, la categoría, los detalles y los valores de las opciones', () => {
       const producto = prepararUno({
         nombre: 'Termo de ACERO',
         descripcion: 'Mantiene el café caliente.',
         etiqueta: 'Nuevo',
         detalles: ['500 ml', 'Sin BPA'],
+        opciones: [{ nombre: 'Tono', valores: ['Azul', 'Marrón'] }],
       });
-      assert.strictEqual(
-        producto.busqueda,
-        'termo de acero mantiene el cafe caliente. nuevo articulos de oficina 500 ml sin bpa'
-      );
+      for (const busqueda of ['termo de acero', 'cafe caliente', 'nuevo', 'artículos de oficina', '500 ml', 'bpa', 'termo azul', 'marron']) {
+        assert.deepStrictEqual(ids(N.filtrarProductos([producto], { busqueda })), ['producto-prueba'], busqueda);
+      }
+      assert.deepStrictEqual(N.filtrarProductos([producto], { busqueda: 'termo verde' }), []);
     });
 
     describe('opciones', () => {
@@ -1364,9 +1410,26 @@ describe('3. Catálogo', () => {
         igual(producto.opciones, [{ nombre: 'Talla', valores: ['38', '39', '40'] }]);
       });
 
-      for (const crudo of [undefined, null, 'Talla S', 5, {}, []]) {
-        it(`opciones ${mostrar(crudo)} → [] (el producto se conserva)`, () => {
+      it('los valores se pueden escribir en un solo texto, separados por comas', () => {
+        const opciones = [{ nombre: 'Talla', valores: 'S, M ,L,, M' }, { nombre: 'Sabor', valores: 'Fresa' }];
+        igual(prepararUno({ opciones }).opciones, [
+          { nombre: 'Talla', valores: ['S', 'M', 'L'] },
+          { nombre: 'Sabor', valores: ['Fresa'] },
+        ]);
+        assert.deepStrictEqual(avisosDe({ opciones }), []);
+      });
+
+      for (const crudo of [undefined, null, '', []]) {
+        it(`opciones ${mostrar(crudo)} → producto sin opciones, sin avisos`, () => {
           igual(prepararUno({ opciones: crudo }).opciones, []);
+          assert.deepStrictEqual(avisosDe({ opciones: crudo }), []);
+        });
+      }
+
+      for (const crudo of ['Talla S', 5, {}, { nombre: 'Talla', valores: ['S', 'M'] }]) {
+        it(`opciones ${mostrar(crudo)} (no es una lista) → se vende sin elegir y deja un aviso`, () => {
+          igual(prepararUno({ opciones: crudo }).opciones, []);
+          comprobarAvisoDe({ opciones: crudo }, 'opciones');
         });
       }
 
@@ -1378,7 +1441,7 @@ describe('3. Catálogo', () => {
             'Color', // no es un objeto
             null, // no es un objeto
             { nombre: '   ', valores: ['A'] }, // nombre vacío
-            { nombre: 'Sabor', valores: 'Fresa' }, // valores no es un arreglo
+            { nombre: 'Sabor', valores: 5 }, // valores no es una lista ni un texto
             { nombre: 'Aroma', valores: ['', '   '] }, // ningún valor no vacío
             { nombre: 'Peso', valores: [] }, // ningún valor
             { nombre: 'Talla', valores: ['XL'] }, // nombre repetido
@@ -1466,6 +1529,18 @@ describe('3. Catálogo', () => {
         comprobarAvisos(r.avisos, [problema]);
       });
     }
+
+    it('un espacio de más en la categoría no quita el producto de la tienda', () => {
+      const r = N.prepararCatalogo([conCambios({ categoria: 'oficina ' })], crearCategoriasCrudas());
+      assert.deepStrictEqual(ids(r.productos), ['lampara-luna'], mostrar(r.avisos));
+      assert.strictEqual(r.productos[0].categoria, 'oficina');
+    });
+
+    it('si el id lleva un espacio de más, el aviso lo deja ver', () => {
+      const r = N.prepararCatalogo([conCambios({ id: 'taza ' })], crearCategoriasCrudas());
+      assert.deepStrictEqual(r.productos, []);
+      assert.match(r.avisos[0], /"taza "/);
+    });
 
     for (const id of ['a', '7', 'a1-b2-c3', 'mat-yoga', '100-natural', 'constructor', 'valueof', 'x-1-y']) {
       it(`acepta el id ${mostrar(id)}`, () => {
@@ -1562,7 +1637,11 @@ describe('3. Catálogo', () => {
         { id: 'tecnologia', nombre: 'Tecnología' },
         { id: 'oficina', nombre: 'Artículos de oficina' },
       ]);
-      for (const aviso of r.avisos) comprobarMensaje(aviso, 'aviso');
+      // Un aviso por cada una, con su lugar en la lista
+      for (const lugar of [1, 2, 3, 5, 6, 7, 8, 9]) {
+        assert.equal(r.avisos.filter((aviso) => aviso.includes(`n.º ${lugar}:`)).length, 1, `n.º ${lugar}: ${mostrar(r.avisos)}`);
+      }
+      assert.equal(r.avisos.length, 8);
     });
 
     it('limpia el nombre de la categoría', () => {
@@ -1726,6 +1805,72 @@ describe('3. Catálogo', () => {
       }
     });
 
+    describe('busqueda como la escribe la gente', () => {
+      const crudo = (id, nombre, cambios) => Object.assign({ id, nombre, categoria: 'varios', precio: 5 }, cambios);
+      const { productos, avisos } = N.prepararCatalogo([
+        crudo('audifonos', 'Audífonos inalámbricos', { opciones: [{ nombre: 'Color', valores: ['Negro', 'Blanco'] }] }),
+        crudo('bateria', 'Batería portátil 10,000 mAh', { descripcion: 'Power bank con salida USB-C.' }),
+        crudo('gorra', 'Gorra ajustable', { opciones: [{ nombre: 'Color', valores: ['Negro', 'Rojo'] }] }),
+        crudo('guirnalda', 'Guirnalda de luces'),
+        crudo('lampara', 'Lámpara de luz cálida'),
+        crudo('agenda', 'Agenda mes a mes'),
+        crudo('aro', 'Aro de pilates'),
+        crudo('ligas', 'Ligas de resistencia', { detalles: ['Sube de nivel a tu ritmo'] }),
+        crudo('pesas', 'Par de pesas de 5 lb'),
+        crudo('playera', 'Playera básica', { opciones: [{ nombre: 'Talla', valores: 'S, M, XL' }] }),
+        crudo('reloj', 'Reloj analógico'),
+        crudo('taza', 'Taza de cerámica'),
+        crudo('top', 'Top deportivo'),
+      ], [{ id: 'varios', nombre: 'Varios' }]);
+      const buscar = (busqueda) => ids(N.filtrarProductos(productos, { busqueda }));
+
+      it('el catálogo de estas pruebas está bien escrito', () => {
+        assert.deepStrictEqual(avisos, []);
+        assert.equal(productos.length, 13);
+      });
+
+      const grupos = [
+        ['en plural o en singular', [
+          ['gorras', ['gorra']], ['audífono', ['audifonos']], ['relojes', ['reloj']], ['pesa', ['pesas']], ['liga', ['ligas']],
+          ['luces', ['guirnalda', 'lampara']], ['luz', ['guirnalda', 'lampara']],
+        ]],
+        ['en plural, con palabras de cuatro letras (tazas, vasos, velas…)', [['tazas', ['taza']], ['tazas de cerámica', ['taza']]]],
+        ['en plural, con palabras de tres letras', [['tops', ['top']], ['aros', ['aro']], ['meses', ['agenda']], ['mesas', []]]],
+        ['por un color o una talla, en masculino o femenino', [
+          ['gorra negra', ['gorra']], ['audifonos negros', ['audifonos']], ['negro', ['audifonos', 'gorra']], ['playera xl', ['playera']],
+          ['gorra verde', []],
+        ]],
+        ['por un color de cuatro letras (rojo, roja, rojas)', [['gorra roja', ['gorra']], ['gorras rojas', ['gorra']], ['gorra rojo', ['gorra']]]],
+        ['diciendo «color» o «talla»', [['¿Gorras de color negro?', ['gorra']], ['playera talla M', ['playera']]]],
+        ['con artículos, preposiciones y signos', [
+          ['las gorras', ['gorra']], ['una lampara de luz', ['lampara']], ['gorra.', ['gorra']], ['¿relojes?', ['reloj']],
+          ['taza y cerámica', ['taza']],
+        ]],
+        ['con un guion suelto entre las palabras', [['gorra - negro', ['gorra']]]],
+        ['con o sin coma de miles', [['10000 mah', ['bateria']], ['10,000 mAh', ['bateria']], ['10,000', ['bateria']]]],
+        ['junto o separado', [
+          ['powerbank', ['bateria']], ['power bank', ['bateria']], ['power-bank', ['bateria']], ['usbc', ['bateria']], ['USB C', ['bateria']], ['usb-c', ['bateria']],
+        ]],
+        ['con la medida pegada al número', [['pesas 5lb', ['pesas']], ['pesas de 5lb', ['pesas']], ['bateria 10000mah', ['bateria']]]],
+        ['a medio escribir', [['aud', ['audifonos']], ['gorra neg', ['gorra']]]],
+        ['solo con un artículo: no falla y busca lo escrito', [['de cerámica', ['taza']], ['lámpara de', ['lampara']]]],
+        ['si no se vende, no sale nada', [
+          ['zapatos', []], ['licuadora', []], ['asdfgh', []], ['gorra zzz', []], ['xyz123', []], ['???', []], ['耳机', []],
+        ]],
+        ['no une el final de una palabra con el principio de otra («nivel a» no es «vela»)', [['vela', []]]],
+      ];
+      for (const [descripcion, casos] of grupos) {
+        it(`${descripcion}: ${casos.map(([busqueda]) => `«${busqueda}»`).join(', ')}`, () => {
+          for (const [busqueda, esperado] of casos) assert.deepStrictEqual(buscar(busqueda), esperado, busqueda);
+        });
+      }
+
+      it('la búsqueda junta también respeta la categoría', () => {
+        assert.deepStrictEqual(N.filtrarProductos(productos, { categoria: 'otra', busqueda: 'powerbank' }), []);
+        assert.deepStrictEqual(ids(N.filtrarProductos(productos, { categoria: 'varios', busqueda: 'powerbank' })), ['bateria']);
+      });
+    });
+
     describe('orden', () => {
       for (const [nombre, lista] of [['en su orden', CATALOGO], ['al revés', AL_REVES], ['revuelto', REVUELTO]]) {
         it(`'destacados' (catálogo ${nombre}): disponibles antes que agotados, destacados primero, luego \`orden\``, () => {
@@ -1858,13 +2003,14 @@ describe('3. Catálogo', () => {
         }
       });
 
-      it('busqueda con cualquier valor: se normaliza como texto y deben aparecer todas las palabras', () => {
+      it('busqueda con cualquier valor: no lanza; sin texto salen todos y con texto, en el mismo orden', () => {
         for (const busqueda of BASURA) {
-          const palabras = normalizarSegunContrato(busqueda).split(' ').filter((palabra) => palabra !== '');
-          const esperado = DESTACADOS.filter((id) => palabras.every((palabra) => productoDelCatalogo(id).busqueda.includes(palabra)));
-          const r = sinLanzar('filtrarProductos', [CATALOGO, { busqueda }]);
-          assert.deepStrictEqual(ids(r), esperado, mostrar(busqueda));
+          const r = ids(sinLanzar('filtrarProductos', [CATALOGO, { busqueda }]));
+          if (normalizarSegunContrato(busqueda) === '') assert.deepStrictEqual(r, DESTACADOS, mostrar(busqueda));
+          else assert.deepStrictEqual(r, DESTACADOS.filter((id) => r.includes(id)), mostrar(busqueda));
         }
+        assert.deepStrictEqual(ids(N.filtrarProductos(CATALOGO, { busqueda: true })), []);
+        assert.deepStrictEqual(ids(N.filtrarProductos(CATALOGO, { busqueda: 12 })), ['boligrafos-gel']);
       });
 
       it('orden con cualquier valor desconocido → "destacados"', () => {
@@ -2729,6 +2875,55 @@ describe('4. Carrito', () => {
     });
   });
 
+  describe('productosPerdidos', () => {
+    const linea = (id, opciones, cantidad = 1) => ({ id, opciones, cantidad });
+    const casos = [
+      ['todo se puede pedir', crearCarrito(), []],
+      ['carrito vacío', [], []],
+      ['agotado', [linea('reloj-inteligente', {})], ['Reloj inteligente deportivo']],
+      ['retirado del catálogo: ya no se sabe su nombre', [linea('ya-no-existe', {})], ['']],
+      ['la talla que eligió ya no existe', [linea('camiseta-basica', { Talla: 'XXL', Color: 'Negro' })], ['Camiseta básica de algodón']],
+      ['ahora hay que elegir color y antes no', [linea('audifonos-bluetooth', {})], ['Audífonos inalámbricos Bluetooth']],
+      ['ya no tiene opciones: se puede pedir', [linea('mouse-inalambrico', { Color: 'Rojo' })], []],
+      ['pide más del máximo: se puede pedir', [linea('mouse-inalambrico', {}, 50)], []],
+      [
+        'varios: en el orden del carrito y sin los que siguen a la venta',
+        [linea('reloj-inteligente', {}), linea('mouse-inalambrico', {}), linea('ya-no-existe', {}), linea('gorra-ajustable', { Color: 'Negro' })],
+        ['Reloj inteligente deportivo', '', 'Gorra ajustable'],
+      ],
+      [
+        'las líneas dañadas no cuentan: nunca fueron un producto',
+        [null, 'reloj-inteligente', {}, linea(5, {}), linea('reloj-inteligente', {}, 0), linea('reloj-inteligente', {}, 'x'), linea('ya-no-existe', {}, -1)],
+        [],
+      ],
+    ];
+    for (const [descripcion, guardado, esperado] of casos) {
+      it(`${descripcion} → ${mostrar(esperado)}`, () => {
+        assert.deepStrictEqual(N.productosPerdidos(guardado, CATALOGO), esperado);
+      });
+    }
+
+    it('lo que no se pierde es justo lo que deja reconciliarCarrito', () => {
+      const guardado = [...crearCarrito(), linea('reloj-inteligente', {}), linea('ya-no-existe', {})];
+      assert.equal(N.reconciliarCarrito(guardado, CATALOGO).length + N.productosPerdidos(guardado, CATALOGO).length, guardado.length);
+    });
+
+    it('carrito que no es una lista → []; catálogo que no es una lista → todo perdido y sin nombre', () => {
+      for (const valor of NO_ARREGLOS) {
+        assert.deepStrictEqual(sinLanzar('productosPerdidos', [valor, CATALOGO]), [], mostrar(valor));
+        assert.deepStrictEqual(sinLanzar('productosPerdidos', [crearCarrito(), valor]), ['', '', ''], mostrar(valor));
+      }
+    });
+
+    it('nunca lanza, y no modifica el carrito ni el catálogo (ni congelados)', () => {
+      for (const argumentos of combinaciones([[...BASURA, BASURA], [...BASURA, BASURA]])) {
+        const r = sinLanzar('productosPerdidos', argumentos);
+        assert.ok(Array.isArray(r) && r.every((nombre) => typeof nombre === 'string'), mostrar(argumentos));
+      }
+      comprobarQueNoMuta('productosPerdidos', () => [[linea('reloj-inteligente', {}), null, ...crearCarrito()], clonar(CATALOGO)]);
+    });
+  });
+
   describe('resumenCarrito', () => {
     const RESUMEN = {
       lineas: [
@@ -2990,6 +3185,23 @@ describe('5. Validación de los datos del cliente', () => {
       ['ana@co rreo.com', false],
       ['ana@correo.com sv', false],
       ['ana@correo.', false],
+      ["o'brien@correo.com", true],
+      ['ana@123.com', true],
+      ['ana@gmail.com.', false], // signos de más al final, muy común al escribir en el celular
+      ['ana@gmail.com,', false],
+      ['ana@gmail,com', false],
+      ['ana@gmail..com', false],
+      ['ana@.com', false],
+      ['.ana@gmail.com', false],
+      ['ana.@gmail.com', false],
+      ['ana..perez@gmail.com', false],
+      ['peña@gmail.com', false], // tildes y ñ
+      ['ana@gmáil.com', false],
+      ['ana@gmail.c0m', false],
+      ['Ana <ana@gmail.com>', false],
+      ['ana@gmail.com;luis@gmail.com', false],
+      ['mailto:ana@gmail.com', false],
+      ['https://formsubmit.co/ana@gmail.com', false],
       ['   ', false],
       [undefined, false],
       [42, false],
@@ -3124,6 +3336,20 @@ describe('5. Validación de los datos del cliente', () => {
         comprobarValidacion(r, [], 'sin indicaciones');
         igual(r.datos, Object.assign({}, CLIENTE, { indicaciones: '' }));
       });
+    });
+
+    it('un correo copiado de un chat, con caracteres que no se ven, vale y queda limpio', () => {
+      for (const correo of ['ana@gmail.com\u200b', '\u200bana@gmail.com', '\u202aana@gmail.com\u202c', 'ana\u2060@gmail.com\ufeff']) {
+        const r = validar({ correo });
+        assert.deepStrictEqual(r.errores, {}, mostrar(correo));
+        assert.strictEqual(r.datos.correo, 'ana@gmail.com');
+      }
+    });
+
+    it('un correo con un punto o una coma de más pide revisarlo', () => {
+      for (const correo of ['ana@gmail.com.', 'ana@gmail.com,']) {
+        assert.deepStrictEqual(Object.keys(validar({ correo }).errores), ['correo'], correo);
+      }
     });
 
     describe('valores normalizados en datos', () => {
@@ -3587,6 +3813,13 @@ describe('6. Pedido', () => {
       assert.strictEqual(N.crearPedido(datos).cliente.indicaciones, '');
     });
 
+    it('reemplaza: lleva el número del pedido anterior que quizá ya llegó', () => {
+      const conReemplazo = (reemplaza) => N.crearPedido(Object.assign(crearDatosDelPedido(), { reemplaza }));
+      igual(conReemplazo('KB-261226-BBBB'), Object.assign({}, PEDIDO, { reemplaza: 'KB-261226-BBBB' }));
+      igual(conReemplazo('KB-261226-BBBB, KB-261226-CCCC').reemplaza, 'KB-261226-BBBB, KB-261226-CCCC');
+      for (const vacio of [undefined, null, '']) igual(conReemplazo(vacio), PEDIDO, mostrar(vacio));
+    });
+
     it('usa resumenCarrito: omite las líneas de productos que no existen', () => {
       const datos = crearDatosDelPedido();
       datos.carrito = [
@@ -3739,6 +3972,16 @@ describe('6. Pedido', () => {
       assert.ok(N.textoPedido(PEDIDO).includes(`\nPRODUCTOS\n${TEXTO_PRODUCTOS}\n\nEnvío: Gratis\n`));
     });
 
+    it('«Reemplaza al pedido» va en el segundo renglón, solo si el pedido reemplaza a otro', () => {
+      const [primera, ...resto] = LINEAS_TEXTO_PEDIDO;
+      assert.deepStrictEqual(N.textoPedido(Object.assign({}, PEDIDO, { reemplaza: 'KB-261226-BBBB' })).split('\n'), [
+        primera, 'Reemplaza al pedido: KB-261226-BBBB', ...resto,
+      ]);
+      for (const reemplaza of [undefined, null, '']) {
+        assert.strictEqual(N.textoPedido(Object.assign({}, PEDIDO, { reemplaza })), TEXTO_PEDIDO, mostrar(reemplaza));
+      }
+    });
+
     it('el pedido creado por crearPedido produce el mismo texto', () => {
       assert.strictEqual(N.textoPedido(N.crearPedido(crearDatosDelPedido())), TEXTO_PEDIDO);
     });
@@ -3771,6 +4014,102 @@ function comprobarEnvioReal(envio, esperado) {
 }
 
 describe('7. Envío del pedido por correo (proveedores)', () => {
+  describe('revisarPedidos', () => {
+    const DEMO = { estado: 'demo', motivo: 'sin-configurar', mensaje: '' };
+    const LISTA = { estado: 'lista', motivo: '', mensaje: '' };
+
+    for (const config of [
+      {}, null, undefined, { proveedor: 'formsubmit', correo: '', web3formsClave: '', urlPersonalizada: '' },
+      { proveedor: 'web3forms' }, { proveedor: 'personalizado', urlPersonalizada: '  ' }, { proveedor: 'otro', correo: ' \n' },
+    ]) {
+      it(`${mostrar(config)} → demostración: todavía no hay nada escrito`, () => {
+        igual(N.revisarPedidos(config), DEMO);
+      });
+    }
+
+    for (const config of [
+      { proveedor: 'formsubmit', correo: 'pedidos@kbal.com' },
+      { correo: '  Pedidos.Kbal+1@mi-tienda.com.sv \n' },
+      { proveedor: null, correo: 'pedidos@kbal.com' },
+      { proveedor: ' FormSubmit ', correo: 'a1b2c3d4e5f6' }, // el código que entrega FormSubmit
+      { proveedor: 'formsubmit', correo: 'ABC123' },
+      { proveedor: 'WEB3FORMS', web3formsClave: ' 4c1f2a6e-1b2c-4d5e-8f90-a1b2c3d4e5f6 ' },
+      { proveedor: 'Personalizado', urlPersonalizada: 'HTTPS://script.google.com/macros/s/ABC_12-3/exec?x=1' },
+      { proveedor: 'formsubmit', correo: 'pedidos@kbal.com', web3formsClave: 'mal escrita', urlPersonalizada: 'http://no' }, // no se usan
+    ]) {
+      it(`${mostrar(config)} → lista`, () => {
+        igual(N.revisarPedidos(config), LISTA);
+      });
+    }
+
+    const errores = [
+      // [configuración, motivo, lo que tiene que decir el mensaje]
+      [{ proveedor: 'formsubmit', web3formsClave: 'clave' }, 'falta-correo', ['correo', 'proveedor']],
+      [{ urlPersonalizada: 'https://ejemplo.com' }, 'falta-correo', ['correo', 'proveedor']],
+      [{ correo: 'tienda.kbal @gmail.com' }, 'correo-invalido', ['tienda.kbal @gmail.com', 'nombre@correo.com']],
+      [{ correo: 'tienda.kbal@gmail,com' }, 'correo-invalido', ['tienda.kbal@gmail,com', 'nombre@correo.com']],
+      [{ correo: 'tienda.kbal@gmail' }, 'correo-invalido', ['tienda.kbal@gmail', 'nombre@correo.com']],
+      [{ correo: 'https://formsubmit.co/x@gmail.com' }, 'correo-invalido', ['nombre@correo.com']],
+      [{ correo: 'tienda.kbalgmail.com' }, 'correo-invalido', ['tienda.kbalgmail.com', 'falta la @']],
+      [{ correo: 'a1b2c' }, 'correo-invalido', ['a1b2c', 'falta la @', 'código']], // menos de 6
+      [{ proveedor: 'web3forms', correo: 'pedidos@kbal.com' }, 'falta-clave', ['web3formsClave']],
+      [{ proveedor: 'web3forms', web3formsClave: 'mi clave' }, 'clave-invalida', ['web3formsClave']],
+      [{ proveedor: 'web3forms', web3formsClave: 'pedidos@kbal.com' }, 'clave-invalida', ['web3formsClave']],
+      [{ proveedor: 'personalizado', correo: 'pedidos@kbal.com' }, 'falta-url', ['urlPersonalizada']],
+      [{ proveedor: 'personalizado', urlPersonalizada: 'http://ejemplo.com' }, 'url-invalida', ['urlPersonalizada', 'https://']],
+      [{ proveedor: 'personalizado', urlPersonalizada: 'https://ejemplo.com/pedi dos' }, 'url-invalida', ['urlPersonalizada']],
+      [{ proveedor: 'personalizado', urlPersonalizada: 'https://https://ejemplo.com' }, 'url-invalida', ['urlPersonalizada']], // pegada dos veces
+      [{ proveedor: 'web3form', web3formsClave: 'clave' }, 'proveedor-desconocido', ['web3form', 'formsubmit', 'web3forms', 'personalizado']],
+      [{ proveedor: 'form submit', correo: 'pedidos@kbal.com' }, 'proveedor-desconocido', ['form submit']],
+    ];
+    for (const [config, motivo, textos] of errores) {
+      it(`${mostrar(config)} → error '${motivo}', y el mensaje dice qué corregir`, () => {
+        const r = N.revisarPedidos(config);
+        assert.deepStrictEqual([r.estado, r.motivo], ['error', motivo]);
+        for (const texto of textos) assert.ok(r.mensaje.includes(texto), r.mensaje);
+      });
+    }
+
+    it('un dato larguísimo o con saltos de línea no desborda el mensaje', () => {
+      const { mensaje } = N.revisarPedidos({ correo: `a\n${'x'.repeat(5000)}@` });
+      assert.ok(mensaje.length < 250 && !mensaje.includes('\n'), mensaje);
+    });
+
+    it('construirEnvio y pedidosConfigurados dicen siempre lo mismo', () => {
+      const MODOS = { lista: 'real', demo: 'demo', error: 'error' };
+      const vistos = new Set();
+      for (const [proveedor, correo, web3formsClave, urlPersonalizada] of combinaciones([
+        [undefined, 'formsubmit', ' WEB3FORMS', 'personalizado', 'otro', 5],
+        ['', ' pedidos@kbal.com ', 'pedidos@kbal', 'a1b2c3d4', 'abc', null],
+        ['', 'clave-1', 'mi clave', {}],
+        [undefined, 'https://ejemplo.com/x', 'http://ejemplo.com', '  '],
+      ])) {
+        const config = { proveedor, correo, web3formsClave, urlPersonalizada };
+        const revision = N.revisarPedidos(config);
+        vistos.add(revision.motivo);
+        assert.strictEqual(N.pedidosConfigurados(config), revision.estado === 'lista', mostrar(config));
+        for (const pedido of [PEDIDO, null]) {
+          const envio = N.construirEnvio(pedido, config);
+          assert.strictEqual(envio.modo, MODOS[revision.estado], mostrar(config));
+          if (envio.modo === 'real') continue;
+          assert.strictEqual(envio.motivo, revision.motivo, mostrar(config));
+          assert.strictEqual(envio.mensaje || '', revision.mensaje, mostrar(config));
+        }
+      }
+      assert.equal(vistos.size, 9, [...vistos].join()); // salieron los 9 motivos, contando el vacío de «lista»
+    });
+
+    it('nunca lanza, y no modifica la configuración (ni congelada)', () => {
+      for (const config of BASURA) igual(sinLanzar('revisarPedidos', [config]), DEMO, mostrar(config));
+      for (const [proveedor, correo, web3formsClave] of combinaciones([BASURA, BASURA, BASURA])) {
+        const r = sinLanzar('revisarPedidos', [{ proveedor, correo, web3formsClave }]);
+        assert.ok(['demo', 'error', 'lista'].includes(r.estado));
+        assert.strictEqual(r.mensaje !== '', r.estado === 'error', mostrar(r));
+      }
+      comprobarQueNoMuta('revisarPedidos', () => [{ proveedor: ' Web3Forms ', correo: 'x', web3formsClave: ' mi clave ' }]);
+    });
+  });
+
   describe('construirEnvio: formsubmit', () => {
     const CONFIG = congelar({ proveedor: 'formsubmit', correo: 'pedidos@kbal.com' });
     const ESPERADO = {
@@ -3859,7 +4198,8 @@ describe('7. Envío del pedido por correo (proveedores)', () => {
       it(`sin destino (correo ${mostrar(correo)}) → { modo: 'demo', motivo: 'sin-configurar' }`, () => {
         igual(N.construirEnvio(PEDIDO, { proveedor: 'formsubmit', correo }), DEMO_SIN_CONFIGURAR);
         igual(N.construirEnvio(PEDIDO, { correo }), DEMO_SIN_CONFIGURAR);
-        igual(N.construirEnvio(PEDIDO, { correo, web3formsClave: 'clave', urlPersonalizada: 'https://ejemplo.com' }), DEMO_SIN_CONFIGURAR);
+        // Con los datos de otro servicio ya no es una demostración: así los pedidos no llegarían
+        comprobarEnvioConError(N.construirEnvio(PEDIDO, { correo, web3formsClave: 'clave', urlPersonalizada: 'https://ejemplo.com' }), 'falta-correo');
       });
     }
 
@@ -3914,9 +4254,9 @@ describe('7. Envío del pedido por correo (proveedores)', () => {
     for (const clave of [undefined, null, '', '   ']) {
       it(`sin clave (${mostrar(clave)}) → { modo: 'demo', motivo: 'sin-configurar' }`, () => {
         igual(N.construirEnvio(PEDIDO, { proveedor: 'web3forms', web3formsClave: clave }), DEMO_SIN_CONFIGURAR);
-        igual(
+        comprobarEnvioConError(
           N.construirEnvio(PEDIDO, { proveedor: 'web3forms', web3formsClave: clave, correo: 'pedidos@kbal.com', urlPersonalizada: 'https://ejemplo.com' }),
-          DEMO_SIN_CONFIGURAR
+          'falta-clave'
         );
       });
     }
@@ -3952,34 +4292,40 @@ describe('7. Envío del pedido por correo (proveedores)', () => {
       }
     });
 
-    for (const url of [undefined, null, '', '   ', 'http://ejemplo.com/pedidos', 'ejemplo.com/pedidos', 'ftp://ejemplo.com', '//ejemplo.com', 'javascript:alert(1)', 'https:/ejemplo.com', 'mi https://ejemplo.com']) {
-      it(`URL ${mostrar(url)} (no empieza con https://) → { modo: 'demo', motivo: 'sin-configurar' }`, () => {
+    for (const url of [undefined, null, '', '   ']) {
+      it(`sin URL (${mostrar(url)}) → demostración, o error si hay datos de otro servicio`, () => {
         igual(N.construirEnvio(PEDIDO, { proveedor: 'personalizado', urlPersonalizada: url }), DEMO_SIN_CONFIGURAR);
-        igual(
+        comprobarEnvioConError(
           N.construirEnvio(PEDIDO, { proveedor: 'personalizado', urlPersonalizada: url, correo: 'pedidos@kbal.com', web3formsClave: 'clave' }),
-          DEMO_SIN_CONFIGURAR
+          'falta-url'
         );
+      });
+    }
+
+    for (const url of ['http://ejemplo.com/pedidos', 'ejemplo.com/pedidos', 'ftp://ejemplo.com', '//ejemplo.com', 'javascript:alert(1)', 'https:/ejemplo.com', 'https://', 'mi https://ejemplo.com']) {
+      it(`URL ${mostrar(url)} (no empieza con https://) → { modo: 'error', motivo: 'url-invalida' }`, () => {
+        comprobarEnvioConError(N.construirEnvio(PEDIDO, { proveedor: 'personalizado', urlPersonalizada: url }), 'url-invalida');
       });
     }
   });
 
   describe('construirEnvio: otros casos', () => {
     for (const proveedor of ['mailchimp', 'correo', 'form-submit', 'web3', 'personalizada', 'smtp']) {
-      it(`proveedor ${mostrar(proveedor)} → { modo: 'demo', motivo: 'proveedor-desconocido' }`, () => {
+      it(`proveedor ${mostrar(proveedor)} (no existe) → error si hay algo escrito; si no, demostración`, () => {
         const config = { proveedor, correo: 'pedidos@kbal.com', web3formsClave: 'clave', urlPersonalizada: 'https://ejemplo.com/pedidos' };
-        igual(N.construirEnvio(PEDIDO, config), DEMO_PROVEEDOR_DESCONOCIDO);
-        igual(N.construirEnvio(PEDIDO, { proveedor }), DEMO_PROVEEDOR_DESCONOCIDO);
+        comprobarEnvioConError(N.construirEnvio(PEDIDO, config), 'proveedor-desconocido');
+        igual(N.construirEnvio(PEDIDO, { proveedor }), DEMO_SIN_CONFIGURAR);
       });
     }
 
-    it('saber si la tienda está en modo demostración no requiere un pedido', () => {
+    it('saber si la tienda está en demostración o mal configurada no requiere un pedido', () => {
       for (const pedido of [null, undefined]) {
         igual(sinLanzar('construirEnvio', [pedido, null]), DEMO_SIN_CONFIGURAR);
         igual(sinLanzar('construirEnvio', [pedido, {}]), DEMO_SIN_CONFIGURAR);
         igual(sinLanzar('construirEnvio', [pedido, { proveedor: 'formsubmit', correo: '' }]), DEMO_SIN_CONFIGURAR);
         igual(sinLanzar('construirEnvio', [pedido, { proveedor: 'web3forms', web3formsClave: '' }]), DEMO_SIN_CONFIGURAR);
         igual(sinLanzar('construirEnvio', [pedido, { proveedor: 'personalizado', urlPersonalizada: '' }]), DEMO_SIN_CONFIGURAR);
-        igual(sinLanzar('construirEnvio', [pedido, { proveedor: 'otro' }]), DEMO_PROVEEDOR_DESCONOCIDO);
+        comprobarEnvioConError(sinLanzar('construirEnvio', [pedido, { proveedor: 'otro', correo: 'pedidos@kbal.com' }]), 'proveedor-desconocido');
       }
     });
 
@@ -3999,25 +4345,42 @@ describe('7. Envío del pedido por correo (proveedores)', () => {
 
     it('nunca lanza: cada campo de la configuración con cualquier valor', () => {
       for (const valor of BASURA) {
-        const soloProveedor = sinLanzar('construirEnvio', [PEDIDO, { proveedor: valor }]);
-        assert.strictEqual(soloProveedor.modo, 'demo', mostrar(valor));
-        assert.ok(['sin-configurar', 'proveedor-desconocido'].includes(soloProveedor.motivo), mostrar(valor));
-
-        const formsubmit = sinLanzar('construirEnvio', [PEDIDO, { proveedor: 'formsubmit', correo: valor }]);
-        assert.ok(['real', 'demo'].includes(formsubmit.modo), mostrar(valor));
-        if (formsubmit.modo === 'real') {
-          assert.ok(formsubmit.url.startsWith('https://formsubmit.co/ajax/') && formsubmit.url.length > 27, mostrar(valor));
-        } else {
-          igual(formsubmit, DEMO_SIN_CONFIGURAR, mostrar(valor));
+        igual(sinLanzar('construirEnvio', [PEDIDO, { proveedor: valor }]), DEMO_SIN_CONFIGURAR, mostrar(valor));
+        const vacio = normalizarSegunContrato(valor) === '';
+        for (const config of [
+          { proveedor: 'formsubmit', correo: valor },
+          { proveedor: 'web3forms', web3formsClave: valor },
+          { proveedor: 'personalizado', urlPersonalizada: valor },
+        ]) {
+          const envio = sinLanzar('construirEnvio', [PEDIDO, config]);
+          assert.ok((vacio ? ['demo'] : ['real', 'error']).includes(envio.modo), mostrar(config));
         }
-
-        const web3forms = sinLanzar('construirEnvio', [PEDIDO, { proveedor: 'web3forms', web3formsClave: valor }]);
-        assert.ok(['real', 'demo'].includes(web3forms.modo), mostrar(valor));
-        if (web3forms.modo === 'demo') igual(web3forms, DEMO_SIN_CONFIGURAR, mostrar(valor));
-
-        const personalizado = sinLanzar('construirEnvio', [PEDIDO, { proveedor: 'personalizado', urlPersonalizada: valor }]);
-        igual(personalizado, DEMO_SIN_CONFIGURAR, mostrar(valor));
       }
+    });
+  });
+
+  describe('«Reemplaza al pedido» en el correo', () => {
+    const SERVICIOS = [{ correo: 'pedidos@kbal.com' }, { proveedor: 'web3forms', web3formsClave: 'clave' }];
+    const camposDe = (pedido, config) => Object.entries(JSON.parse(N.construirEnvio(pedido, config).opciones.body)).slice(4);
+    const pedidoCon = (reemplaza) => N.crearPedido(Object.assign(crearDatosDelPedido(), { reemplaza }));
+
+    it('va justo después de «Pedido»', () => {
+      const [primero, ...resto] = Object.entries(CAMPOS);
+      for (const config of SERVICIOS) {
+        assert.deepStrictEqual(camposDe(pedidoCon('KB-261226-BBBB'), config), [primero, ['Reemplaza al pedido', 'KB-261226-BBBB'], ...resto]);
+      }
+    });
+
+    it('no aparece si el pedido no reemplaza a ninguno', () => {
+      for (const config of SERVICIOS) assert.deepStrictEqual(camposDe(pedidoCon(''), config), Object.entries(CAMPOS));
+    });
+
+    it('un servidor propio lo recibe en el texto y en el pedido', () => {
+      const cuerpo = JSON.parse(N.construirEnvio(pedidoCon('KB-261226-BBBB'), {
+        proveedor: 'personalizado', urlPersonalizada: 'https://ejemplo.com/pedidos',
+      }).opciones.body);
+      assert.ok(cuerpo.texto.includes('\nReemplaza al pedido: KB-261226-BBBB\n'));
+      assert.strictEqual(cuerpo.pedido.reemplaza, 'KB-261226-BBBB');
     });
   });
 
@@ -4113,11 +4476,11 @@ describe('7. Envío del pedido por correo (proveedores)', () => {
       ['formsubmit', 199, { success: 'true' }, { ok: false, motivo: 'servidor', mensaje: '' }],
       ['formsubmit', 0, null, { ok: false, motivo: 'servidor', mensaje: '' }], // sin respuesta
 
-      // --- web3forms: success debe ser el booleano true ---
+      // --- web3forms ---
       ['web3forms', 200, { success: true, message: 'Email sent successfully!' }, { ok: true, motivo: '', mensaje: 'Email sent successfully!' }],
       ['web3forms', 200, { success: true }, { ok: true, motivo: '', mensaje: '' }],
       ['web3forms', 204, { success: true }, { ok: true, motivo: '', mensaje: '' }],
-      ['web3forms', 200, { success: 'true' }, { ok: false, motivo: 'rechazado', mensaje: '' }], // la cadena no vale
+      ['web3forms', 200, { success: 'true' }, { ok: true, motivo: '', mensaje: '' }],
       ['web3forms', 200, { success: 1 }, { ok: false, motivo: 'rechazado', mensaje: '' }],
       ['web3forms', 200, { success: false, message: 'Invalid access key' }, { ok: false, motivo: 'rechazado', mensaje: 'Invalid access key' }],
       ['web3forms', 200, {}, { ok: false, motivo: 'rechazado', mensaje: '' }],
@@ -4128,20 +4491,29 @@ describe('7. Envío del pedido por correo (proveedores)', () => {
       ['web3forms', 502, null, { ok: false, motivo: 'servidor', mensaje: '' }],
       ['web3forms', 0, null, { ok: false, motivo: 'servidor', mensaje: '' }],
 
-      // --- personalizado (y cualquier otro): basta un estado 2xx sin ok/success en false ---
-      ['personalizado', 200, null, { ok: true, motivo: '', mensaje: '' }],
-      ['personalizado', 200, {}, { ok: true, motivo: '', mensaje: '' }],
+      // --- personalizado (y cualquier otro): tiene que contestar que sí, con ok o success, y ninguno en false ---
       ['personalizado', 200, { ok: true, message: 'Recibido' }, { ok: true, motivo: '', mensaje: 'Recibido' }],
       ['personalizado', 200, { success: true }, { ok: true, motivo: '', mensaje: '' }],
-      ['personalizado', 200, { success: 'false' }, { ok: true, motivo: '', mensaje: '' }], // solo cuenta el booleano false
-      ['personalizado', 200, { ok: 0 }, { ok: true, motivo: '', mensaje: '' }],
-      ['personalizado', 200, 'OK', { ok: true, motivo: '', mensaje: '' }],
-      ['personalizado', 200, [1, 2], { ok: true, motivo: '', mensaje: '' }],
-      ['personalizado', 204, null, { ok: true, motivo: '', mensaje: '' }],
-      ['personalizado', 299, undefined, { ok: true, motivo: '', mensaje: '' }],
+      ['personalizado', 200, { ok: 'true' }, { ok: true, motivo: '', mensaje: '' }],
+      ['personalizado', 201, { success: 'True' }, { ok: true, motivo: '', mensaje: '' }],
+      ['personalizado', 299, { ok: true, success: true }, { ok: true, motivo: '', mensaje: '' }],
+      ['personalizado', 200, null, { ok: false, motivo: 'rechazado', mensaje: '' }], // una página de error que contesta 200
+      ['personalizado', 200, {}, { ok: false, motivo: 'rechazado', mensaje: '' }],
+      ['personalizado', 200, { success: 'false' }, { ok: false, motivo: 'rechazado', mensaje: '' }],
+      ['personalizado', 200, { ok: 0 }, { ok: false, motivo: 'rechazado', mensaje: '' }],
+      ['personalizado', 200, { ok: 1 }, { ok: false, motivo: 'rechazado', mensaje: '' }],
+      ['personalizado', 200, { error: 'Hoja no encontrada' }, { ok: false, motivo: 'rechazado', mensaje: '' }],
+      ['personalizado', 200, 'OK', { ok: false, motivo: 'rechazado', mensaje: '' }],
+      ['personalizado', 200, true, { ok: false, motivo: 'rechazado', mensaje: '' }],
+      ['personalizado', 200, [1, 2], { ok: false, motivo: 'rechazado', mensaje: '' }],
+      ['personalizado', 204, null, { ok: false, motivo: 'rechazado', mensaje: '' }],
+      ['personalizado', 299, undefined, { ok: false, motivo: 'rechazado', mensaje: '' }],
       ['personalizado', 200, { ok: false }, { ok: false, motivo: 'rechazado', mensaje: '' }],
       ['personalizado', 200, { success: false, message: 'Hoja llena' }, { ok: false, motivo: 'rechazado', mensaje: 'Hoja llena' }],
       ['personalizado', 200, { ok: true, success: false }, { ok: false, motivo: 'rechazado', mensaje: '' }],
+      ['personalizado', 200, { ok: false, success: true }, { ok: false, motivo: 'rechazado', mensaje: '' }],
+      ['personalizado', 200, { ok: true, success: 'false' }, { ok: false, motivo: 'rechazado', mensaje: '' }],
+      ['personalizado', 200, { ok: 'false', success: true }, { ok: false, motivo: 'rechazado', mensaje: '' }],
       ['personalizado', 200, { ok: false, message: 'Falta activar el servicio' }, { ok: false, motivo: 'rechazado', mensaje: 'Falta activar el servicio' }], // "activacion" es solo de formsubmit
       ['personalizado', 302, null, { ok: false, motivo: 'rechazado', mensaje: '' }],
       ['personalizado', 403, { ok: true }, { ok: false, motivo: 'rechazado', mensaje: '' }],
@@ -4149,18 +4521,19 @@ describe('7. Envío del pedido por correo (proveedores)', () => {
       ['personalizado', 599, { ok: true }, { ok: false, motivo: 'servidor', mensaje: '' }],
       ['personalizado', 100, null, { ok: false, motivo: 'servidor', mensaje: '' }],
       ['personalizado', 0, null, { ok: false, motivo: 'servidor', mensaje: '' }],
-      ['otro-servicio', 200, null, { ok: true, motivo: '', mensaje: '' }],
+      ['otro-servicio', 200, { ok: true }, { ok: true, motivo: '', mensaje: '' }],
+      ['otro-servicio', 200, null, { ok: false, motivo: 'rechazado', mensaje: '' }],
       ['otro-servicio', 200, { success: false }, { ok: false, motivo: 'rechazado', mensaje: '' }],
       ['otro-servicio', 0, null, { ok: false, motivo: 'servidor', mensaje: '' }],
-      [undefined, 200, { message: 'ok' }, { ok: true, motivo: '', mensaje: 'ok' }],
+      [undefined, 200, { message: 'ok' }, { ok: false, motivo: 'rechazado', mensaje: 'ok' }],
       [undefined, 500, null, { ok: false, motivo: 'servidor', mensaje: '' }],
 
       // --- mensaje: solo si cuerpo.message es una cadena ---
-      ['personalizado', 200, { message: 404 }, { ok: true, motivo: '', mensaje: '' }],
-      ['personalizado', 200, { message: null }, { ok: true, motivo: '', mensaje: '' }],
-      ['personalizado', 200, { message: { texto: 'no' } }, { ok: true, motivo: '', mensaje: '' }],
-      ['personalizado', 200, { message: ['activar'] }, { ok: true, motivo: '', mensaje: '' }],
-      ['personalizado', 200, { message: '' }, { ok: true, motivo: '', mensaje: '' }],
+      ['personalizado', 200, { ok: true, message: 404 }, { ok: true, motivo: '', mensaje: '' }],
+      ['personalizado', 200, { ok: true, message: null }, { ok: true, motivo: '', mensaje: '' }],
+      ['personalizado', 200, { ok: true, message: { texto: 'no' } }, { ok: true, motivo: '', mensaje: '' }],
+      ['personalizado', 200, { ok: true, message: ['activar'] }, { ok: true, motivo: '', mensaje: '' }],
+      ['personalizado', 200, { ok: true, message: '' }, { ok: true, motivo: '', mensaje: '' }],
       ['formsubmit', 200, { success: 'false', message: ['activation'] }, { ok: false, motivo: 'rechazado', mensaje: '' }], // message no es cadena
     ];
     for (const [proveedor, estado, cuerpo, esperado] of casos) {
@@ -4181,15 +4554,10 @@ describe('7. Envío del pedido por correo (proveedores)', () => {
         const contexto = mostrar([proveedor, estado, cuerpo]);
         const r = sinLanzar('interpretarRespuesta', [proveedor, estado, cuerpo]);
         assert.deepStrictEqual(Object.keys(r).sort(), ['mensaje', 'motivo', 'ok'], contexto);
-        // Ninguna "basura" trae success, ok ni message: con formsubmit y web3forms nunca es un éxito;
-        // con cualquier otro proveedor basta un estado 2xx.
-        const exito = typeof estado === 'number' && estado >= 200 && estado < 300;
-        const esperado = exito && proveedor !== 'formsubmit' && proveedor !== 'web3forms';
-        assert.strictEqual(r.ok, esperado, contexto);
+        // Ninguna "basura" trae success, ok ni message: nunca es un éxito, con ningún proveedor
+        assert.strictEqual(r.ok, false, contexto);
         assert.strictEqual(r.mensaje, '', contexto);
-        if (r.ok) {
-          assert.strictEqual(r.motivo, '', contexto);
-        } else if (typeof estado === 'number' && !Number.isNaN(estado)) {
+        if (typeof estado === 'number' && !Number.isNaN(estado)) {
           assert.strictEqual(r.motivo, estado >= 500 || estado < 200 ? 'servidor' : 'rechazado', contexto);
         } else {
           assert.ok(['servidor', 'rechazado'].includes(r.motivo), contexto);
@@ -4291,6 +4659,91 @@ describe('7. Envío del pedido por correo (proveedores)', () => {
         assert.ok(r.startsWith('mailto:pedidos@kbal.com?subject='), mostrar(argumentos));
         assert.ok(r.includes('&body='), mostrar(argumentos));
       }
+    });
+  });
+});
+
+// ===========================================================================
+// 8. Contacto de la tienda
+// ===========================================================================
+
+describe('8. Contacto de la tienda', () => {
+  describe('revisarContacto', () => {
+    const VACIO = { whatsapp: '', instagram: '', facebook: '', tiktok: '', avisos: [] };
+
+    for (const contacto of [{}, null, undefined, { whatsapp: '', instagram: ' ', facebook: null, tiktok: undefined }]) {
+      it(`${mostrar(contacto)} → nada que mostrar y ningún aviso`, () => {
+        igual(N.revisarContacto(contacto), VACIO);
+      });
+    }
+
+    for (const [escrito, digitos] of [
+      ['50371234567', '50371234567'], [50371234567, '50371234567'], ['+503 7123-4567', '50371234567'], ['(503) 7123 4567', '50371234567'],
+      ['7123-4567', '50371234567'], ['61234567', '50361234567'], ['2222-3333', '50322223333'], ['00503 7123 4567', '50371234567'],
+      ['https://wa.me/50371234567', '50371234567'], ['wa.me/50371234567', '50371234567'],
+      ['https://api.whatsapp.com/send?phone=50371234567', '50371234567'],
+      ['+1 (202) 555-0123', '12025550123'], ['+502 5123 4567', '50251234567'], ['+52 1 55 1234 5678', '5215512345678'], // otro país
+    ]) {
+      it(`WhatsApp ${mostrar(escrito)} → ${digitos}`, () => {
+        igual(N.revisarContacto({ whatsapp: escrito }), Object.assign({}, VACIO, { whatsapp: digitos }));
+      });
+    }
+
+    for (const escrito of ['5037123456', '503712345678', '7123456', '712345678', '1234-5678', '50312345678', '1234567890123456', 'mi número']) {
+      it(`WhatsApp ${mostrar(escrito)} (incompleto o imposible) → no se muestra y avisa`, () => {
+        const r = N.revisarContacto({ whatsapp: escrito });
+        assert.strictEqual(r.whatsapp, '');
+        assert.equal(r.avisos.length, 1);
+        assert.ok(r.avisos[0].includes('WhatsApp') && r.avisos[0].includes(escrito) && r.avisos[0].includes('503'), r.avisos[0]);
+      });
+    }
+
+    for (const [red, escrito, enlace] of [
+      ['instagram', '@kbal.sv', 'https://www.instagram.com/kbal.sv'],
+      ['instagram', 'kbal_sv', 'https://www.instagram.com/kbal_sv'],
+      ['instagram', 'www.instagram.com/kbal.sv', 'https://www.instagram.com/kbal.sv'],
+      ['instagram', 'instagram.com/kbal.sv/', 'https://instagram.com/kbal.sv/'],
+      ['instagram', ' http://www.instagram.com/kbal.sv ', 'https://www.instagram.com/kbal.sv'],
+      ['instagram', 'https://www.instagram.com/kbal.sv?igsh=abc', 'https://www.instagram.com/kbal.sv?igsh=abc'],
+      ['facebook', 'KbalSV', 'https://www.facebook.com/KbalSV'],
+      ['facebook', 'www.facebook.com/kbal', 'https://www.facebook.com/kbal'],
+      ['facebook', 'facebook.com/profile.php?id=100', 'https://facebook.com/profile.php?id=100'],
+      ['facebook', 'HTTP://fb.com/kbal', 'https://fb.com/kbal'],
+      ['tiktok', '@kbal', 'https://www.tiktok.com/@kbal'],
+      ['tiktok', 'kbal', 'https://www.tiktok.com/@kbal'],
+      ['tiktok', 'tiktok.com/@kbal', 'https://tiktok.com/@kbal'],
+      ['tiktok', 'https://www.tiktok.com/@kbal', 'https://www.tiktok.com/@kbal'],
+    ]) {
+      it(`${red} ${mostrar(escrito)} → ${enlace}`, () => {
+        igual(N.revisarContacto({ [red]: escrito }), Object.assign({}, VACIO, { [red]: enlace }));
+      });
+    }
+
+    for (const [red, nombre] of [['instagram', 'Instagram'], ['facebook', 'Facebook'], ['tiktok', 'TikTok']]) {
+      for (const escrito of ['Kbal Store', 'instagram.com', 'www.facebook.com', 'https:/www.facebook.com/kbal', 'javascript:alert(1)', 'kbal@gmail.com', '@', 'https://']) {
+        it(`${red} ${mostrar(escrito)} (no se entiende) → no se muestra y avisa`, () => {
+          const r = N.revisarContacto({ [red]: escrito });
+          assert.strictEqual(r[red], '');
+          assert.equal(r.avisos.length, 1);
+          assert.ok(r.avisos[0].includes(nombre) && r.avisos[0].includes(escrito), r.avisos[0]);
+        });
+      }
+    }
+
+    it('un aviso por cada dato mal escrito; los que están bien se muestran', () => {
+      const r = N.revisarContacto({ whatsapp: '503712', instagram: '@kbal', facebook: 'Kbal Store', tiktok: 'mi cuenta' });
+      assert.strictEqual(r.instagram, 'https://www.instagram.com/kbal');
+      assert.equal(r.avisos.length, 3, mostrar(r.avisos));
+    });
+
+    it('nunca lanza: devuelve dígitos y enlaces seguros, o vacío; y no modifica lo que recibe', () => {
+      for (const valor of [...BASURA, { toString() { throw new Error('no'); } }, Symbol('x')]) {
+        sinLanzar('revisarContacto', [valor]);
+        const r = sinLanzar('revisarContacto', [{ whatsapp: valor, instagram: valor, facebook: valor, tiktok: valor }]);
+        assert.match(r.whatsapp, /^\d*$/);
+        for (const red of ['instagram', 'facebook', 'tiktok']) assert.ok(r[red] === '' || r[red].startsWith('https://'), mostrar(r));
+      }
+      comprobarQueNoMuta('revisarContacto', () => [{ whatsapp: '7123-4567', instagram: '@kbal', facebook: 'Kbal Store', tiktok: '' }]);
     });
   });
 });
