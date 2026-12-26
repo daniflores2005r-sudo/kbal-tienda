@@ -187,6 +187,20 @@
 
   const ID_VALIDO = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
+  // Sí o no escrito por el dueño: true, false, "sí", "no"… Cualquier otra cosa → "respaldo".
+  function siONo(valor, respaldo) {
+    if (valor === true || valor === false) { return valor; }
+    const texto = normalizarTexto(valor);
+    if (texto === 'true' || texto === 'si') { return true; }
+    if (texto === 'false' || texto === 'no') { return false; }
+    return respaldo;
+  }
+
+  // ¿El dueño escribió algo en este dato?
+  function escrito(valor) {
+    return valor !== undefined && valor !== null && valor !== '';
+  }
+
   // Categorías válidas { id, nombre }, sin repetidas.
   function prepararCategorias(crudas, avisos) {
     const categorias = [];
@@ -198,7 +212,10 @@
     for (let i = 0; i < crudas.length; i += 1) {
       const id = limpiarTexto(leer(crudas[i], 'id'));
       const nombre = limpiarTexto(leer(crudas[i], 'nombre'));
-      if (id === '' || nombre === '') { continue; }
+      if (id === '' || nombre === '') {
+        avisos.push('Categoría n.º ' + (i + 1) + ': le falta el id o el nombre; no se muestra.');
+        continue;
+      }
       if (vistas.has(id)) {
         avisos.push('Categoría "' + id + '": el id está repetido; solo se usa la primera.');
         continue;
@@ -220,11 +237,12 @@
     return lista;
   }
 
-  // Valores de un grupo de opciones: limpios, sin vacíos ni repetidos.
+  // Valores de un grupo de opciones: limpios, sin vacíos ni repetidos. También acepta un solo texto: "S, M, L".
   function limpiarValores(crudos) {
     const valores = [];
-    if (!Array.isArray(crudos)) { return valores; }
-    crudos.forEach(function (crudo) {   // forEach salta los huecos de una coma doble
+    const lista = typeof crudos === 'string' ? crudos.split(',') : crudos;
+    if (!Array.isArray(lista)) { return valores; }
+    lista.forEach(function (crudo) {   // forEach salta los huecos de una coma doble
       const valor = limpiarTexto(aCadena(crudo));
       if (valor !== '' && valores.indexOf(valor) === -1) { valores.push(valor); }
     });
@@ -234,7 +252,13 @@
   // Grupos de opciones válidos de un producto (tallas, colores…).
   function prepararOpciones(crudas, quien, avisos) {
     const opciones = [];
-    if (!Array.isArray(crudas)) { return opciones; }
+    if (!Array.isArray(crudas)) {
+      if (escrito(crudas)) {
+        avisos.push(quien + ': "opciones" no está bien escrito, por eso se vende sin elegir talla ni color. ' +
+          'Debe ser así: opciones: [{ nombre: "Talla", valores: ["S", "M"] }]');
+      }
+      return opciones;
+    }
     const nombres = new Set();
     for (let i = 0; i < crudas.length; i += 1) {
       const nombre = limpiarTexto(leer(crudas[i], 'nombre'));
@@ -292,11 +316,20 @@
 
     const anterior = aCentavos(leer(crudo, 'precioAnterior'));
     const precioAnterior = anterior > precio ? anterior : null;
+    if (precioAnterior === null && escrito(leer(crudo, 'precioAnterior'))) {
+      avisos.push(quien + ': precioAnterior debe ser un número mayor que el precio, por ejemplo 29.99; no sale en oferta.');
+    }
+    const disponible = siONo(leer(crudo, 'disponible'), null);
+    if (disponible === null && escrito(leer(crudo, 'disponible'))) {
+      avisos.push(quien + ': disponible debe ser true o false (sin comillas); mientras tanto se puede comprar.');
+    }
     const categoriaNombre = nombresCategoria.get(categoria);
     const descripcion = limpiarTexto(leer(crudo, 'descripcion'));
     const detalles = limpiarLista(leer(crudo, 'detalles'));
     const imagen = leer(crudo, 'imagen');
     const etiqueta = limpiarTexto(leer(crudo, 'etiqueta'));
+    const opciones = prepararOpciones(leer(crudo, 'opciones'), quien, avisos);
+    const valores = opciones.map(function (grupo) { return grupo.valores.join(' '); });
     return {
       id: id,
       nombre: nombre,
@@ -309,12 +342,12 @@
       detalles: detalles,
       imagen: typeof imagen === 'string' ? imagen.trim() : '',
       etiqueta: etiqueta,
-      opciones: prepararOpciones(leer(crudo, 'opciones'), quien, avisos),
-      disponible: leer(crudo, 'disponible') !== false,
-      destacado: leer(crudo, 'destacado') === true,
+      opciones: opciones,
+      disponible: disponible !== false,
+      destacado: siONo(leer(crudo, 'destacado'), false),
       orden: indice,
-      busqueda: normalizarTexto(nombre + ' ' + descripcion + ' ' + etiqueta + ' ' +
-        categoriaNombre + ' ' + detalles.join(' '))
+      busqueda: normalizarTexto([nombre, descripcion, etiqueta, categoriaNombre].concat(detalles, valores).join(' '))
+        .replace(COMA_DE_MILES, '$1')
     };
   }
 
@@ -378,6 +411,37 @@
     return porDestacados;
   }
 
+  const COMA_DE_MILES = /(\d),(?=\d{3})/g;
+  const PALABRAS_VACIAS = ['a', 'con', 'de', 'del', 'el', 'en', 'la', 'las', 'los', 'o', 'para', 'por', 'un', 'una', 'y'];
+
+  // Palabras de una búsqueda, sin signos ni artículos: '¿Gorras de color negro?' → ['gorras', 'color', 'negro']
+  function palabrasDeBusqueda(texto) {
+    const escritas = normalizarTexto(texto).replace(COMA_DE_MILES, '$1');
+    const utiles = escritas.split(/[^a-z0-9-]+/).filter(function (palabra) {
+      return palabra !== '' && PALABRAS_VACIAS.indexOf(palabra) === -1;
+    });
+    if (utiles.length) { return utiles; }
+    return escritas === '' ? [] : [escritas];   // solo un artículo, o letras de otro alfabeto
+  }
+
+  // Una palabra sin el final del plural ni del género: gorras y gorra → 'gorr'; luces y luz → 'luz'
+  function raizDe(palabra) {
+    const corta = palabra.length > 4 ? palabra.replace(/(as|os|es|a|o|e|s)$/, '') : palabra;
+    return corta.replace(/c$/, 'z');
+  }
+
+  // ¿El texto trae la palabra tal cual (también a medio escribir) u otra con la misma raíz?
+  function contienePalabra(texto, palabra) {
+    if (texto.indexOf(palabra) !== -1) { return true; }
+    const raiz = raizDe(palabra);
+    return texto.split(/[^a-z0-9]+/).some(function (otra) { return raizDe(otra) === raiz; });
+  }
+
+  // Deja solo letras y números, todo junto: 'power bank' → 'powerbank'
+  function sinSeparadores(texto) {
+    return texto.replace(/[^a-z0-9]+/g, '');
+  }
+
   /**
    * Filtra y ordena la lista normalizada de productos.
    * filtros = { categoria, busqueda, orden } (todo opcional). Devuelve un arreglo nuevo.
@@ -386,17 +450,22 @@
     if (!Array.isArray(productos)) { return []; }
     const categoria = leer(filtros, 'categoria');
     const todas = categoria === 'todos' || categoria === '' || categoria === null || categoria === undefined;
-    const palabras = normalizarTexto(leer(filtros, 'busqueda')).split(' ').filter(function (palabra) {
-      return palabra !== '';
-    });
-    const elegidos = [];
+    const palabras = palabrasDeBusqueda(leer(filtros, 'busqueda'));
+    const candidatos = [];
     productos.forEach(function (producto, posicion) {
-      if (!esObjeto(producto)) { return; }
-      if (!todas && producto.categoria !== categoria) { return; }
-      const texto = aTexto(producto.busqueda);
-      const coincide = palabras.every(function (palabra) { return texto.indexOf(palabra) !== -1; });
-      if (coincide) { elegidos.push({ producto: producto, posicion: posicion }); }
+      if (esObjeto(producto) && (todas || producto.categoria === categoria)) {
+        candidatos.push({ producto: producto, posicion: posicion, texto: aTexto(producto.busqueda) });
+      }
     });
+    let elegidos = candidatos.filter(function (candidato) {
+      return palabras.every(function (palabra) { return contienePalabra(candidato.texto, palabra); });
+    });
+    const junta = sinSeparadores(palabras.join(''));
+    if (!elegidos.length && junta.length > 3) {   // 'powerbank' también encuentra 'Power bank', y 'usbc', 'USB-C'
+      elegidos = candidatos.filter(function (candidato) {
+        return sinSeparadores(candidato.texto).indexOf(junta) !== -1;
+      });
+    }
     return elegidos.sort(comparadorDe(leer(filtros, 'orden'))).map(function (elegido) {
       return elegido.producto;
     });
@@ -594,6 +663,21 @@
     return carrito;
   }
 
+  /**
+   * Lo que el cliente tenía guardado en su carrito y ya no se puede pedir (agotado, retirado o sin esa talla).
+   * Devuelve el nombre de cada producto; '' si ya no está en el catálogo.
+   */
+  function productosPerdidos(guardado, productos) {
+    if (!Array.isArray(guardado)) { return []; }
+    const porId = indexarProductos(productos);
+    return guardado.filter(function (linea) {
+      return typeof leer(linea, 'id') === 'string' && cantidadEntera(leer(linea, 'cantidad')) > 0 &&
+        reconciliarLinea(linea, porId) === null;
+    }).map(function (linea) {
+      return aTexto(leer(porId.get(leer(linea, 'id')), 'nombre'));
+    });
+  }
+
   // Opciones elegidas como texto, en el orden de los grupos del producto: 'Talla: M · Color: Negro'.
   function textoDeOpciones(producto, opciones) {
     return gruposDe(producto).filter(function (grupo) {
@@ -648,7 +732,8 @@
   // ════════════════════════════════════════════════════════════════════════
 
   const TELEFONO_VALIDO = /^[267][0-9]{7}$/;
-  const CORREO_VALIDO = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+  // nombre@correo.com: sin espacios, comas ni tildes, y sin puntos de más al principio, al final o seguidos
+  const CORREO_VALIDO = /^[\w!#$%&'*+=?^`{|}~-]+(\.[\w!#$%&'*+=?^`{|}~-]+)*@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/i;
 
   // Los 9 campos del formulario, en orden, con su largo máximo.
   const CAMPOS_CLIENTE = [
@@ -690,7 +775,7 @@
   }
 
   /**
-   * ¿El texto parece un correo electrónico? (algo@algo.algo, sin espacios)
+   * ¿El texto es un correo electrónico bien escrito? 'ana@correo.com' sí; 'ana@correo.com.' no.
    */
   function esCorreo(valor) {
     if (typeof valor !== 'string') { return false; }
@@ -825,13 +910,14 @@
 
   /**
    * Arma el pedido final a partir del carrito y de los datos ya validados del cliente.
-   * Recibe { numero, fecha, cliente, carrito, productos, nombreTienda }.
+   * Recibe { numero, fecha, cliente, carrito, productos, nombreTienda, reemplaza }. "reemplaza" es opcional: el
+   * número de un pedido anterior que quizá ya llegó, para que el dueño no prepare los dos.
    * Devuelve un objeto plano (se puede guardar como JSON), o null si no hay nada que pedir.
    */
   function crearPedido(parametros) {
     const resumen = resumenCarrito(leer(parametros, 'carrito'), leer(parametros, 'productos'));
     if (resumen.lineas.length === 0) { return null; }
-    return {
+    const pedido = {
       numero: aTexto(leer(parametros, 'numero')),
       fecha: formatearFecha(leer(parametros, 'fecha')) || formatearFecha(new Date()),
       tienda: aTexto(leer(parametros, 'nombreTienda')) || 'Kbal',
@@ -853,6 +939,9 @@
       formaPago: FORMA_PAGO,
       envioTexto: ENVIO_TEXTO
     };
+    const reemplaza = aTexto(leer(parametros, 'reemplaza'));
+    if (reemplaza !== '') { pedido.reemplaza = reemplaza; }
+    return pedido;
   }
 
   // Líneas bien formadas de un pedido ([] si el pedido no sirve).
@@ -890,8 +979,10 @@
   function textoPedido(pedido) {
     const cliente = leer(pedido, 'cliente');
     const dato = function (campo) { return aTexto(leer(cliente, campo)); };
+    const reemplaza = aTexto(leer(pedido, 'reemplaza'));
     return [
-      'NUEVO PEDIDO ' + aTexto(leer(pedido, 'numero')),
+      'NUEVO PEDIDO ' + aTexto(leer(pedido, 'numero'))
+    ].concat(reemplaza === '' ? [] : ['Reemplaza al pedido: ' + reemplaza], [
       'Tienda: ' + aTexto(leer(pedido, 'tienda')),
       'Fecha: ' + aTexto(leer(pedido, 'fecha')) + ' (hora de El Salvador)',
       '',
@@ -913,7 +1004,7 @@
       'Envío: ' + ENVIO_TEXTO,
       'Forma de pago: ' + FORMA_PAGO,
       'TOTAL A COBRAR: ' + formatearPrecio(leer(pedido, 'total'))
-    ].join('\n');
+    ]).join('\n');
   }
 
   // ════════════════════════════════════════════════════════════════════════
@@ -921,9 +1012,49 @@
   // ════════════════════════════════════════════════════════════════════════
   // Aquí solo se arma la petición y se interpreta la respuesta; enviarla es tarea de la interfaz.
 
-  // Aviso de que los pedidos todavía no se envían de verdad.
-  function modoDemo(motivo) {
-    return { modo: 'demo', motivo: motivo };
+  const CODIGO_FORMSUBMIT = /^[a-z0-9]{6,}$/i;
+  const CLAVE_WEB3FORMS = /^[\w-]+$/;
+  const URL_SEGURA = /^https:\/\/[^\s/]/i;
+
+  // Lo que está mal en la configuración de pedidos, como [motivo, explicación]; null si todo está bien.
+  function problemaDePedidos(proveedor, correo, clave, url) {
+    const entreComillas = function (texto) { return '"' + limpiarTexto(texto, 80) + '"'; };
+    if (proveedor === 'formsubmit') {
+      if (correo === '') { return ['falta-correo', 'falta tu correo en "correo" (o cambia "proveedor" si usas otro servicio).']; }
+      if (esCorreo(correo) || CODIGO_FORMSUBMIT.test(correo)) { return null; }
+      return ['correo-invalido', correo.indexOf('@') !== -1
+        ? 'el correo ' + entreComillas(correo) + ' está mal escrito; debe ser como nombre@correo.com.'
+        : entreComillas(correo) + ' no es un correo (le falta la @) ni un código de FormSubmit (solo letras y números).'];
+    }
+    if (proveedor === 'web3forms') {
+      if (clave === '') { return ['falta-clave', 'falta tu clave de acceso en "web3formsClave".']; }
+      return CLAVE_WEB3FORMS.test(clave) ? null
+        : ['clave-invalida', 'la clave de "web3formsClave" está mal copiada; solo lleva letras, números y guiones.'];
+    }
+    if (proveedor === 'personalizado') {
+      if (url === '') { return ['falta-url', 'falta la dirección de tu servidor en "urlPersonalizada".']; }
+      return URL_SEGURA.test(url) ? null
+        : ['url-invalida', 'la dirección de "urlPersonalizada" debe empezar con https://.'];
+    }
+    return ['proveedor-desconocido', 'el proveedor ' + entreComillas(proveedor) +
+      ' no existe; escribe "formsubmit", "web3forms" o "personalizado".'];
+  }
+
+  /**
+   * ¿Los pedidos le llegarían al dueño? Devuelve { estado, motivo, mensaje }:
+   *   'demo'   todavía no escribió nada (correo, clave y dirección vacíos): la tienda es una demostración;
+   *   'error'  escribió algo, pero así no le llegaría ningún pedido: "mensaje" explica qué corregir;
+   *   'lista'  todo bien.
+   */
+  function revisarPedidos(configPedidos) {
+    const dato = function (nombre) { return limpiarTexto(leer(configPedidos, nombre)); };
+    const correo = dato('correo');
+    const clave = dato('web3formsClave');
+    const url = dato('urlPersonalizada');
+    if (correo + clave + url === '') { return { estado: 'demo', motivo: 'sin-configurar', mensaje: '' }; }
+    const problema = problemaDePedidos(dato('proveedor').toLowerCase() || 'formsubmit', correo, clave, url);
+    return problema === null ? { estado: 'lista', motivo: '', mensaje: '' }
+      : { estado: 'error', motivo: problema[0], mensaje: problema[1] };
   }
 
   // Los productos para el correo. Si hay varios, cada uno lleva "• " delante: así se distinguen
@@ -937,24 +1068,25 @@
   function camposDelPedido(pedido) {
     const cliente = leer(pedido, 'cliente');
     const dato = function (campo) { return aTexto(leer(cliente, campo)); };
-    return {
-      'Pedido': aTexto(leer(pedido, 'numero')),
-      'Fecha': aTexto(leer(pedido, 'fecha')) + ' (hora de El Salvador)',
-      'Nombre': dato('nombre'),
-      'Apellido': dato('apellido'),
-      'Teléfono': dato('telefono'),
-      'Correo electrónico': dato('correo'),
-      'Departamento': dato('departamento'),
-      'Ciudad': dato('ciudad'),
-      'Dirección': dato('direccion'),
-      'Punto de referencia': dato('referencia'),
-      'Indicaciones': dato('indicaciones') || RAYA,
-      'Productos': productosParaCorreo(pedido),
-      'Unidades': aTexto(leer(pedido, 'unidades')),
-      'Envío': ENVIO_TEXTO,
-      'Forma de pago': FORMA_PAGO,
-      'Total a cobrar': formatearPrecio(leer(pedido, 'total'))
-    };
+    const campos = { 'Pedido': aTexto(leer(pedido, 'numero')) };
+    const reemplaza = aTexto(leer(pedido, 'reemplaza'));
+    if (reemplaza !== '') { campos['Reemplaza al pedido'] = reemplaza; }
+    campos['Fecha'] = aTexto(leer(pedido, 'fecha')) + ' (hora de El Salvador)';
+    campos['Nombre'] = dato('nombre');
+    campos['Apellido'] = dato('apellido');
+    campos['Teléfono'] = dato('telefono');
+    campos['Correo electrónico'] = dato('correo');
+    campos['Departamento'] = dato('departamento');
+    campos['Ciudad'] = dato('ciudad');
+    campos['Dirección'] = dato('direccion');
+    campos['Punto de referencia'] = dato('referencia');
+    campos['Indicaciones'] = dato('indicaciones') || RAYA;
+    campos['Productos'] = productosParaCorreo(pedido);
+    campos['Unidades'] = aTexto(leer(pedido, 'unidades'));
+    campos['Envío'] = ENVIO_TEXTO;
+    campos['Forma de pago'] = FORMA_PAGO;
+    campos['Total a cobrar'] = formatearPrecio(leer(pedido, 'total'));
+    return campos;
   }
 
   // Petición JSON: primero los campos propios del servicio y después los del pedido.
@@ -976,7 +1108,6 @@
 
   // FormSubmit (https://formsubmit.co): "destino" es el correo del dueño o el código que le entregan.
   function envioFormSubmit(pedido, destino) {
-    if (destino === '') { return modoDemo('sin-configurar'); }
     return peticionJson('formsubmit', 'https://formsubmit.co/ajax/' + codificar(destino), {
       _subject: asuntoPedido(pedido),
       _template: 'table',
@@ -987,7 +1118,6 @@
 
   // Web3Forms (https://web3forms.com): necesita la clave de acceso del dueño.
   function envioWeb3Forms(pedido, clave) {
-    if (clave === '') { return modoDemo('sin-configurar'); }
     return peticionJson('web3forms', 'https://api.web3forms.com/submit', {
       access_key: clave,
       subject: asuntoPedido(pedido),
@@ -996,9 +1126,8 @@
     }, pedido);
   }
 
-  // Servidor propio (por ejemplo Google Apps Script): recibe el pedido completo.
+  // Servidor propio (por ejemplo Google Apps Script): recibe el pedido completo y debe contestar {"ok": true}.
   function envioPersonalizado(pedido, url) {
-    if (url.slice(0, 8) !== 'https://') { return modoDemo('sin-configurar'); }
     const asunto = asuntoPedido(pedido);
     const texto = textoPedido(pedido);
     let cuerpo;
@@ -1022,28 +1151,26 @@
   /**
    * Arma la petición que envía el pedido al correo del dueño, según el proveedor configurado.
    * configPedidos = { proveedor, correo, web3formsClave, urlPersonalizada }.
-   * Devuelve { modo: 'real', proveedor, url, opciones } o { modo: 'demo', motivo } si falta configurar.
+   * Devuelve { modo: 'real', proveedor, url, opciones }, { modo: 'demo', motivo } si falta configurar
+   * o { modo: 'error', motivo, mensaje } si está mal configurado (ver revisarPedidos).
    */
   function construirEnvio(pedido, configPedidos) {
-    const proveedor = aTexto(leer(configPedidos, 'proveedor')).trim().toLowerCase() || 'formsubmit';
-    if (proveedor === 'formsubmit') {
-      return envioFormSubmit(pedido, limpiarTexto(leer(configPedidos, 'correo')));
-    }
-    if (proveedor === 'web3forms') {
-      return envioWeb3Forms(pedido, limpiarTexto(leer(configPedidos, 'web3formsClave')));
-    }
+    const revision = revisarPedidos(configPedidos);
+    if (revision.estado === 'demo') { return { modo: 'demo', motivo: revision.motivo }; }
+    if (revision.estado === 'error') { return { modo: 'error', motivo: revision.motivo, mensaje: revision.mensaje }; }
+    const proveedor = limpiarTexto(leer(configPedidos, 'proveedor')).toLowerCase();
+    if (proveedor === 'web3forms') { return envioWeb3Forms(pedido, limpiarTexto(leer(configPedidos, 'web3formsClave'))); }
     if (proveedor === 'personalizado') {
       return envioPersonalizado(pedido, limpiarTexto(leer(configPedidos, 'urlPersonalizada')));
     }
-    return modoDemo('proveedor-desconocido');
+    return envioFormSubmit(pedido, limpiarTexto(leer(configPedidos, 'correo')));
   }
 
   /**
-   * ¿Ya está configurado a dónde se envían los pedidos? false = la tienda está en modo demostración.
-   * Usa la misma regla que construirEnvio.
+   * ¿Los pedidos se envían de verdad? false = falta configurar el correo o está mal escrito.
    */
   function pedidosConfigurados(configPedidos) {
-    return construirEnvio(null, configPedidos).modo === 'real';
+    return revisarPedidos(configPedidos).estado === 'lista';
   }
 
   /**
@@ -1052,22 +1179,19 @@
    * motivo: '', 'activacion', 'servidor' o 'rechazado'.
    */
   function interpretarRespuesta(proveedor, estadoHttp, cuerpo) {
+    // Un "sí" del servicio: true, o "true" como texto (así responde FormSubmit)
+    const afirma = function (valor) { return valor === true || aCadena(valor).toLowerCase() === 'true'; };
     const servicio = aTexto(proveedor).trim().toLowerCase();
     const estado = aNumero(estadoHttp);
     const exito = estado >= 200 && estado < 300;
-    const hayCuerpo = cuerpo !== null && cuerpo !== undefined;
     const success = leer(cuerpo, 'success');
     const message = leer(cuerpo, 'message');
     const mensaje = typeof message === 'string' ? message : '';
 
-    let ok;
-    if (servicio === 'formsubmit') {
-      // FormSubmit responde "success" como texto: "true" o "false".
-      ok = exito && hayCuerpo && (success === true || aCadena(success).toLowerCase() === 'true');
-    } else if (servicio === 'web3forms') {
-      ok = exito && hayCuerpo && success === true;
-    } else {
-      ok = exito && !(leer(cuerpo, 'ok') === false || success === false);
+    // Sin una confirmación clara, el pedido se da por no recibido: hay páginas de error que contestan 200
+    let ok = exito && afirma(success);
+    if (servicio !== 'formsubmit' && servicio !== 'web3forms') {   // un servidor propio puede contestar {"ok": true}
+      ok = exito && success !== false && leer(cuerpo, 'ok') !== false && (afirma(success) || afirma(leer(cuerpo, 'ok')));
     }
 
     let motivo = '';
@@ -1100,6 +1224,55 @@
   }
 
   // ════════════════════════════════════════════════════════════════════════
+  // 8. Contacto de la tienda
+  // ════════════════════════════════════════════════════════════════════════
+
+  const REDES = [
+    ['instagram', 'Instagram', 'https://www.instagram.com/'],
+    ['facebook', 'Facebook', 'https://www.facebook.com/'],
+    ['tiktok', 'TikTok', 'https://www.tiktok.com/@']
+  ];
+
+  // Número de WhatsApp con su código de país, solo dígitos: '7123-4567' → '50371234567'. Incompleto → ''.
+  function normalizarWhatsApp(valor) {
+    let digitos = aTexto(valor).replace(/[^0-9]/g, '').replace(/^00/, '');
+    if (digitos.length === 8) { digitos = '503' + digitos; }
+    const valido = digitos.slice(0, 3) === '503' ? /^503[267][0-9]{7}$/.test(digitos) : /^[0-9]{10,15}$/.test(digitos);
+    return valido ? digitos : '';
+  }
+
+  // Enlace a una red a partir de '@mitienda', 'www.instagram.com/mitienda' o la dirección completa. Si no se entiende → ''.
+  function enlaceDeRed(texto, base) {
+    if (/^https?:\/\/[^\s/]+\.[^\s/]/i.test(texto)) { return texto.replace(/^http:/i, 'https:'); }
+    if (/^[a-z0-9-]+(\.[a-z0-9-]+)+\/[^\s/]/i.test(texto)) { return 'https://' + texto; }
+    if (/^@?[\w.-]{2,60}$/.test(texto) && !/\.com$/i.test(texto)) { return base + texto.replace('@', ''); }
+    return '';
+  }
+
+  /**
+   * Revisa los datos de contacto de configuracion.js y los deja listos para usar.
+   * Devuelve { whatsapp: dígitos, instagram, facebook, tiktok: enlaces, avisos }; lo vacío o mal escrito queda en ''.
+   */
+  function revisarContacto(contacto) {
+    const resultado = { whatsapp: normalizarWhatsApp(leer(contacto, 'whatsapp')), avisos: [] };
+    const avisar = function (nombre, valor, consejo) {
+      resultado.avisos.push(nombre + ' ' + JSON.stringify(limpiarTexto(valor, 80)) + ' no se muestra en la tienda: ' + consejo);
+    };
+    const whatsapp = limpiarTexto(leer(contacto, 'whatsapp'));
+    if (whatsapp !== '' && resultado.whatsapp === '') {
+      avisar('El WhatsApp', whatsapp, 'debe tener 503 y los 8 dígitos, por ejemplo 50371234567.');
+    }
+    REDES.forEach(function (red) {
+      const texto = limpiarTexto(leer(contacto, red[0]));
+      resultado[red[0]] = enlaceDeRed(texto, red[2]);
+      if (texto !== '' && resultado[red[0]] === '') {
+        avisar('El enlace de ' + red[1], texto, 'pega la dirección completa, empezando con https://.');
+      }
+    });
+    return resultado;
+  }
+
+  // ════════════════════════════════════════════════════════════════════════
   // Lo que se exporta (window.KbalNucleo en el navegador, module.exports en Node)
   // ════════════════════════════════════════════════════════════════════════
 
@@ -1125,6 +1298,7 @@
     quitarDelCarrito: quitarDelCarrito,
     contarUnidades: contarUnidades,
     reconciliarCarrito: reconciliarCarrito,
+    productosPerdidos: productosPerdidos,
     resumenCarrito: resumenCarrito,
     // 5. Validación de los datos del cliente
     normalizarTelefono: normalizarTelefono,
@@ -1139,11 +1313,14 @@
     asuntoPedido: asuntoPedido,
     textoPedido: textoPedido,
     // 7. Envío del pedido por correo
+    revisarPedidos: revisarPedidos,
     construirEnvio: construirEnvio,
     pedidosConfigurados: pedidosConfigurados,
     interpretarRespuesta: interpretarRespuesta,
     enlaceWhatsApp: enlaceWhatsApp,
-    enlaceCorreo: enlaceCorreo
+    enlaceCorreo: enlaceCorreo,
+    // 8. Contacto de la tienda
+    revisarContacto: revisarContacto
   };
 
   return api;

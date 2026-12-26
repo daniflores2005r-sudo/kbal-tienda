@@ -77,7 +77,7 @@ prueba('los campos tienen etiqueta, autocompletado, teclado adecuado y letra de 
   for (const id of CAMPOS) {
     campos[id] = await t.campo(id).evaluate((c) => ({
       etiqueta: Array.from(c.labels).map((l) => l.textContent).join(' '), auto: c.getAttribute('autocomplete'),
-      requerido: c.required, letra: parseFloat(getComputedStyle(c).fontSize), modo: c.getAttribute('inputmode'), tipo: c.type
+      requerido: c.getAttribute('aria-required') === 'true', letra: parseFloat(getComputedStyle(c).fontSize), modo: c.getAttribute('inputmode'), tipo: c.type
     }));
     assert.ok(campos[id].letra >= 16, id + ' con letra de ' + campos[id].letra + ' px');
     assert.equal(campos[id].requerido, id !== 'indicaciones', 'required de ' + id);
@@ -123,7 +123,7 @@ prueba('enviar vacío marca los 8 campos obligatorios, muestra el resumen y enfo
   for (const id of OBLIGATORIOS) await conError(t, id);
   await sinError(t, 'indicaciones');
   await enfocado(t.campo('nombre'));
-  assert.ok(await t.el('resumen-errores').evaluate((r) => !!(r.closest('[role="alert"]') || r.querySelector('[role="alert"]'))));
+  await contiene(t.pagina.locator('#voz'), 'Revisa 8 campos');
   assert.equal(await t.el('resumen-errores').locator('a').count(), 8, 'un enlace por campo');
   await t.rutaEs('#/pagar');
   await oculto(t.el('error-envio'));

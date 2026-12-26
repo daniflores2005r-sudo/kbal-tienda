@@ -326,6 +326,16 @@ abbr[title] {
   text-align: center;
 }
 
+/* Textos cortos: renglones parejos, sin una palabra (o medio teléfono) suelta al final */
+.presentacion__texto,
+.pasos__texto,
+.campo__ayuda,
+.campo__error,
+.opcion-pago__detalle,
+.alerta__lista li {
+  text-wrap: balance;
+}
+
 .titulo-seccion {
   font: 700 var(--texto-xl) / 1.15 var(--fuente-titulos);
   letter-spacing: -0.01em;
@@ -713,12 +723,18 @@ abbr[title] {
 }
 
 .campo--error .campo__entrada:focus {
-  box-shadow: 0 0 0 1px var(--error), 0 0 0 4px var(--error-halo);
+  box-shadow: 0 0 0 1px var(--error), 0 0 0 4px var(--anil);
 }
 
 /* El mensaje de error ya incluye el ejemplo: la ayuda sobra mientras se muestra */
 .campo--error .campo__ayuda {
   display: none;
+}
+
+/* El texto llegó al máximo que cabe en el campo */
+.campo__ayuda--tope {
+  color: var(--aviso);
+  font-weight: 600;
 }
 
 .campo__entrada:disabled {
@@ -890,7 +906,7 @@ abbr[title] {
   background: var(--anil-lavado);
 }
 
-.cantidad__boton:disabled {
+.cantidad__boton[aria-disabled="true"] {
   background: transparent;
   color: var(--apagado-trazo);
   cursor: not-allowed;
@@ -942,9 +958,25 @@ abbr[title] {
   display: grid;
 }
 
+.alerta__numero {
+  white-space: nowrap;
+}
+
 .alerta__nota {
   color: var(--piedra);
   font-size: var(--texto-s);
+}
+
+/* Redes de la tienda: dónde mandar el pedido si no hay WhatsApp ni correo */
+.alerta__redes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--e-4);
+}
+
+.alerta__redes .enlace {
+  display: inline-block;
+  padding-block: 0.625rem;
 }
 
 .alerta__acciones {
@@ -1004,8 +1036,35 @@ abbr[title] {
   padding-block: var(--e-2);
 }
 
-.franja-demo code {
+.franja-demo code,
+.alerta code {
   font: 700 0.9375em ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+.franja-demo--error {
+  background: var(--error);
+  color: var(--papel);
+}
+
+/* Lo que el dueño escribió mal en sus archivos */
+.revision {
+  padding-block: var(--e-4);
+  border-bottom: 1px solid var(--aviso-borde);
+  background: var(--aviso-fondo);
+  font-size: var(--texto-s);
+}
+
+.revision__titulo {
+  font: 700 var(--texto-m) / 1.35 var(--fuente-texto);
+}
+
+.revision__lista {
+  display: grid;
+  gap: var(--e-1);
+  margin-top: var(--e-2);
+  padding-left: 1.25rem;
+  list-style: disc;
+  overflow-wrap: anywhere;
 }
 
 /* Caja fija donde aparecen los avisos: no estorba, solo el aviso recibe toques */
@@ -1191,6 +1250,23 @@ abbr[title] {
   max-width: 60vw;
 }
 
+/* Nombre de más de 8 letras en celular: dos renglones, para que salga completo */
+@media (max-width: 47.99em) {
+  .marca__nombre--larga {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    align-self: center;
+    font-size: 1.0625rem;
+    line-height: 1.15;
+    white-space: normal;
+  }
+
+  .marca__nombre--larga + .marca__rombo {
+    display: none;
+  }
+}
+
 .marca__rombo {
   flex: none;
   width: 0.34em;
@@ -1325,6 +1401,12 @@ abbr[title] {
   }
 }
 
+@media (min-width: 48em) {
+  .marca__nombre {
+    max-width: 20rem;
+  }
+}
+
 @media (min-width: 64em) {
   .cabecera__barra {
     gap: var(--e-6);
@@ -1332,10 +1414,6 @@ abbr[title] {
 
   .marca {
     font-size: 2rem;
-  }
-
-  .marca__nombre {
-    max-width: 20rem;
   }
 
   .buscador {
@@ -1497,6 +1575,30 @@ abbr[title] {
   visibility: hidden;
 }
 
+/* Va encima de ese espacio. app.js lo quita al arrancar; si no llega a cargar, a los 8 segundos propone recargar */
+.cargando {
+  position: absolute;
+  right: 0;
+  left: 0;
+  padding-block: var(--e-6);
+}
+
+.cargando__demora {
+  visibility: hidden;
+  animation: mostrar 0s 8s forwards;
+}
+
+@keyframes mostrar {
+  to { visibility: visible; }
+}
+
+@media (scripting: none) {
+  .cargando,
+  .catalogo--cargando {
+    display: none; /* sin JavaScript ya hay un mensaje arriba */
+  }
+}
+
 .catalogo-error {
   padding-block: var(--e-8) var(--e-12);
 }
@@ -1550,8 +1652,7 @@ abbr[title] {
   line-height: 1.2;
   text-align: center;
   text-decoration: none;
-  overflow-wrap: anywhere;
-  hyphens: auto;
+  overflow-wrap: break-word;
   -webkit-tap-highlight-color: transparent;
   transition: background-color var(--rapido) var(--curva), border-color var(--rapido) var(--curva), color var(--rapido) var(--curva);
 }
@@ -1796,7 +1897,7 @@ abbr[title] {
   min-width: 0;
 }
 
-@media (max-width: 22.4em) {
+@media (max-width: 23.3em) {
   .ficha-producto__sellos {
     inset: 0.375rem 0.375rem auto;
   }
@@ -1973,6 +2074,7 @@ abbr[title] {
   .pasos__paso {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--e-3);
+    align-content: start;
     align-items: start;
   }
 
@@ -2042,7 +2144,7 @@ abbr[title] {
   display: grid;
   grid-template-columns: repeat(2, max-content);
   gap: 0 var(--e-4);
-  margin-left: calc(var(--e-3) * -1);
+  margin: -0.625rem 0 0 calc(var(--e-3) * -1); /* el alto extra de los enlaces es para el dedo */
 }
 
 .pie__enlace {
@@ -2174,9 +2276,13 @@ abbr[title] {
   object-fit: contain;
 }
 
+/* Una foto se ve completa, sin margen; en celular se le da más alto porque suele ser cuadrada */
+.ventana-producto__imagen--foto {
+  height: min(100vw, 20rem);
+}
+
 .ventana-producto__imagen--foto img {
   padding: 0;
-  object-fit: cover;
 }
 
 .ventana-producto__contenido {
@@ -2275,11 +2381,13 @@ abbr[title] {
 
 @media (min-width: 48em) {
   .ventana-producto {
-    inset: 0;
+    /* Se centra con "inset": Safari no calcula bien el alto con fit-content y márgenes automáticos */
+    inset: max(1.5rem, calc(50vh - 20rem)) 0 auto;
     width: min(58rem, calc(100% - 3rem));
-    height: fit-content;
+    height: auto;
     max-height: min(40rem, calc(100vh - 3rem));
-    margin: auto;
+    max-height: min(40rem, calc(100dvh - 3rem));
+    margin: 0 auto;
     border-radius: var(--radio-xl);
   }
 
@@ -2494,6 +2602,10 @@ abbr[title] {
   margin-top: var(--e-4);
 }
 
+.carrito__controles .boton--peligro {
+  margin-right: calc(var(--e-3) * -1 - 1px); /* «Quitar» termina donde termina el precio */
+}
+
 .carrito__vacio {
   margin: var(--e-6) var(--margen);
 }
@@ -2503,6 +2615,10 @@ abbr[title] {
     inset: 0 0 0 auto;
     width: 27.5rem;
     box-shadow: var(--sombra-alta);
+  }
+
+  .carrito__vacio {
+    margin-inline: var(--e-6);
   }
 
   .carrito__cabecera,
@@ -2525,6 +2641,7 @@ abbr[title] {
 @media (max-height: 34em) {
   .carrito[open] {
     display: block;
+    scroll-padding-top: 4.75rem;
     overflow-y: auto;
   }
 
@@ -2741,7 +2858,8 @@ abbr[title] {
   color: var(--anil);
 }
 
-@media (min-width: 30em) {
+/* Dos columnas solo donde caben los textos de las listas (junto al resumen, desde 68em) */
+@media (min-width: 40em) and (max-width: 63.99em), (min-width: 68em) {
   .formulario__fila--apilada {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -2770,6 +2888,14 @@ abbr[title] {
     order: 2;
     max-height: calc(100vh - var(--alto-cabecera) - var(--e-12));
     overflow-y: auto;
+  }
+
+  /* Con muchos productos el resumen se desliza: el total queda siempre a la vista */
+  .resumen .totales {
+    position: sticky;
+    bottom: 0;
+    padding-bottom: var(--e-3);
+    background: var(--papel);
   }
 
   .alerta__lista li,
@@ -3066,6 +3192,7 @@ abbr[title] {
 /* Escritorio: mensaje y datos de entrega a la izquierda; el pedido, fijo a la derecha */
 @media (min-width: 64em) {
   .gracias__rejilla {
+    grid-template-rows: auto 1fr;
     grid-template-columns: minmax(0, 1fr) 26rem;
     gap: var(--e-8) var(--e-12);
     align-items: start;
@@ -3095,8 +3222,35 @@ abbr[title] {
 }
 
 /* ==========================================================================
-   Movimiento reducido
+   Ajustes del dispositivo: contraste alto de Windows y movimiento reducido
    ========================================================================== */
+
+/* Con el contraste alto se pierden sombras y fondos: lo que ellos mostraban se dibuja con bordes */
+@media (forced-colors: active) {
+  .campo__entrada:focus {
+    outline: 3px solid Highlight;
+    outline-offset: 2px;
+  }
+
+  .buscador__entrada,
+  .ventana {
+    border: 1px solid CanvasText;
+  }
+
+  .opcion-pago__entrada:checked + .opcion-pago__marca::after {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+
+  .categorias__enlace[aria-current="page"] {
+    outline: 2px solid Highlight;
+    outline-offset: -4px;
+  }
+
+  .cantidad__boton[aria-disabled="true"] {
+    color: GrayText;
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
   *,
