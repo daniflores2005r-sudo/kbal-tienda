@@ -952,6 +952,50 @@ prueba('si la pestaña que enviaba el pedido se cerró, la otra puede mandarlo a
   assert.equal((await t.servicio.llegaron(2)).cuerpo['Reemplaza al pedido'], primero);
 });
 
+// El celular puede detener una pestaña mientras envía. Aquí ya pasaron los 20 segundos y ella todavía no lo sabe
+async function seguirEnOtraPestana(t) {
+  const otra = await t.otraPestana('#/pagar');
+  await otra.llenarFormulario();
+  await t.pedir();
+  const primero = (await t.servicio.llegaron(1)).cuerpo.Pedido;
+  await otra.pagina.evaluate((clave) => {
+    const nota = JSON.parse(localStorage.getItem(clave));
+    localStorage.setItem(clave, JSON.stringify(Object.assign(nota, { hora: nota.hora - 20000 })));
+  }, 'kbal.pedidoEnDuda.v1');
+  await otra.confirmar();
+  assert.equal((await t.servicio.llegaron(2)).cuerpo['Reemplaza al pedido'], primero);
+  return { otra, primero, segundo: t.servicio.peticiones[1].cuerpo.Pedido };
+}
+
+prueba('una pestaña detenida mientras enviaba no vuelve a poner en duda lo que otra ya confirmó', con(WEB3FORMS, [RETENER, EXITO, EXITO]), async (t) => {
+  const { otra } = await seguirEnOtraPestana(t);
+  await otra.muestraGracias();
+  t.servicio.liberar(ABORTAR);
+  await t.rutaEs('#/');
+  await visible(t.aviso('Tu carrito está vacío'));
+  await oculto(t.aviso('No sabemos si'));
+  assert.equal(await t.pagina.evaluate(() => localStorage.getItem('kbal.pedidoEnDuda.v1')), null);
+  // La siguiente compra no reemplaza a ninguna
+  await t.ficha('mouse').locator('[data-prueba="agregar"]').click();
+  await t.ir('#/pagar');
+  await oculto(t.el('aviso-reemplazo'));
+  await t.llenarFormulario();
+  await t.confirmar();
+  await t.muestraGracias();
+  assert.equal((await t.servicio.llegaron(3)).cuerpo['Reemplaza al pedido'], undefined);
+});
+
+prueba('una pestaña detenida mientras enviaba respeta lo que otra dejó en duda', con(WEB3FORMS, [RETENER, ABORTAR, EXITO]), async (t) => {
+  const { otra, primero, segundo } = await seguirEnOtraPestana(t);
+  await muestraFallo(otra, DUDA);
+  t.servicio.liberar(ERROR_500);
+  await visible(t.aviso('No sabemos si tu último pedido llegó a la tienda'));
+  await contiene(t.el('aviso-reemplazo'), segundo);
+  await t.confirmar();
+  await t.muestraGracias();
+  assert.equal((await t.servicio.llegaron(3)).cuerpo['Reemplaza al pedido'], primero + ', ' + segundo);
+});
+
 prueba('una pestaña espera a la que está enviando aunque la hora anotada vaya un poco adelantada', con(WEB3FORMS, [RETENER, EXITO]), async (t) => {
   const otra = await t.otraPestana('#/pagar');
   await otra.llenarFormulario();

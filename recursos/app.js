@@ -1263,9 +1263,14 @@
   // reemplaza. Quedan un día en el dispositivo (solo los números, ningún dato personal) y los comparten todas las
   // pestañas: cuando una confirma la compra, ya no hay dudas en ninguna. enCamino es el que se está enviando
   function pedidosEnDuda() {
-    const nota = dudasSinGuardar || leerGuardado('localStorage', CLAVE_EN_DUDA);
-    const vale = esObjeto(nota) && Array.isArray(nota.numeros) && Date.now() - nota.hora < UN_DIA;
+    const nota = leerDudas();
+    const vale = Array.isArray(nota.numeros) && Date.now() - nota.hora < UN_DIA;
     return vale ? nota.numeros : [];
+  }
+
+  function leerDudas() {
+    const nota = dudasSinGuardar || leerGuardado('localStorage', CLAVE_EN_DUDA);
+    return esObjeto(nota) ? nota : {};
   }
 
   function otrosEnDuda(numero) {
@@ -1322,6 +1327,11 @@
     anotarDudas(otrosEnDuda(pedido.numero).concat(dudoso ? pedido.numero : []), enCamino ? pedido.numero : '');
     pendiente = { pedido: pedido, dudoso: dudoso, hora: Date.now(), dudas: dudasSinGuardar };
     guardar('sessionStorage', CLAVE_PENDIENTE, pendiente);
+  }
+
+  function olvidarPendiente() {
+    pendiente = null;
+    borrarGuardado('sessionStorage', CLAVE_PENDIENTE);
   }
 
   // ¿Es el pedido que aún no se confirma, con el mismo carrito y los mismos datos? Entonces conserva su número. Ya no
@@ -1420,6 +1430,12 @@
         confirmarPedido(pedido, false, enviado);
         return;
       }
+      if (leerDudas().enCamino !== pedido.numero) { // el celular detuvo esta pestaña y el cliente siguió en otra
+        olvidarPendiente();
+        sincronizarCarrito();
+        recordarDuda();
+        return;
+      }
       anotarPendiente(pedido, dudoso || resultado.motivo === 'sin-respuesta'); // con otra respuesta es seguro que no llegó
       mostrarErrorEnvio(resultado.motivo, resultado.mensaje);
     });
@@ -1460,8 +1476,7 @@
   function confirmarPedido(pedido, demo, enviado) {
     ultimoPedido = { pedido: pedido, demo: demo };
     guardar('sessionStorage', CLAVE_ULTIMO, ultimoPedido);
-    pendiente = null;
-    borrarGuardado('sessionStorage', CLAVE_PENDIENTE);
+    olvidarPendiente();
     anotarDudas([]);
 
     // Se quita del carrito lo que iba en el pedido; lo agregado mientras se enviaba se conserva
