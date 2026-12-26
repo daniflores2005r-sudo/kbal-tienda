@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+  <!-- Sombra de suelo -->
+  <ellipse cx="200" cy="352" rx="100" ry="12" fill="#2B2E3F" opacity="0.1"/>
+  <!-- Cuerpo: base y sombra -->
+  <path d="M160 44c62 0 88 40 88 98v88c0 56-36 96-88 96s-88-40-88-96v-88c0-58 26-98 88-98z" fill="#22A39C"/>
+  <path d="M190 47.5c42 9 58 45 58 94.5v88c0 48-26 84-66 94 12-30 14-60 14-94v-88c0-40 0-70-6-94.5z" fill="#167A77"/>
+  <!-- Botones: separacion y linea central -->
+  <path d="M72 168q88 26 176 0" fill="none" stroke="#167A77" stroke-width="5"/>
+  <path d="M160 44v136" fill="none" stroke="#167A77" stroke-width="5"/>
+  <!-- Rueda -->
+  <rect x="142" y="76" width="36" height="70" rx="18" fill="#2B2E3F"/>
+  <rect x="150" y="86" width="20" height="50" rx="10" fill="#B5BEC9"/>
+  <path d="M154 101h12M154 111h12M154 121h12" fill="none" stroke="#828D9B" stroke-width="4"/>
+  <!-- Brillo -->
+  <rect x="90" y="200" width="11" height="20" rx="5.5" fill="#FFFFFF" opacity="0.35"/>
+  <path d="M95.5 237c1 20 7 34 16 46" fill="none" stroke="#FFFFFF" stroke-width="11" stroke-linecap="round" opacity="0.35"/>
+  <!-- Receptor USB -->
+  <rect x="290" y="232" width="40" height="42" rx="3" fill="#B5BEC9"/>
+  <rect x="318" y="232" width="12" height="42" fill="#828D9B"/>
+  <path d="M298 244h8v10h-8zM311 244h8v10h-8z" fill="#4B5068"/>
+  <rect x="282" y="270" width="56" height="56" rx="12" fill="#2B2E3F"/>
+  <path d="M320 270h6a12 12 0 0 1 12 12v32a12 12 0 0 1-12 12h-6z" fill="#1B1D29"/>
+  <rect x="291" y="282" width="7" height="24" rx="3.5" fill="#4B5068"/>
+</svg>

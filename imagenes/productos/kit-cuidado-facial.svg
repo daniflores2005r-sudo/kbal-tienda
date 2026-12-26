@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+  <!-- Sombra de suelo -->
+  <ellipse cx="200" cy="352" rx="162" ry="12" fill="#2B2E3F" opacity="0.1"/>
+  <!-- Frasco de serum: pera, cuello dorado -->
+  <path d="M190 130v-46a18 18 0 0 1 36 0v46z" fill="#E4D5BB"/>
+  <path d="M214 67.6a18 18 0 0 1 12 16.4v46h-12z" fill="#C6B18F"/>
+  <rect x="180" y="116" width="56" height="34" rx="6" fill="#F3AE3D"/>
+  <path d="M220 116h10a6 6 0 0 1 6 6v22a6 6 0 0 1-6 6h-10z" fill="#D0871F"/>
+  <!-- Frasco de serum: cuerpo, sombra, brillo, etiqueta -->
+  <path d="M184 150h48q32 4 32 36v136q0 18-18 18h-76q-18 0-18-18V186q0-32 32-36z" fill="#7C69D8"/>
+  <path d="M232 150q32 4 32 36v136q0 18-18 18h-16V150z" fill="#5949AF"/>
+  <rect x="176" y="184" width="10" height="18" rx="5" fill="#FFFFFF" opacity="0.35"/>
+  <rect x="176" y="212" width="10" height="70" rx="5" fill="#FFFFFF" opacity="0.35"/>
+  <!-- Tubo limpiador: cuerpo, sombra, sellado, brillo -->
+  <path d="M46 70h118l-10 222H56z" fill="#EC79A5"/>
+  <path d="M130 70h34l-10 222h-24z" fill="#C5527D"/>
+  <rect x="42" y="50" width="126" height="26" rx="6" fill="#EC79A5"/>
+  <path d="M130 50h32a6 6 0 0 1 6 6v14a6 6 0 0 1-6 6h-32z" fill="#C5527D"/>
+  <rect x="46" y="76" width="84" height="5" fill="#C5527D"/>
+  <rect x="60" y="98" width="10" height="20" rx="5" fill="#FFFFFF" opacity="0.35"/>
+  <rect x="60" y="128" width="10" height="84" rx="5" fill="#FFFFFF" opacity="0.35"/>
+  <!-- Tapa del tubo -->
+  <path d="M60 290h90v48q0 10-10 10H70q-10 0-10-10z" fill="#E4D5BB"/>
+  <path d="M126 290h24v48q0 10-10 10h-14z" fill="#C6B18F"/>
+  <rect x="68" y="302" width="7" height="32" rx="3.5" fill="#F6EEDF"/>
+  <!-- Gota en el tubo -->
+  <path d="M104 146c14 20 22 32 22 44a22 22 0 0 1-44 0c0-12 8-24 22-44z" fill="#F6EEDF"/>
+  <!-- Tarro de crema: cuerpo, sombra, brillo -->
+  <path d="M214 280h140v46q0 22-22 22h-96q-22 0-22-22z" fill="#EC79A5"/>
+  <path d="M314 280h40v46q0 22-22 22h-18z" fill="#C5527D"/>
+  <rect x="214" y="280" width="100" height="5" fill="#C5527D"/>
+  <rect x="228" y="296" width="9" height="30" rx="4.5" fill="#FFFFFF" opacity="0.35"/>
+  <!-- Tapa del tarro -->
+  <rect x="208" y="238" width="152" height="42" rx="10" fill="#E4D5BB"/>
+  <path d="M316 238h34a10 10 0 0 1 10 10v22a10 10 0 0 1-10 10h-34z" fill="#C6B18F"/>
+  <rect x="222" y="248" width="20" height="8" rx="4" fill="#F6EEDF"/>
+  <rect x="250" y="248" width="48" height="8" rx="4" fill="#F6EEDF"/>
+</svg>

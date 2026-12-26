@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+  <!-- Sombra de suelo -->
+  <ellipse cx="200" cy="296" rx="106" ry="12" fill="#2B2E3F" opacity="0.1"/>
+  <!-- Patillas abiertas hacia atras -->
+  <g fill="none" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M58 152q22-40 70-42 26 0 38 40" stroke="#4B5068"/>
+    <path d="M342 152q-22-40-70-42-26 0-38 40" stroke="#1B1D29"/>
+  </g>
+  <!-- Armazon -->
+  <path d="M52 138q70-14 122 0 26 7 52 0 52-14 122 0 14 3 14 16v14q0 8-8 12-4 96-72 96-58 0-68-82-2-14-14-14t-14 14q-10 82-68 82-68 0-72-96-8-4-8-12v-14q0-13 14-16z" fill="#2B2E3F"/>
+  <!-- Lentes: base, sombra y reflejos -->
+  <path d="M64 164q0-10 10-11 44-6 86 2 10 2 9 13-7 90-49 90-54 0-56-94z" fill="#7C69D8"/>
+  <path d="M146 152.6l14 2.4q10 2 9 13-7 90-49 90 24-30 26-105.4z" fill="#5949AF"/>
+  <path d="M336 164q0-10-10-11-44-6-86 2-10 2-9 13 7 90 49 90 54 0 56-94z" fill="#7C69D8"/>
+  <path d="M312 151.6l14 1.4q10 1 10 11-2 94-56 94 30-30 32-106.4z" fill="#5949AF"/>
+  <g fill="#FFFFFF" opacity="0.35">
+    <path d="M100 151h22l-38 66-10-20zM132 151h10l-50 86-6-8z"/>
+    <path d="M268 151h22l-38 66-10-20zM300 151h8l-50 88-6-10z"/>
+  </g>
+  <!-- Luz del armazon y remaches -->
+  <path d="M60 146q36-6 66-3" fill="none" stroke="#4B5068" stroke-width="5" stroke-linecap="round"/>
+  <rect x="44" y="156" width="12" height="7" rx="3" fill="#B5BEC9"/>
+  <rect x="344" y="156" width="12" height="7" rx="3" fill="#B5BEC9"/>
+</svg>

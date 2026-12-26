@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+  <!-- Sombra de suelo -->
+  <ellipse cx="200" cy="338" rx="108" ry="12" fill="#2B2E3F" opacity="0.1"/>
+  <!-- Guante izquierdo, palma: pulgar, dedos sin punta, acolchado, puno -->
+  <g transform="translate(33 42) rotate(-5 90 130)">
+    <path d="M74 206 40 206Q28 176 1 116a7 7 0 0 1 4-9l20-9a7 7 0 0 1 9 4L62 162z" fill="#4089E0"/>
+    <path d="M40 206Q28 176 7 129l8-3.5Q36 172 56 206z" fill="#2A64B5"/>
+    <path d="M7.5 130 1 116a7 7 0 0 1 4-9l20-9a7 7 0 0 1 9 4l6 13.5z" fill="#2B2E3F"/>
+    <rect x="40" y="44" width="108" height="60" fill="#2A64B5"/>
+    <rect x="36" y="30" width="28" height="90" rx="6" fill="#4089E0"/>
+    <path d="M36 42v-6a6 6 0 0 1 6-6h16a6 6 0 0 1 6 6v6z" fill="#2B2E3F"/>
+    <rect x="66" y="14" width="28" height="90" rx="6" fill="#4089E0"/>
+    <path d="M66 26v-6a6 6 0 0 1 6-6h16a6 6 0 0 1 6 6v6z" fill="#2B2E3F"/>
+    <rect x="96" y="18" width="28" height="90" rx="6" fill="#4089E0"/>
+    <path d="M96 30v-6a6 6 0 0 1 6-6h16a6 6 0 0 1 6 6v6z" fill="#2B2E3F"/>
+    <rect x="126" y="38" width="28" height="90" rx="6" fill="#4089E0"/>
+    <path d="M126 50v-6a6 6 0 0 1 6-6h16a6 6 0 0 1 6 6v6z" fill="#2B2E3F"/>
+    <path d="M36 92h118v76q0 24-12 44H52Q36 184 36 164z" fill="#4089E0"/>
+    <path d="M126 50h28v118q0 24-12 44h-16z" fill="#2A64B5"/>
+    <rect x="46" y="86" width="96" height="34" rx="14" fill="#2B2E3F"/>
+    <path d="M78 86v34M110 86v34" fill="none" stroke="#4B5068" stroke-width="4"/>
+    <rect x="50" y="130" width="38" height="66" rx="17" fill="#2B2E3F"/>
+    <rect x="98" y="130" width="42" height="66" rx="17" fill="#2B2E3F"/>
+    <rect x="58" y="144" width="7" height="28" rx="3.5" fill="#4B5068"/>
+    <rect x="46" y="204" width="102" height="62" rx="12" fill="#2B2E3F"/>
+    <path d="M124 204h12a12 12 0 0 1 12 12v38a12 12 0 0 1-12 12h-12z" fill="#1B1D29"/>
+    <rect x="58" y="218" width="44" height="8" rx="4" fill="#4B5068"/>
+  </g>
+  <!-- Guante derecho, dorso: tela transpirable y cierre de velcro -->
+  <g transform="translate(204 42) rotate(5 90 130)">
+    <path d="M74 206 40 206Q28 176 1 116a7 7 0 0 1 4-9l20-9a7 7 0 0 1 9 4L62 162z" fill="#4089E0"/>
+    <path d="M40 206Q28 176 7 129l8-3.5Q36 172 56 206z" fill="#2A64B5"/>
+    <path d="M7.5 130 1 116a7 7 0 0 1 4-9l20-9a7 7 0 0 1 9 4l6 13.5z" fill="#2B2E3F"/>
+    <rect x="40" y="44" width="108" height="60" fill="#2A64B5"/>
+    <rect x="36" y="30" width="28" height="90" rx="6" fill="#4089E0"/>
+    <path d="M36 42v-6a6 6 0 0 1 6-6h16a6 6 0 0 1 6 6v6z" fill="#2B2E3F"/>
+    <rect x="66" y="14" width="28" height="90" rx="6" fill="#4089E0"/>
+    <path d="M66 26v-6a6 6 0 0 1 6-6h16a6 6 0 0 1 6 6v6z" fill="#2B2E3F"/>
+    <rect x="96" y="18" width="28" height="90" rx="6" fill="#4089E0"/>
+    <path d="M96 30v-6a6 6 0 0 1 6-6h16a6 6 0 0 1 6 6v6z" fill="#2B2E3F"/>
+    <rect x="126" y="38" width="28" height="90" rx="6" fill="#4089E0"/>
+    <path d="M126 50v-6a6 6 0 0 1 6-6h16a6 6 0 0 1 6 6v6z" fill="#2B2E3F"/>
+    <path d="M36 92h118v76q0 24-12 44H52Q36 184 36 164z" fill="#4089E0"/>
+    <path d="M126 50h28v118q0 24-12 44h-16z" fill="#2A64B5"/>
+    <rect x="44" y="50" width="7" height="60" rx="3.5" fill="#9DC6F5"/>
+    <path d="M66 74v34M96 74v34M126 80v28" fill="none" stroke="#2A64B5" stroke-width="4" stroke-linecap="round"/>
+    <path d="M58 132h58M62 148h50M66 164h44" fill="none" stroke="#2A64B5" stroke-width="7" stroke-linecap="round" stroke-dasharray="0.1 14"/>
+    <rect x="46" y="204" width="102" height="62" rx="12" fill="#2B2E3F"/>
+    <path d="M124 204h12a12 12 0 0 1 12 12v38a12 12 0 0 1-12 12h-12z" fill="#1B1D29"/>
+    <rect x="38" y="216" width="80" height="36" rx="9" fill="#4B5068"/>
+    <rect x="48" y="224" width="14" height="20" rx="5" fill="#9DC6F5"/>
+  </g>
+</svg>

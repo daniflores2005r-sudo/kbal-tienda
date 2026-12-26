@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+  <defs>
+    <linearGradient id="pajillas-acero-metal" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#B5BEC9"/>
+      <stop offset="0.35" stop-color="#E1E6EB"/>
+      <stop offset="1" stop-color="#828D9B"/>
+    </linearGradient>
+  </defs>
+  <!-- Sombra de suelo -->
+  <ellipse cx="200" cy="352" rx="110" ry="12" fill="#2B2E3F" opacity="0.1"/>
+  <!-- Interior del estuche -->
+  <path d="M122 184h156l-12 40H134z" fill="#5949AF"/>
+  <!-- Pajillas rectas -->
+  <rect x="160" y="44" width="16" height="180" rx="4" fill="url(#pajillas-acero-metal)"/>
+  <rect x="224" y="44" width="16" height="180" rx="4" fill="url(#pajillas-acero-metal)"/>
+  <!-- Pajillas curvas: sombra, base, luz -->
+  <g fill="none" stroke-linejoin="round">
+    <path d="M143 220V116q0-8-5-14l-31-38" stroke="#828D9B" stroke-width="16"/>
+    <path d="M141 220V116q0-8-5-14l-31-38" stroke="#B5BEC9" stroke-width="11"/>
+    <path d="M139.5 200v-83q0-8-5-14l-26-32" stroke="#E1E6EB" stroke-width="4" stroke-linecap="round"/>
+    <path d="M257 220V116q0-8 5-14l31-38" stroke="#828D9B" stroke-width="16"/>
+    <path d="M255 220V116q0-8 5-14l31-38" stroke="#B5BEC9" stroke-width="11"/>
+    <path d="M253.5 200v-83q0-8 5-14l26-32" stroke="#E1E6EB" stroke-width="4" stroke-linecap="round"/>
+  </g>
+  <!-- Cepillo limpiador -->
+  <path d="M200 60v160" fill="none" stroke="#828D9B" stroke-width="5"/>
+  <path d="M190 58h20M188 68h24M188 78h24M188 88h24M188 98h24M188 108h24M188 118h24M190 128h20" fill="none" stroke="#22A39C" stroke-width="6" stroke-linecap="round"/>
+  <path d="M204 58h6M204 68h8M204 78h8M204 88h8M204 98h8M204 108h8M204 118h8M204 128h6" fill="none" stroke="#167A77" stroke-width="6" stroke-linecap="round"/>
+  <!-- Boca fruncida -->
+  <path d="M116 190q0-8 10-6 12 6 24 0 12-6 25 0 12 6 25 0 13-6 25 0 13 6 25 0 12-6 24 0 10-2 10 6l-16 40H132z" fill="#7C69D8"/>
+  <path d="M250 184q12-6 24 0 10-2 10 6l-16 40h-24z" fill="#5949AF"/>
+  <path d="M152 196l4 22M178 196l2 22M204 196v22M228 196l-2 22" fill="none" stroke="#5949AF" stroke-width="3" stroke-linecap="round" opacity="0.7"/>
+  <!-- Cuerpo del estuche: base, sombra, pliegues, luz, costura -->
+  <path d="M132 226h136c22 20 30 48 30 76v24a22 22 0 0 1-22 22H124a22 22 0 0 1-22-22v-24c0-28 8-56 30-76z" fill="#7C69D8"/>
+  <path d="M244 226h24c22 20 30 48 30 76v24a22 22 0 0 1-22 22h-20c6-44 2-88-12-122z" fill="#5949AF"/>
+  <path d="M152 230q-2 24-14 44 2-26 4-44zM182 230q2 20-2 40-6-20-6-40z" fill="#5949AF"/>
+  <path d="M121 262q-7 18-7 42" fill="none" stroke="#BBB0F1" stroke-width="8" stroke-linecap="round"/>
+  <path d="M112 334h176" fill="none" stroke="#5949AF" stroke-width="2.5" stroke-linecap="round" opacity="0.7"/>
+  <!-- Cordon con nudo y cuentas -->
+  <g fill="none" stroke-linecap="round" stroke-width="7">
+    <path d="M132 227h136" stroke="#E4D5BB"/>
+    <path d="M212 229q-6 24-8 48M216 229q14 20 18 38" stroke="#E4D5BB"/>
+  </g>
+  <circle cx="214" cy="228" r="9" fill="#C6B18F"/>
+  <rect x="196" y="272" width="15" height="20" rx="6" fill="#DEB87D"/>
+  <rect x="228" y="262" width="15" height="20" rx="6" fill="#DEB87D"/>
+</svg>

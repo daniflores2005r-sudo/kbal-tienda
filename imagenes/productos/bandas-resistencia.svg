@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+  <!-- Sombra de suelo -->
+  <ellipse cx="200" cy="338" rx="96" ry="12" fill="#2B2E3F" opacity="0.1"/>
+  <!-- Banda extra suave: cara interior, cara exterior, canto -->
+  <g transform="translate(0 -12) rotate(-28 200 326)">
+    <path d="M187 74h26v264h-26a31 31 0 0 1-31-31V105a31 31 0 0 1 31-31zM193 103a14 14 0 0 0-2 7v192a14 14 0 0 0 2 7 14 14 0 0 0 14-7V110a14 14 0 0 0-14-7z" fill="#D0871F" fill-rule="evenodd"/>
+    <path d="M187 74h26a31 31 0 0 1 31 31v202a31 31 0 0 1-31 31h-26a31 31 0 0 0 31-31V105a31 31 0 0 0-31-31z" fill="#F3AE3D"/>
+    <rect x="161" y="79" width="52" height="254" rx="26" fill="none" stroke="#FAD584" stroke-width="10"/>
+  </g>
+  <!-- Banda extra fuerte: cara interior, cara exterior, canto -->
+  <g transform="translate(0 -12) rotate(28 200 326)">
+    <path d="M187 74h26v264h-26a31 31 0 0 1-31-31V105a31 31 0 0 1 31-31zM193 103a14 14 0 0 0-2 7v192a14 14 0 0 0 2 7 14 14 0 0 0 14-7V110a14 14 0 0 0-14-7z" fill="#5949AF" fill-rule="evenodd"/>
+    <path d="M187 74h26a31 31 0 0 1 31 31v202a31 31 0 0 1-31 31h-26a31 31 0 0 0 31-31V105a31 31 0 0 0-31-31z" fill="#7C69D8"/>
+    <rect x="161" y="79" width="52" height="254" rx="26" fill="none" stroke="#BBB0F1" stroke-width="10"/>
+  </g>
+  <!-- Banda suave: cara interior, cara exterior, canto -->
+  <g transform="translate(0 -12) rotate(-14 200 326)">
+    <path d="M187 74h26v264h-26a31 31 0 0 1-31-31V105a31 31 0 0 1 31-31zM193 103a14 14 0 0 0-2 7v192a14 14 0 0 0 2 7 14 14 0 0 0 14-7V110a14 14 0 0 0-14-7z" fill="#C64C40" fill-rule="evenodd"/>
+    <path d="M187 74h26a31 31 0 0 1 31 31v202a31 31 0 0 1-31 31h-26a31 31 0 0 0 31-31V105a31 31 0 0 0-31-31z" fill="#EE6C5B"/>
+    <rect x="161" y="79" width="52" height="254" rx="26" fill="none" stroke="#F9A698" stroke-width="10"/>
+  </g>
+  <!-- Banda fuerte: cara interior, cara exterior, canto -->
+  <g transform="translate(0 -12) rotate(14 200 326)">
+    <path d="M187 74h26v264h-26a31 31 0 0 1-31-31V105a31 31 0 0 1 31-31zM193 103a14 14 0 0 0-2 7v192a14 14 0 0 0 2 7 14 14 0 0 0 14-7V110a14 14 0 0 0-14-7z" fill="#2A64B5" fill-rule="evenodd"/>
+    <path d="M187 74h26a31 31 0 0 1 31 31v202a31 31 0 0 1-31 31h-26a31 31 0 0 0 31-31V105a31 31 0 0 0-31-31z" fill="#4089E0"/>
+    <rect x="161" y="79" width="52" height="254" rx="26" fill="none" stroke="#9DC6F5" stroke-width="10"/>
+  </g>
+  <!-- Banda media: cara interior, cara exterior, canto -->
+  <g transform="translate(0 -12) rotate(0 200 326)">
+    <path d="M187 74h26v264h-26a31 31 0 0 1-31-31V105a31 31 0 0 1 31-31zM193 103a14 14 0 0 0-2 7v192a14 14 0 0 0 2 7 14 14 0 0 0 14-7V110a14 14 0 0 0-14-7z" fill="#167A77" fill-rule="evenodd"/>
+    <path d="M187 74h26a31 31 0 0 1 31 31v202a31 31 0 0 1-31 31h-26a31 31 0 0 0 31-31V105a31 31 0 0 0-31-31z" fill="#22A39C"/>
+    <rect x="161" y="79" width="52" height="254" rx="26" fill="none" stroke="#7FD3CC" stroke-width="10"/>
+  </g>
+</svg>

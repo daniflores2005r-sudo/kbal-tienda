@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+  <!-- Sombra de suelo -->
+  <ellipse cx="200" cy="357" rx="104" ry="12" fill="#2B2E3F" opacity="0.1"/>
+  <!-- Cuaderno de atras: base, lomo, canto, luz, banda elastica -->
+  <g transform="rotate(-10 140 184)">
+    <rect x="54" y="64" width="172" height="240" rx="14" fill="#EE6C5B"/>
+    <path d="M68 64h12v240H68a14 14 0 0 1-14-14V78a14 14 0 0 1 14-14z" fill="#C64C40"/>
+    <path d="M208 64h4a14 14 0 0 1 14 14v212a14 14 0 0 1-14 14h-4z" fill="#C64C40"/>
+    <rect x="90" y="82" width="8" height="70" rx="4" fill="#F9A698"/>
+    <rect x="186" y="64" width="11" height="240" fill="#2B2E3F"/>
+  </g>
+  <!-- Cuaderno de delante -->
+  <g transform="rotate(12 252 202)">
+    <rect x="166" y="82" width="172" height="240" rx="14" fill="#4089E0"/>
+    <path d="M180 82h12v240h-12a14 14 0 0 1-14-14V96a14 14 0 0 1 14-14z" fill="#2A64B5"/>
+    <path d="M320 82h4a14 14 0 0 1 14 14v212a14 14 0 0 1-14 14h-4z" fill="#2A64B5"/>
+    <rect x="202" y="100" width="8" height="70" rx="4" fill="#9DC6F5"/>
+    <rect x="298" y="82" width="11" height="240" fill="#2B2E3F"/>
+  </g>
+  <!-- Lapiz: goma, casquillo, cuerpo, sombra, luz, punta -->
+  <g transform="rotate(48 212 236)">
+    <path d="M201 142h22v-6a8 8 0 0 0-8-8h-6a8 8 0 0 0-8 8z" fill="#EC79A5"/>
+    <rect x="201" y="142" width="22" height="14" fill="#B5BEC9"/>
+    <rect x="215" y="142" width="8" height="14" fill="#828D9B"/>
+    <rect x="201" y="156" width="22" height="142" fill="#F3AE3D"/>
+    <rect x="215" y="156" width="8" height="142" fill="#D0871F"/>
+    <rect x="205" y="166" width="5" height="60" rx="2.5" fill="#FAD584"/>
+    <path d="M201 298h22l-11 34z" fill="#F0D5A6"/>
+    <path d="M215 298h8l-11 34z" fill="#BA8D52"/>
+    <path d="M207.5 318h9l-4.5 14z" fill="#2B2E3F"/>
+  </g>
+</svg>

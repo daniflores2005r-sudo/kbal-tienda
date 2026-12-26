@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+  <!-- Sombra de suelo -->
+  <ellipse cx="200" cy="352" rx="80" ry="12" fill="#2B2E3F" opacity="0.1"/>
+  <!-- Tapa: base, sombra, luz -->
+  <path d="M136 280h128v54q0 14-14 14H150q-14 0-14-14z" fill="#4089E0"/>
+  <path d="M226 280h38v54q0 14-14 14h-24z" fill="#2A64B5"/>
+  <rect x="150" y="308" width="9" height="28" rx="4.5" fill="#FFFFFF" opacity="0.35"/>
+  <!-- Tubo: base, sombra -->
+  <path d="M116 62h168l-10 210q-1 22-24 22H150q-23 0-24-22z" fill="#F3AE3D"/>
+  <path d="M236 62h48l-10 210q-1 22-24 22h-14z" fill="#D0871F"/>
+  <!-- Ola -->
+  <path d="M123 224q20-16 39 0t38 0 38 0 38.5 0l-2.5 48q-1 22-24 22H150q-23 0-24-22z" fill="#EE6C5B"/>
+  <path d="M236 224.9q20 14.5 40.5-0.9l-2.5 48q-1 22-24 22h-14z" fill="#C64C40"/>
+  <!-- Sellado superior -->
+  <rect x="110" y="40" width="180" height="28" rx="6" fill="#F3AE3D"/>
+  <path d="M238 40h46a6 6 0 0 1 6 6v16a6 6 0 0 1-6 6h-46z" fill="#D0871F"/>
+  <rect x="116" y="68" width="120" height="5" fill="#D0871F"/>
+  <!-- Brillo partido -->
+  <rect x="131" y="86" width="11" height="22" rx="5.5" fill="#FFFFFF" opacity="0.35"/>
+  <rect x="131" y="119" width="11" height="72" rx="5.5" fill="#FFFFFF" opacity="0.35"/>
+  <!-- Sol -->
+  <circle cx="200" cy="148" r="25" fill="#F6EEDF"/>
+  <path d="M200 111v-10M200 195v-10M163 148h-10M247 148h-10M173.8 121.8l-7-7M233.2 181.2l-7-7M173.8 174.2l-7 7M233.2 114.8l-7 7" fill="none" stroke="#F6EEDF" stroke-width="8" stroke-linecap="round"/>
+</svg>

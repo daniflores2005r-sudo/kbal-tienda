@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+  <!-- Sombra de suelo -->
+  <ellipse cx="200" cy="352" rx="64" ry="12" fill="#2B2E3F" opacity="0.1"/>
+  <!-- Brocha delineadora: mango, cerdas, ferula -->
+  <g transform="rotate(-32 200 372) translate(200 0)">
+    <path d="M-8 184h16L6 334a6 6 0 0 1-12 0z" fill="#EC79A5"/>
+    <path d="M2.5 184H8L6 334a6 6 0 0 1-6 6z" fill="#C5527D"/>
+    <path d="M-10 140Q-14 116 0 92Q14 116 10 140z" fill="#9A6238"/>
+    <path d="M3 140Q6 116 0 92Q14 116 10 140z" fill="#704223"/>
+    <rect x="-10" y="137" width="20" height="50" rx="4" fill="#F3AE3D"/>
+    <path d="M3.5 137H6a4 4 0 0 1 4 4v42a4 4 0 0 1-4 4H3.5z" fill="#D0871F"/>
+    <rect x="-6" y="145" width="6" height="22" rx="3" fill="#FAD584"/>
+  </g>
+  <!-- Brocha de sombras: mango, cerdas, ferula -->
+  <g transform="rotate(32 200 372) translate(200 0)">
+    <path d="M-10 188h20L6 334a6 6 0 0 1-12 0z" fill="#EC79A5"/>
+    <path d="M3 188H10L6 334a6 6 0 0 1-6 6z" fill="#C5527D"/>
+    <path d="M-12 144L-17 98Q-17 84 -3 84H3Q17 84 17 98L12 144z" fill="#9A6238"/>
+    <path d="M4 144L6 84Q17 84 17 98L12 144z" fill="#704223"/>
+    <rect x="-12" y="141" width="24" height="50" rx="4" fill="#F3AE3D"/>
+    <path d="M4.2 141H8a4 4 0 0 1 4 4v42a4 4 0 0 1-4 4H4.2z" fill="#D0871F"/>
+    <rect x="-8" y="149" width="6" height="22" rx="3" fill="#FAD584"/>
+  </g>
+  <!-- Brocha de base: mango, cerdas, ferula -->
+  <g transform="rotate(-16 200 372) translate(200 0)">
+    <path d="M-14 162h28L6 334a6 6 0 0 1-12 0z" fill="#EC79A5"/>
+    <path d="M4 162H14L6 334a6 6 0 0 1-6 6z" fill="#C5527D"/>
+    <path d="M-16 118L-26 70Q-26 56 -12 56H12Q26 56 26 70L16 118z" fill="#9A6238"/>
+    <path d="M8 118L15 56Q26 56 26 70L16 118z" fill="#704223"/>
+    <rect x="-16" y="115" width="32" height="50" rx="4" fill="#F3AE3D"/>
+    <path d="M5.6 115H12a4 4 0 0 1 4 4v42a4 4 0 0 1-4 4H5.6z" fill="#D0871F"/>
+    <rect x="-12" y="123" width="6" height="22" rx="3" fill="#FAD584"/>
+  </g>
+  <!-- Brocha de rubor: mango, cerdas, ferula -->
+  <g transform="rotate(16 200 372) translate(200 0)">
+    <path d="M-15 172h30L6 334a6 6 0 0 1-12 0z" fill="#EC79A5"/>
+    <path d="M4.2 172H15L6 334a6 6 0 0 1-6 6z" fill="#C5527D"/>
+    <path d="M-17 128L-27 84Q-25 68 17 51Q27 50 27 64L17 128z" fill="#9A6238"/>
+    <path d="M8 128L13 54Q27 48 27 64L17 128z" fill="#704223"/>
+    <rect x="-17" y="125" width="34" height="50" rx="4" fill="#F3AE3D"/>
+    <path d="M5.9 125H13a4 4 0 0 1 4 4v42a4 4 0 0 1-4 4H5.9z" fill="#D0871F"/>
+    <rect x="-13" y="133" width="6" height="22" rx="3" fill="#FAD584"/>
+  </g>
+  <!-- Brocha de polvo: mango, cerdas, ferula -->
+  <g transform="rotate(0 200 372) translate(200 0)">
+    <path d="M-18 166h36L6 334a6 6 0 0 1-12 0z" fill="#EC79A5"/>
+    <path d="M5 166H18L6 334a6 6 0 0 1-6 6z" fill="#C5527D"/>
+    <path d="M-20 122C-40 88 -34 38 0 38S40 88 20 122z" fill="#9A6238"/>
+    <path d="M11 122C22 88 20 52 0 38C34 38 40 88 20 122z" fill="#704223"/>
+    <rect x="-20" y="119" width="40" height="50" rx="4" fill="#F3AE3D"/>
+    <path d="M7 119H16a4 4 0 0 1 4 4v42a4 4 0 0 1-4 4H7z" fill="#D0871F"/>
+    <rect x="-16" y="127" width="6" height="22" rx="3" fill="#FAD584"/>
+  </g>
+</svg>

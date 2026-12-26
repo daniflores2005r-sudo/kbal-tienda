@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+  <defs>
+    <clipPath id="difusor-aromas-gota">
+      <path d="M184 144h32C218 180 302 196 302 254C302 276 294 292 284 304H116C106 292 98 276 98 254C98 196 182 180 184 144z"/>
+    </clipPath>
+  </defs>
+  <!-- Sombra de suelo -->
+  <ellipse cx="200" cy="352" rx="92" ry="12" fill="#2B2E3F" opacity="0.1"/>
+  <!-- Vapor -->
+  <g fill="none" stroke="#9DC6F5" stroke-linecap="round">
+    <path d="M194 140c-26-20-22-37 0-52s20-34 2-48" stroke-width="12"/>
+    <path d="M216 140c22-16 26-28 14-42s-6-24 6-34" stroke-width="9" opacity="0.6"/>
+  </g>
+  <!-- Base de madera: base, sombra, vetas -->
+  <path d="M118 308h164v24a16 16 0 0 1-16 16H134a16 16 0 0 1-16-16z" fill="#DEB87D"/>
+  <path d="M238 308h44v24a16 16 0 0 1-16 16h-28z" fill="#BA8D52"/>
+  <path d="M138 330h28M180 338h34" fill="none" stroke="#BA8D52" stroke-width="3" stroke-linecap="round" opacity="0.6"/>
+  <!-- Aro de luz -->
+  <rect x="122" y="302" width="156" height="14" fill="#F3AE3D"/>
+  <rect x="122" y="306" width="116" height="6" fill="#FAD584"/>
+  <rect x="238" y="302" width="40" height="14" fill="#D0871F"/>
+  <!-- Cuerpo en forma de gota (blanco mate): base, sombra, luz -->
+  <path d="M184 144h32C218 180 302 196 302 254C302 276 294 292 284 304H116C106 292 98 276 98 254C98 196 182 180 184 144z" fill="#E4D5BB"/>
+  <rect x="238" y="140" width="70" height="170" fill="#C6B18F" clip-path="url(#difusor-aromas-gota)"/>
+  <rect x="116" y="230" width="10" height="50" rx="5" fill="#F6EEDF"/>
+  <!-- Boquilla -->
+  <rect x="178" y="134" width="44" height="16" rx="6" fill="#C6B18F"/>
+  <!-- Boton -->
+  <circle cx="200" cy="274" r="9" fill="#C6B18F"/>
+</svg>

@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+  <!-- Sombra de suelo -->
+  <ellipse cx="200" cy="358" rx="104" ry="12" fill="#2B2E3F" opacity="0.1"/>
+  <defs>
+    <!-- Mango: base, sombra, luz, vetas -->
+    <g id="cepillos-bambu-mango">
+      <path d="M200 40a9 9 0 0 1 9 9v91c0 20 6 30 6 55v120a15 15 0 0 1-30 0V195c0-25 6-35 6-55V49a9 9 0 0 1 9-9z" fill="#DEB87D"/>
+      <path d="M204 41q5 2 5 8v91c0 20 6 30 6 55v120a15 15 0 0 1-10 14.1V195c0-25-1-35-1-55z" fill="#BA8D52"/>
+      <rect x="190" y="200" width="6" height="58" rx="3" fill="#F0D5A6"/>
+      <path d="M192 284h8M192 296h6" fill="none" stroke="#BA8D52" stroke-width="3" stroke-linecap="round" opacity="0.6"/>
+    </g>
+    <!-- Cerdas: cuatro mechones -->
+    <g fill="#EE6C5B">
+    <path id="cepillos-bambu-cerdas" d="M191 48h-24q-4 0-4 4v4q0 4 4 4h24zM191 64h-24q-4 0-4 4v4q0 4 4 4h24zM191 80h-24q-4 0-4 4v4q0 4 4 4h24zM191 96h-24q-4 0-4 4v4q0 4 4 4h24z"/>
+    <path id="cepillos-bambu-raiz" d="M184 48h7v12h-7zM184 64h7v12h-7zM184 80h7v12h-7zM184 96h7v12h-7z"/>
+    </g>
+  </defs>
+  <!-- Abanico de cuatro cepillos -->
+  <g transform="translate(10 -6)">
+    <g transform="rotate(-16.5 200 520)">
+      <use href="#cepillos-bambu-cerdas" fill="#EE6C5B"/>
+      <use href="#cepillos-bambu-raiz" fill="#C64C40"/>
+      <use href="#cepillos-bambu-mango"/>
+    </g>
+    <g transform="rotate(-5.5 200 520)">
+      <use href="#cepillos-bambu-cerdas" fill="#4089E0"/>
+      <use href="#cepillos-bambu-raiz" fill="#2A64B5"/>
+      <use href="#cepillos-bambu-mango"/>
+    </g>
+    <g transform="rotate(5.5 200 520)">
+      <use href="#cepillos-bambu-cerdas" fill="#56AE62"/>
+      <use href="#cepillos-bambu-raiz" fill="#38834A"/>
+      <use href="#cepillos-bambu-mango"/>
+    </g>
+    <g transform="rotate(16.5 200 520)">
+      <use href="#cepillos-bambu-cerdas" fill="#7C69D8"/>
+      <use href="#cepillos-bambu-raiz" fill="#5949AF"/>
+      <use href="#cepillos-bambu-mango"/>
+    </g>
+  </g>
+</svg>

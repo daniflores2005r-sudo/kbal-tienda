@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+  <!-- Sombra de suelo -->
+  <ellipse cx="200" cy="352" rx="122" ry="12" fill="#2B2E3F" opacity="0.1"/>
+  <!-- Tirantes que asoman a los lados -->
+  <g fill="none" stroke-width="20" stroke-linecap="round">
+    <path d="M104 130C70 160 62 230 92 312" stroke="#2B2E3F"/>
+    <path d="M296 130c34 30 42 100 12 182" stroke="#1B1D29"/>
+  </g>
+  <!-- Asa superior -->
+  <path d="M166 76V62a16 16 0 0 1 16-16h36a16 16 0 0 1 16 16v14" fill="none" stroke="#2B2E3F" stroke-width="14"/>
+  <!-- Cuerpo: base, sombra, luz -->
+  <path d="M164 68h72a72 72 0 0 1 72 72v178a30 30 0 0 1-30 30H122a30 30 0 0 1-30-30V140a72 72 0 0 1 72-72z" fill="#F3AE3D"/>
+  <path d="M250 69.4a72 72 0 0 1 58 70.6v178a30 30 0 0 1-30 30h-28z" fill="#D0871F"/>
+  <path d="M108 172v-30c0-28 16-48 42-56" fill="none" stroke="#FAD584" stroke-width="9" stroke-linecap="round"/>
+  <!-- Base reforzada -->
+  <path d="M92 312h216v6a30 30 0 0 1-30 30H122a30 30 0 0 1-30-30z" fill="#2B2E3F"/>
+  <path d="M250 312h58v6a30 30 0 0 1-30 30h-28z" fill="#1B1D29"/>
+  <!-- Bolsillo frontal: contorno en sombra, base, sombra, luz -->
+  <rect x="112" y="186" width="176" height="138" rx="26" fill="#D0871F"/>
+  <rect x="118" y="192" width="164" height="126" rx="20" fill="#F3AE3D"/>
+  <path d="M240 192h22a20 20 0 0 1 20 20v86a20 20 0 0 1-20 20h-22z" fill="#D0871F"/>
+  <rect x="130" y="244" width="8" height="46" rx="4" fill="#FAD584"/>
+  <!-- Cierre del bolsillo -->
+  <path d="M136 218h128" fill="none" stroke="#2B2E3F" stroke-width="9" stroke-linecap="round"/>
+  <rect x="146" y="212" width="16" height="12" rx="4" fill="#B5BEC9"/>
+  <rect x="149" y="220" width="10" height="26" rx="5" fill="#B5BEC9"/>
+  <!-- Costura superior y parche liso -->
+  <path d="M130 158h140" fill="none" stroke="#D0871F" stroke-width="3" stroke-linecap="round" opacity="0.7"/>
+  <rect x="180" y="118" width="40" height="22" rx="6" fill="#9A6238"/>
+</svg>

@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+  <!-- Sombra de suelo -->
+  <ellipse cx="200" cy="357" rx="96" ry="12" fill="#2B2E3F" opacity="0.1"/>
+  <g transform="rotate(-6 194 170)">
+    <!-- Cinta marcadora -->
+    <path d="M130 290h16v40l-8-8-8 8z" fill="#EC79A5"/>
+    <!-- Tapa dura: base, lomo, canto en sombra, luz -->
+    <rect x="68" y="46" width="206" height="266" rx="16" fill="#7C69D8"/>
+    <path d="M84 46h16v266H84a16 16 0 0 1-16-16V62a16 16 0 0 1 16-16z" fill="#5949AF"/>
+    <path d="M254 46h4a16 16 0 0 1 16 16v234a16 16 0 0 1-16 16h-4z" fill="#5949AF"/>
+    <rect x="110" y="62" width="8" height="70" rx="4" fill="#BBB0F1"/>
+    <!-- Calendario de doce meses en la tapa -->
+    <rect x="130" y="92" width="84" height="112" rx="8" fill="#E4D5BB"/>
+    <path d="M138 92h68a8 8 0 0 1 8 8v14h-84v-14a8 8 0 0 1 8-8z" fill="#EC79A5"/>
+    <path d="M151 86v12M193 86v12" fill="none" stroke="#2B2E3F" stroke-width="7" stroke-linecap="round"/>
+    <g fill="#C6B18F">
+      <rect x="139" y="122" width="16" height="13" rx="3"/>
+      <rect x="164" y="122" width="16" height="13" rx="3"/>
+      <rect x="189" y="122" width="16" height="13" rx="3"/>
+      <rect x="139" y="142" width="16" height="13" rx="3"/>
+      <rect x="164" y="142" width="16" height="13" rx="3" fill="#EC79A5"/>
+      <rect x="189" y="142" width="16" height="13" rx="3"/>
+      <rect x="139" y="162" width="16" height="13" rx="3"/>
+      <rect x="164" y="162" width="16" height="13" rx="3"/>
+      <rect x="189" y="162" width="16" height="13" rx="3"/>
+      <rect x="139" y="182" width="16" height="13" rx="3"/>
+      <rect x="164" y="182" width="16" height="13" rx="3"/>
+      <rect x="189" y="182" width="16" height="13" rx="3"/>
+    </g>
+    <!-- Banda elastica -->
+    <rect x="230" y="46" width="13" height="266" fill="#2B2E3F"/>
+    <!-- Boligrafo: punta, cuerpo, sombra, clip, brillo -->
+    <path d="M300 270h26l-9 32q-4 8-8 0z" fill="#B5BEC9"/>
+    <path d="M315 270h11l-9 32q-1 3-2 4z" fill="#828D9B"/>
+    <rect x="306" y="62" width="14" height="20" rx="5" fill="#828D9B"/>
+    <path d="M308 74h10a8 8 0 0 1 8 8v190h-26V82a8 8 0 0 1 8-8z" fill="#2B2E3F"/>
+    <path d="M317 74h1a8 8 0 0 1 8 8v190h-9z" fill="#1B1D29"/>
+    <rect x="300" y="160" width="26" height="8" fill="#B5BEC9"/>
+    <rect x="319" y="86" width="8" height="58" rx="4" fill="#B5BEC9"/>
+    <rect x="305" y="184" width="6" height="56" rx="3" fill="#4B5068"/>
+  </g>
+</svg>
