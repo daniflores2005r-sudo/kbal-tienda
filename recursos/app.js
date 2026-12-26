@@ -1425,6 +1425,7 @@
       return;
     }
     pedirEnvio(envio).then(function (resultado) {
+      sincronizarCarrito(); // si el celular detuvo esta pestaña, el cliente pudo cambiarlo en otra
       pintarEnviando(false);
       if (resultado.ok) {
         confirmarPedido(pedido, false, enviado);
@@ -1447,9 +1448,16 @@
     return new Promise(function (terminar) {
       const control = typeof AbortController === 'function' ? new AbortController() : null;
       const sinRed = navigator.onLine === false;
-      const reloj = window.setTimeout(function () {
+      const inicio = Date.now();
+      const vencer = function () {
         terminar({ ok: false, motivo: 'sin-respuesta' });
         if (control) control.abort();
+      };
+      // El celular detiene la página si el cliente se va a otra app. Al volver, este reloj suena (tarde) antes de que se
+      // atienda la respuesta que llegó entretanto: se le da un momento
+      let reloj = window.setTimeout(function () {
+        if (Date.now() - inicio < ESPERA_MAXIMA + 1000) vencer();
+        else reloj = window.setTimeout(vencer, 2000);
       }, ESPERA_MAXIMA);
       const opciones = Object.assign({}, envio.opciones);
       if (control) opciones.signal = control.signal;

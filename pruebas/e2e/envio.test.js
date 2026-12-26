@@ -952,6 +952,44 @@ prueba('si la pestaña que enviaba el pedido se cerró, la otra puede mandarlo a
   assert.equal((await t.servicio.llegaron(2)).cuerpo['Reemplaza al pedido'], primero);
 });
 
+// El cliente confirma y se va a otra app: el celular detiene la página y, al volver, el reloj de la espera suena antes de
+// que se atienda la respuesta que llegó entretanto
+async function volverDeOtraApp(t) {
+  await t.pedir();
+  await t.servicio.llegaron(1);
+  await t.contexto.clock.setSystemTime(await t.pagina.evaluate(() => Date.now() + 25000));
+  await t.pagina.clock.runFor(20000);
+  await textoEs(t.el('confirmar-pedido'), 'Enviando pedido…');
+}
+
+prueba('si el celular detuvo la página mientras enviaba, al volver atiende la respuesta que ya había llegado', con(WEB3FORMS, RETENER, { reloj: true }), async (t) => {
+  await volverDeOtraApp(t);
+  t.servicio.liberar(EXITO);
+  await t.muestraGracias();
+});
+
+prueba('si el celular detuvo la página y no había llegado ninguna respuesta, al volver dice que no sabe si llegó', con(WEB3FORMS, [RETENER, EXITO], { reloj: true }), async (t) => {
+  await volverDeOtraApp(t);
+  await t.pagina.clock.runFor(2000);
+  await muestraFallo(t, DUDA);
+  await t.el('reintentar').click();
+  await t.muestraGracias();
+});
+
+prueba('lo que el cliente agregó en otra pestaña mientras el celular tenía esta detenida no se pierde', con(WEB3FORMS, RETENER), async (t) => {
+  await t.pedir();
+  await t.servicio.llegaron(1);
+  // La tienda no se entera de lo que se guarda desde su misma pestaña: queda como si hubiera estado detenida
+  await t.pagina.evaluate((clave) => {
+    const carrito = JSON.parse(localStorage.getItem(clave));
+    localStorage.setItem(clave, JSON.stringify(carrito.concat({ id: 'crema', cantidad: 1, opciones: {} })));
+  }, 'kbal.carrito.v1');
+  await t.contadorEs(3);
+  t.servicio.liberar(EXITO);
+  await t.muestraGracias();
+  await t.contadorEs(1);
+});
+
 // El celular puede detener una pestaña mientras envía. Aquí ya pasaron los 20 segundos y ella todavía no lo sabe
 async function seguirEnOtraPestana(t) {
   const otra = await t.otraPestana('#/pagar');
