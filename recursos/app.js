@@ -1190,13 +1190,12 @@
 
     const enviado = carrito;
     const envio = N.construirEnvio(pedido, config.pedidos);
-    const esTrampa = $('sitio_web').value !== '';
     pintarEnviando(true);
 
-    if (envio.modo === 'demo' || esTrampa) {
+    if (envio.modo === 'demo') {
       window.setTimeout(function () {
         pintarEnviando(false);
-        confirmarPedido(pedido, envio.modo === 'demo', enviado);
+        confirmarPedido(pedido, true, enviado);
       }, 600);
       return;
     }
@@ -1207,9 +1206,9 @@
     });
   }
 
-  // Hace la petición. Siempre termina, con éxito o con un motivo de fallo; nunca lanza un error
+  // Hace la petición. Siempre termina, con éxito o con un motivo de fallo; nunca lanza un error.
+  // Siempre lo intenta: "onLine" se equivoca a veces y solo sirve para explicar el fallo.
   function pedirEnvio(envio) {
-    if (navigator.onLine === false) return Promise.resolve({ ok: false, motivo: 'sin-conexion' });
     return new Promise(function (terminar) {
       const control = typeof AbortController === 'function' ? new AbortController() : null;
       const reloj = window.setTimeout(function () {
@@ -1226,7 +1225,7 @@
           return N.interpretarRespuesta(envio.proveedor, respuesta.status, cuerpo);
         });
       }).catch(function () {
-        return { ok: false, motivo: 'servidor' };
+        return { ok: false, motivo: navigator.onLine === false ? 'sin-conexion' : 'servidor' };
       }).then(function (resultado) {
         window.clearTimeout(reloj);
         terminar(resultado); // si ya se agotó el tiempo, no hace nada

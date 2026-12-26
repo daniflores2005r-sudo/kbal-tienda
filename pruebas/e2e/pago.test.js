@@ -273,14 +273,11 @@ prueba('si otra pestaña cambia el carrito, el resumen se actualiza; si lo vací
   await t.aviso('Tu carrito está vacío').first().waitFor({ state: 'attached' });
 });
 
-prueba('el campo trampa no lo ve ni lo alcanza una persona', CON_CARRITO, async (t) => {
+// Un campo oculto lo puede llenar el autocompletado sin que nadie lo note: no debe existir ninguno
+prueba('el formulario solo pide lo que se ve: no hay campos escondidos', CON_CARRITO, async (t) => {
   await t.abrir('#/pagar');
-  const trampa = await t.campo('sitio_web').evaluate((c) => {
-    const caja = c.getBoundingClientRect();
-    const alFrente = document.elementFromPoint(caja.left + caja.width / 2, caja.top + caja.height / 2);
-    return { tab: c.tabIndex, auto: c.getAttribute('autocomplete'), oculto: !!c.closest('[aria-hidden="true"]'), tocable: alFrente === c };
-  });
-  assert.deepEqual(trampa, { tab: -1, auto: 'off', oculto: true, tocable: false });
-  assert.equal(await t.campo('nombre').evaluate((c) => !!c.closest('[aria-hidden="true"]')), false);
-  assert.equal(await tieneFoco(t.campo('sitio_web')), false);
+  const campos = await t.campo('nombre').evaluate((c) => Array.from(c.form.elements)
+    .filter((e) => /^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName) && e.type !== 'radio')
+    .map((e) => ({ id: e.id, visible: e.getClientRects().length > 0 && !e.closest('[aria-hidden="true"]') })));
+  assert.deepEqual(campos, CAMPOS.map((id) => ({ id, visible: true })));
 });

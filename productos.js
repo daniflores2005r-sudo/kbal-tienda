@@ -97,7 +97,7 @@ window.KBAL_PRODUCTOS = [
     detalles: ["Batería de hasta 20 horas", "Bluetooth 5.0 y micrófono integrado", "Incluye cable de carga USB-C"],
     imagen: "imagenes/productos/audifonos-bluetooth.svg",
     etiqueta: "Más vendido",
-    opciones: [{ nombre: "Color", valores: ["Negro", "Blanco"] }],
+    opciones: [{ nombre: "Color", valores: ["Morado", "Negro", "Blanco"] }],
     destacado: true,
   },
 
@@ -250,7 +250,7 @@ window.KBAL_PRODUCTOS = [
     detalles: ["Capacidad de 750 ml", "Frío hasta 24 horas, caliente hasta 12", "Tapa de rosca con asa"],
     imagen: "imagenes/productos/botella-acero-750.svg",
     etiqueta: "Más vendido",
-    opciones: [{ nombre: "Color", valores: ["Verde", "Azul", "Negro"] }],
+    opciones: [{ nombre: "Color", valores: ["Turquesa", "Azul", "Negro"] }],
     destacado: true,
   },
 
@@ -376,7 +376,7 @@ window.KBAL_PRODUCTOS = [
     detalles: ["100% algodón", "Cuello redondo y manga corta", "Corte regular unisex"],
     imagen: "imagenes/productos/camiseta-basica.svg",
     etiqueta: "Más vendido",
-    opciones: [{ nombre: "Talla", valores: ["S", "M", "L", "XL"] }, { nombre: "Color", valores: ["Blanco", "Negro", "Gris"] }],
+    opciones: [{ nombre: "Talla", valores: ["S", "M", "L", "XL"] }, { nombre: "Color", valores: ["Coral", "Blanco", "Negro", "Gris"] }],
     destacado: true,
   },
 

@@ -406,19 +406,19 @@ prueba('si el servicio no contesta, a los 20 segundos se rinde y permite reinten
   assert.equal(ultima.cuerpo.Pedido, t.servicio.peticiones[0].cuerpo.Pedido);
 });
 
-prueba('sin internet no intenta enviar; al volver la conexión se puede reintentar', con(FORMSUBMIT, EXITO), async (t) => {
+prueba('sin internet lo dice y ofrece alternativas; al volver la conexión se puede reintentar', con(FORMSUBMIT, [ABORTAR, EXITO]), async (t) => {
   await t.abrir('#/pagar');
   await t.llenarFormulario();
   await t.contexto.setOffline(true);
   await t.confirmar();
   await contiene(t.el('error-envio'), 'Parece que no tienes conexión a internet.');
   await visible(t.el('copiar-pedido'));
-  assert.equal(t.servicio.peticiones.length, 0);
   await t.contadorEs(3);
   await t.contexto.setOffline(false);
   await t.el('reintentar').click();
   await t.muestraGracias();
-  await t.servicio.llegaron(1);
+  const ultima = await t.servicio.llegaron(2);
+  assert.equal(ultima.cuerpo.Pedido, t.servicio.peticiones[0].cuerpo.Pedido);
 });
 
 // ------------------------------------------------------------------------------------ Demostración y otros
@@ -442,19 +442,13 @@ prueba('sin internet no intenta enviar; al volver la conexión se puede reintent
   });
 });
 
-prueba('el campo trampa lleno (robot) no envía nada y finge éxito', con(FORMSUBMIT), async (t) => {
-  await t.abrir('#/pagar');
-  await t.llenarFormulario();
-  await t.campo('sitio_web').evaluate((c) => {
-    c.value = 'http://spam.example';
-    c.dispatchEvent(new Event('input', { bubbles: true }));
-    c.dispatchEvent(new Event('change', { bubbles: true }));
+prueba('si el navegador dice por error que no hay conexión, el pedido se envía igual', con(FORMSUBMIT, EXITO), async (t) => {
+  await t.contexto.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, 'onLine', { configurable: true, get: () => false });
   });
-  await t.confirmar();
+  await t.pedir();
   await t.muestraGracias();
-  await contiene(t.el('vista-gracias'), '¡Gracias, Ana María!');
-  await oculto(t.el('gracias-demo'));
-  assert.equal(t.servicio.peticiones.length, 0);
+  await t.servicio.llegaron(1);
 });
 
 prueba('con WhatsApp configurado, la confirmación ofrece escribir mencionando el número de pedido', con(FORMSUBMIT, EXITO, {

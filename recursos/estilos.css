@@ -326,15 +326,6 @@ abbr[title] {
   text-align: center;
 }
 
-/* Campo trampa para robots: fuera de la vista, pero presente en el formulario */
-.trampa {
-  position: absolute;
-  left: -100vw;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-}
-
 .titulo-seccion {
   font: 700 var(--texto-xl) / 1.15 var(--fuente-titulos);
   letter-spacing: -0.01em;

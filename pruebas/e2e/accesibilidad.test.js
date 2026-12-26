@@ -41,7 +41,6 @@ prueba('se puede comprar usando solo el teclado', { config: { pedidos: FORMSUBMI
       await teclado.type(CLIENTE[id]);
     }
   }
-  assert.ok(!recorrido.includes('sitio_web'), 'el campo trampa no recibe el foco');
   assert.deepEqual(recorrido.filter((id) => CAMPOS.includes(id)), CAMPOS, 'orden de los campos con Tab');
   await t.tabHasta(t.el('confirmar-pedido'), 10);
   await teclado.press('Enter');
