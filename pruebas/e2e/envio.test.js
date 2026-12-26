@@ -510,8 +510,8 @@ prueba('si Web3Forms no reconoce la clave, lo explica al dueño y el cliente pue
   await t.contadorEs(3);
 });
 
-prueba('si al reintentar un pedido en duda resulta que la clave no sirve, ya no invita a reintentar', con(WEB3FORMS, [
-  ABORTAR, { estado: 400, cuerpo: { success: false, message: 'Invalid Form ID/Access Key! Please double check for extra space!' } }
+prueba('si al reintentar un pedido en duda resulta que la clave no sirve, no invita a reintentar; y otro fallo no arrastra ese aviso', con(WEB3FORMS, [
+  ABORTAR, { estado: 400, cuerpo: { success: false, message: 'Invalid Form ID/Access Key! Please double check for extra space!' } }, ERROR_500
 ]), async (t) => {
   await t.pedir();
   await muestraFallo(t, DUDA);
@@ -521,6 +521,10 @@ prueba('si al reintentar un pedido en duda resulta que la clave no sirve, ya no 
   await muestraFallo(t, DUDA);   // el primero quizá sí llegó
   await oculto(t.el('reintentar'));
   assert.doesNotMatch(await texto(t.el('error-envio')), /Puedes reintentar/);
+  await t.confirmar();
+  await contiene(t.el('error-envio'), 'Puedes reintentar');
+  await visible(t.el('reintentar'));
+  await oculto(t.el('error-envio-dueno'));
 });
 
 prueba('si el servicio rechaza el pedido por otra razón, el dueño ve lo que respondió', con(WEB3FORMS, [

@@ -292,7 +292,7 @@ prueba('la franja de demostración sale en todas las vistas mientras no se activ
   await visible(t.el('franja-demo'));
 });
 
-prueba('con el correo configurado no hay franja de demostración', { config: { pedidos: WEB3FORMS }, pantalla: ESCRITORIO }, async (t) => {
+prueba('con los pedidos activados no hay franja de demostración', { config: { pedidos: WEB3FORMS }, pantalla: ESCRITORIO }, async (t) => {
   await t.abrir();
   await t.muestraProductos(filtrar({}));
   await oculto(t.el('franja-demo'));

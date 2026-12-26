@@ -1248,7 +1248,7 @@
   }
 
   /**
-   * ¿Los pedidos se envían de verdad? false = falta configurar el correo o está mal escrito.
+   * ¿Los pedidos se envían de verdad? false = falta activarlos o hay algo mal escrito (ver revisarPedidos).
    */
   function pedidosConfigurados(configPedidos) {
     return revisarPedidos(configPedidos).estado === 'lista';

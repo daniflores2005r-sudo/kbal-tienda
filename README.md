@@ -67,10 +67,11 @@ necesitas una **clave**, que se consigue con tu correo. El plan gratis alcanza p
 2. Abre el correo que te manda Web3Forms (si no lo ves, búscalo en spam o correo no deseado) y copia la clave. Es una
    serie de 36 letras, números y guiones, como `1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d`.
 3. Abre el archivo [`configuracion.js`](configuracion.js) y presiona el lápiz (**Edit this file**), arriba a la derecha.
-4. Busca la línea `web3formsClave: "",` y pega la clave entre las comillas.
+4. Busca la línea `web3formsClave: "",` y pega la clave entre las comillas. Debe quedar así, en un solo renglón:
+   `web3formsClave: "1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d",`
 5. Presiona el botón verde **Commit changes…** y luego **Commit changes** para guardar.
-6. Espera un par de minutos y abre tu tienda. La franja amarilla ya no debe estar. Si ves una **franja roja**, algo
-   quedó mal escrito: ahí mismo dice qué corregir.
+6. Espera un par de minutos y abre tu tienda. La franja amarilla ya no debe estar. Si ves una **franja roja** o el aviso
+   «No pudimos cargar la tienda», algo quedó mal escrito: ahí mismo dice qué corregir.
 7. **Haz un pedido de prueba** con tus propios datos y **revisa que te llegue el correo**. Si cayó en spam, márcalo como
    «No es spam» para que los próximos lleguen a tu bandeja de entrada. No compartas la tienda hasta ver ese correo.
 
@@ -82,7 +83,8 @@ de pedido, la fecha, nombre, apellido, teléfono, correo, departamento, ciudad, 
 indicaciones, los productos con sus cantidades y el total a cobrar. Si respondes ese correo, la respuesta le llega al
 cliente.
 
-Si más adelante cambias de correo, crea otra clave con el nuevo y repite los pasos.
+Si más adelante cambias de correo, crea otra clave con el nuevo, borra la anterior de `configuracion.js` y pega la nueva
+en su lugar.
 
 **Pon también tu WhatsApp** ([sección 4](#4-tu-contacto)): si algún día un pedido no se puede enviar por correo, es la
 salida que le queda al cliente.
@@ -178,7 +180,8 @@ Revisa, en este orden:
 1. La carpeta de spam o correo no deseado.
 2. Que la tienda no muestre arriba una franja amarilla (falta la clave) o roja (algo quedó mal escrito).
 3. Que la clave sea la del correo que estás revisando.
-4. Que no hayas pasado de los 250 pedidos del mes. Web3Forms te avisa por correo antes de que llegues.
+4. Que no hayas llegado a los 250 pedidos del mes: desde ahí ya no recibe más hasta el mes siguiente, a menos que amplíes
+   tu plan. Web3Forms te avisa por correo antes de que pase.
 
 Después haz un pedido de prueba: si el servicio lo rechaza, la tienda te dice por qué. Cuando un pedido no se puede
 enviar, el cliente ve un aviso y puede reintentarlo, copiarlo o, si pusiste tu WhatsApp, mandártelo por ahí.

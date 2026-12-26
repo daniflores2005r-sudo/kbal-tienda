@@ -41,15 +41,16 @@ window.KBAL_CONFIG = {
   //
   //  Mientras esta sección esté vacía, la tienda trabaja en MODO DEMOSTRACIÓN:
   //  se puede ver y probar, pero NO envía pedidos (lo dice una franja amarilla).
-  //  Si algo queda mal escrito, la franja es roja y dice qué corregir.
+  //  Si algo queda mal escrito, sale una franja roja o el aviso "No pudimos
+  //  cargar la tienda": ahí mismo dice qué corregir.
   //
   //  QUÉ HACER
   //    1. Entra a https://web3forms.com, escribe el correo donde quieres recibir
   //       los pedidos y crea tu clave de acceso ("Access Key"). Es gratis hasta
   //       250 pedidos al mes.
   //    2. Copia la clave que te mandan a ese correo y pégala abajo, entre las
-  //       comillas de "web3formsClave". Es como esta:
-  //       1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d
+  //       comillas de "web3formsClave". Debe quedar así, en un solo renglón:
+  //       web3formsClave: "1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d",
   //       No es una contraseña: está hecha para ir en páginas web. Tu correo no
   //       queda a la vista en ninguna parte.
   //    3. Con la tienda ya publicada en internet, haz un pedido de prueba y

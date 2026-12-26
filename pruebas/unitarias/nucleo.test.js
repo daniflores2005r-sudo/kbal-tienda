@@ -4155,7 +4155,7 @@ describe('7. Envío del pedido por correo (proveedores)', () => {
       [{ web3formsClave: CLAVE.replace(/-/g, '') }, 'clave-invalida', ['mal copiada']],
       [{ web3formsClave: CLAVE.replace('4c1f', 'zzzz') }, 'clave-invalida', ['mal copiada']],
       [{ web3formsClave: 'w3f_live_a1B2c3D4e5F6' }, 'clave-invalida', ['es secreta', 'Access Key']],
-      [{ web3formsClave: `API key: W3F_live_${CLAVE}` }, 'clave-invalida', ['es secreta', 'Access Key']],
+      [{ web3formsClave: `Access Key: ${CLAVE} / API Key: W3F_live_a1B2c3` }, 'clave-invalida', ['es secreta', 'Access Key']],
       [{ web3formsClave: `${CLAVE}${CLAVE.replace('4c1f', 'aaaa')}` }, 'clave-invalida', ['más de una clave']], // la nueva y la vieja
       [{ proveedor: 'formsubmit', web3formsClave: CLAVE }, 'falta-correo', ['correo', 'proveedor']],
       [{ proveedor: 'formsubmit', correo: 'tienda.kbal @gmail.com' }, 'correo-invalido', ['tienda.kbal @gmail.com', 'nombre@correo.com']],
@@ -4242,12 +4242,15 @@ describe('7. Envío del pedido por correo (proveedores)', () => {
     });
 
     it('va como un formulario común: tildes, saltos de línea, & y = bien escapados, y espacios fijos en los nombres', () => {
-      const raro = Object.assign(clonar(PEDIDO), { cliente: Object.assign(clonar(PEDIDO.cliente), { direccion: 'Casa 5 & 6 = "A+B" 100%' }) });
+      const raro = Object.assign(clonar(PEDIDO), {
+        cliente: Object.assign(clonar(PEDIDO.cliente), { direccion: 'Casa 5 & 6 = "A+B" 100%', referencia: 'Portón \ud83d azul' })
+      });
       const { body } = N.construirEnvio(raro, CONFIG).opciones;
       assert.match(body, /^[\w%=&.!~*'()-]+$/, 'solo caracteres que no se pierden en el camino');
       assert.ok(body.includes('&Correo%C2%A0electr%C3%B3nico=ana%40correo.com&'), body);
       assert.ok(body.includes('&Direcci%C3%B3n=Casa%205%20%26%206%20%3D%20%22A%2BB%22%20100%25&'), body);
       assert.strictEqual(new URLSearchParams(body).get('Dirección'), 'Casa 5 & 6 = "A+B" 100%');
+      assert.strictEqual(new URLSearchParams(body).get('Punto\u00a0de\u00a0referencia'), 'Portón \ufffd azul'); // medio emoji
     });
 
     it('el cuerpo lleva _subject, _template, _captcha, _replyto y los 16 campos, en ese orden', () => {
