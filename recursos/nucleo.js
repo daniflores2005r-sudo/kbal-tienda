@@ -113,14 +113,16 @@
   const MEDIO_EMOJI_FINAL = /[\ud800-\udbff]$/;
   const PARES_Y_SUELTOS = /[\ud800-\udbff][\udc00-\udfff]|[\ud800-\udfff]/g;
 
+  function sinTildes(texto) {
+    return texto.normalize('NFD').replace(DIACRITICOS, '');
+  }
+
   /**
    * Prepara un texto para buscar: sin acentos, en minúsculas y con espacios simples.
    * normalizarTexto('  Audífonos   BLUETOOTH ') → 'audifonos bluetooth'
    */
   function normalizarTexto(valor) {
-    return aTexto(valor)
-      .normalize('NFD')
-      .replace(DIACRITICOS, '')
+    return sinTildes(aTexto(valor))
       .toLowerCase()
       .replace(BLANCOS, ' ')
       .trim();
@@ -1181,7 +1183,10 @@
     };
   }
 
-  // Web3Forms (https://web3forms.com): necesita la clave de acceso del dueño.
+  // Web3Forms (https://web3forms.com): necesita la clave de acceso del dueño. El pedido va como JSON, y antes el navegador
+  // hace una consulta (CORS). Por si algo la bloquea, "respaldo" lleva los mismos datos para mandarlos como formulario, que
+  // no la necesita. No es la primera opción porque Web3Forms suele estropear las tildes de los nombres de sus campos; por
+  // eso ahí van sin ellas.
   function envioWeb3Forms(pedido, clave) {
     const propios = {
       access_key: clave,
@@ -1189,8 +1194,14 @@
       from_name: (aTexto(leer(pedido, 'tienda')) || 'Kbal') + PUNTO_MEDIO + 'Pedidos',
       replyto: aTexto(leer(leer(pedido, 'cliente'), 'correo'))
     };
-    return peticion('web3forms', 'https://api.web3forms.com/submit', 'application/json',
-      JSON.stringify(Object.assign(propios, camposDelPedido(pedido))));
+    const campos = camposDelPedido(pedido);
+    const envio = peticion('web3forms', 'https://api.web3forms.com/submit', 'application/json',
+      JSON.stringify(Object.assign({}, propios, campos)));
+    envio.respaldo = Object.keys(campos).reduce(function (datos, etiqueta) {
+      datos[sinTildes(etiqueta)] = campos[etiqueta];
+      return datos;
+    }, propios);
+    return envio;
   }
 
   // FormSubmit (https://formsubmit.co): "destino" es el correo del dueño o el código que le entregan. El pedido va como un
@@ -1234,7 +1245,8 @@
    * Arma la petición que envía el pedido al correo del dueño, según el proveedor configurado.
    * configPedidos = { proveedor, web3formsClave, correo, urlPersonalizada }.
    * Devuelve { modo: 'real', proveedor, url, opciones }, { modo: 'demo', motivo } si falta configurar
-   * o { modo: 'error', motivo, mensaje } si está mal configurado (ver revisarPedidos).
+   * o { modo: 'error', motivo, mensaje } si está mal configurado (ver revisarPedidos). Con Web3Forms trae además
+   * "respaldo": { campo: valor }, para mandar el pedido como formulario si el navegador no logra enviarlo.
    */
   function construirEnvio(pedido, configPedidos) {
     const revision = revisarPedidos(configPedidos);

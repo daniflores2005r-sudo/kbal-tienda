@@ -135,7 +135,8 @@ const EXITO_FORMSUBMIT = { estado: 200, cuerpo: { success: 'true', message: 'The
 const ACTIVACION = { estado: 200, cuerpo: { success: 'false', message: 'This form needs Activation. We\'ve sent you an email.' } };
 const ERROR_500 = { estado: 500, cuerpo: { message: 'Internal error' } };
 const NO_JSON = { estado: 200, cuerpo: '<html><body>Mantenimiento</body></html>' };
-const ABORTAR = 'abortar';     // la conexión se corta
+const ABORTAR = 'abortar';     // la conexión se corta (y también la del segundo intento)
+const SIN_CONSULTA = 'sin-consulta'; // algo bloquea la consulta previa: el JSON no sale; el segundo intento toma la siguiente respuesta
 const RETENER = 'retener';     // no responde hasta llamar a servicio.liberar(respuesta)
 
 const SITIO_FORMSUBMIT = 'https://formsubmit.co/';
@@ -144,9 +145,16 @@ const esServicio = (url) => SERVICIOS.some((r) => r.test(url));
 // Lo que un formulario común puede mandar a otra página sin que el navegador haga antes una consulta (CORS)
 const COMO_FORMULARIO = /^(application\/x-www-form-urlencoded|multipart\/form-data|text\/plain)(;|$)/i;
 
+/** Los campos de un formulario con archivos adjuntos (multipart). Web3Forms lee mal los nombres con tildes; aquí también. */
+async function leerFormulario(peticion, tipo) {
+  const datos = await new Response(peticion.postDataBuffer(), { headers: { 'Content-Type': tipo } }).formData();
+  return Object.fromEntries(Array.from(datos, ([nombre, valor]) => [Buffer.from(nombre, 'utf8').toString('latin1'), valor]));
+}
+
 class Servicio {
   constructor(respuestas) {
     this.peticiones = [];
+    this.segundos = []; // segundos intentos: el mismo pedido, como formulario, cuando el primero se quedó sin respuesta
     this.inesperadas = [];
     this.esperando = [];
     this.responder.apply(this, respuestas === undefined ? [] : [].concat(respuestas));
@@ -169,6 +177,10 @@ class Servicio {
       await ruta.abort();
       return;
     }
+    if (/^multipart\/form-data/i.test(tipo)) {
+      await this.atenderSegundo(ruta, await leerFormulario(peticion, tipo));
+      return;
+    }
     const texto = peticion.postData() || '';
     let cuerpo = null;
     if (/^application\/x-www-form-urlencoded/i.test(tipo)) {
@@ -177,17 +189,41 @@ class Servicio {
     } else {
       try { cuerpo = JSON.parse(texto); } catch (error) { /* no era JSON */ }
     }
-    this.peticiones.push({
+    const anotada = {
       url: peticion.url(), metodo: peticion.method(), cabeceras: peticion.headers(), texto: texto, cuerpo: cuerpo
-    });
+    };
+    this.peticiones.push(anotada);
     if (!this.cola.length) {
       this.inesperadas.push(peticion.method() + ' ' + peticion.url());
       await ruta.abort();
       return;
     }
-    let respuesta = this.cola.length > 1 ? this.cola.shift() : this.cola[0];
-    if (respuesta === RETENER) respuesta = await new Promise((listo) => this.esperando.push(listo));
-    if (respuesta === ABORTAR) {
+    anotada.respuesta = await this.siguiente();
+    await this.contestar(ruta, anotada.respuesta);
+  }
+
+  /** Un segundo intento solo puede ser el mismo pedido de un primero que se quedó sin respuesta, y uno por cada uno. */
+  async atenderSegundo(ruta, cuerpo) {
+    const peticion = ruta.request();
+    const primero = this.peticiones.find((p) => (p.respuesta === ABORTAR || p.respuesta === SIN_CONSULTA) && !p.segundo &&
+      p.url === peticion.url() && p.cuerpo.Pedido === cuerpo.Pedido);
+    this.segundos.push({ url: peticion.url(), metodo: peticion.method(), cabeceras: peticion.headers(), cuerpo: cuerpo });
+    if (!primero) {
+      this.inesperadas.push('segundo intento de un pedido que no se quedó sin respuesta: ' + cuerpo.Pedido);
+      await ruta.abort();
+      return;
+    }
+    primero.segundo = true;
+    await this.contestar(ruta, primero.respuesta === ABORTAR ? ABORTAR : await this.siguiente());
+  }
+
+  async siguiente() {
+    const respuesta = this.cola.length > 1 ? this.cola.shift() : this.cola[0];
+    return respuesta === RETENER ? new Promise((listo) => this.esperando.push(listo)) : respuesta;
+  }
+
+  async contestar(ruta, respuesta) {
+    if (respuesta === ABORTAR || respuesta === SIN_CONSULTA) {
       await ruta.abort('connectionreset');
       return;
     }
@@ -591,6 +627,6 @@ module.exports = {
   RAIZ, CONFIG_REAL, DEPARTAMENTOS, REAL, PRUEBA, PRODUCTOS, CATEGORIAS, SVG, producto,
   configuracion, CORREO_TIENDA, URL_PROPIA, SIN_PEDIDOS, WEB3FORMS, FORMSUBMIT, PERSONALIZADO,
   CLIENTE, CLIENTE_NORMALIZADO, CAMPOS, OBLIGATORIOS, CARRITO,
-  EXITO, EXITO_FORMSUBMIT, ACTIVACION, ERROR_500, NO_JSON, ABORTAR, RETENER, MOVIL, ESCRITORIO,
+  EXITO, EXITO_FORMSUBMIT, ACTIVACION, ERROR_500, NO_JSON, ABORTAR, SIN_CONSULTA, RETENER, MOVIL, ESCRITORIO,
   QUIETO, CELULARES, centro, dobleToque
 };

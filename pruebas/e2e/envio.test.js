@@ -3,7 +3,7 @@
 const {
   N, assert, prueba, hasta, limpio, visible, oculto, texto, textoEs, contiene, enfocado, PRUEBA, SVG,
   CORREO_TIENDA, URL_PROPIA, WEB3FORMS, FORMSUBMIT, PERSONALIZADO, CLIENTE, CLIENTE_NORMALIZADO, CAMPOS, CARRITO,
-  EXITO, EXITO_FORMSUBMIT, ACTIVACION, ERROR_500, NO_JSON, ABORTAR, RETENER, ESCRITORIO
+  EXITO, EXITO_FORMSUBMIT, ACTIVACION, ERROR_500, NO_JSON, ABORTAR, SIN_CONSULTA, RETENER, ESCRITORIO
 } = require('./ayudantes.js');
 
 const NUMERO = /^KB-\d{6}-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}$/;
@@ -24,6 +24,12 @@ async function muestraFallo(t, titulo) {
   await contiene(t.el('error-envio'), titulo);
   await visible(t.el('error-envio'));
   await enfocado(t.el('error-envio'));
+}
+/** Los pedidos que no terminaron: ERR_ABORTED si los canceló la tienda, ERR_CONNECTION_RESET si se cortó la conexión. */
+function anotarCortes(t) {
+  const cortes = [];
+  t.pagina.on('requestfailed', (p) => cortes.push(p.failure().errorText));
+  return cortes;
 }
 /** Sale del formulario, cambia el carrito (un mouse más, $45.96) y vuelve a pagar. */
 async function sumarUnMouse(t) {
@@ -542,6 +548,7 @@ prueba('si el servicio rechaza el pedido por otra razón, el dueño ve lo que re
 });
 
 prueba('si el servicio no contesta, a los 20 segundos dice que no sabe si llegó y permite reintentar', con(WEB3FORMS, [RETENER, EXITO], { reloj: true }), async (t) => {
+  const cortes = anotarCortes(t);
   await t.pedir();
   await t.servicio.llegaron(1);
   await contiene(t.el('confirmar-pedido'), 'Enviando pedido…');
@@ -550,6 +557,8 @@ prueba('si el servicio no contesta, a los 20 segundos dice que no sabe si llegó
   await oculto(t.el('error-envio'));
   await t.pagina.clock.runFor(2500);
   await muestraFallo(t, DUDA);
+  await hasta(() => assert.deepEqual(cortes, ['net::ERR_ABORTED'])); // lo cancela, para que no llegue tarde
+  assert.equal(t.servicio.segundos.length, 0);
   await contiene(t.el('error-envio'), 'Número de pedido: ' + t.servicio.peticiones[0].cuerpo.Pedido);
   await t.contadorEs(3);
   await t.el('reintentar').click();
@@ -571,6 +580,102 @@ prueba('sin internet lo dice y ofrece alternativas; al volver la conexión se pu
   await t.muestraGracias();
   const ultima = await t.servicio.llegaron(2);
   assert.equal(ultima.cuerpo.Pedido, t.servicio.peticiones[0].cuerpo.Pedido);
+});
+
+prueba('si no había internet al empezar pero volvió mientras se enviaba, no asegura que el pedido no salió', con(WEB3FORMS, ABORTAR), async (t) => {
+  await t.abrir('#/pagar');
+  await t.llenarFormulario();
+  await t.pagina.evaluate(() => {
+    let consultas = 0;
+    Object.defineProperty(navigator, 'onLine', { get: () => consultas++ > 0 });
+  });
+  await t.confirmar();
+  await muestraFallo(t, DUDA);
+});
+
+// ---------------------------------------------------------------------------- Segundo intento automático
+// Si el envío normal se queda sin respuesta, va otra vez como formulario, que no necesita la consulta previa del navegador
+prueba('si algo bloquea el envío normal, el pedido sale solo como formulario y el cliente no nota nada', con(WEB3FORMS, [SIN_CONSULTA, EXITO]), async (t) => {
+  await t.pedir();
+  await t.muestraGracias();
+  const primero = await t.servicio.llegaron(1);
+  assert.equal(t.servicio.segundos.length, 1);
+  const segundo = t.servicio.segundos[0];
+  assert.equal(segundo.url, primero.url);
+  assert.equal(segundo.metodo, 'POST');
+  assert.match(segundo.cabeceras['content-type'], /^multipart\/form-data; boundary=/);
+  assert.equal(segundo.cabeceras.accept, 'application/json');
+  // Con una cabecera más, el navegador haría la consulta previa (que este servicio simulado siempre aprueba)
+  assert.deepEqual(Object.keys(segundo.cabeceras).sort(), Object.keys(primero.cabeceras).sort());
+  // Los nombres van sin tildes, que Web3Forms estropea; los valores van iguales (el formulario cambia los saltos de línea)
+  const { 'Teléfono': telefono, 'Correo electrónico': correo, 'Dirección': direccion, 'Envío': envio, ...iguales } = primero.cuerpo;
+  assert.deepEqual(segundo.cuerpo, Object.assign(iguales, {
+    'Telefono': telefono, 'Correo electronico': correo, 'Direccion': direccion, 'Envio': envio, 'Productos': iguales.Productos.replace('\n', '\r\n')
+  }));
+  await contiene(t.el('gracias-numero'), segundo.cuerpo.Pedido);
+  await t.contadorEs(0);
+  assert.equal(await t.pagina.evaluate(() => localStorage.getItem('kbal.pedidoEnDuda.v1')), null, 'no queda en duda');
+});
+
+prueba('si el segundo intento tampoco sale, el pedido queda en duda y «Reintentar» empieza de nuevo', con(WEB3FORMS, [ABORTAR, SIN_CONSULTA, EXITO]), async (t) => {
+  await t.pedir();
+  await muestraFallo(t, DUDA);
+  assert.deepEqual([t.servicio.peticiones.length, t.servicio.segundos.length], [1, 1]);
+  await t.el('reintentar').click();
+  await t.muestraGracias();
+  assert.deepEqual([t.servicio.peticiones.length, t.servicio.segundos.length], [2, 2]);
+  assert.equal(new Set(t.servicio.peticiones.concat(t.servicio.segundos).map((p) => p.cuerpo.Pedido)).size, 1, 'un solo número');
+});
+
+prueba('si el segundo intento lo rechazan, el pedido sigue en duda y el dueño ve por qué', con(WEB3FORMS, [
+  SIN_CONSULTA, { estado: 403, cuerpo: { success: false, message: 'This domain is not approved' } }, EXITO
+]), async (t) => {
+  await t.pedir();
+  await muestraFallo(t, DUDA);
+  await textoEs(t.el('error-envio-dueno'), 'Si eres el dueño de la tienda, esto respondió el servicio de correo: «This domain is not approved».');
+  const numero = (await t.servicio.llegaron(1)).cuerpo.Pedido;
+  await contiene(t.el('error-envio'), 'Número de pedido: ' + numero);
+  await sumarUnMouse(t);
+  await t.confirmar();
+  await t.muestraGracias();
+  assert.equal((await t.servicio.llegaron(2)).cuerpo['Reemplaza al pedido'], numero);
+  assert.equal(t.servicio.segundos.length, 1);
+});
+
+prueba('la espera máxima es una sola para los dos intentos', con(WEB3FORMS, RETENER, { reloj: true }), async (t) => {
+  const cortes = anotarCortes(t);
+  await t.pedir();
+  await t.servicio.llegaron(1);
+  await t.pagina.clock.runFor(10000);
+  t.servicio.liberar(SIN_CONSULTA);
+  await hasta(() => assert.equal(t.servicio.segundos.length, 1));
+  await t.pagina.clock.runFor(8000);
+  await textoEs(t.el('confirmar-pedido'), 'Enviando pedido…');
+  await t.pagina.clock.runFor(2000);
+  await muestraFallo(t, DUDA);
+  await hasta(() => assert.deepEqual(cortes, ['net::ERR_CONNECTION_RESET', 'net::ERR_ABORTED']));
+  t.servicio.liberar(EXITO);
+  await t.pagina.clock.runFor(5000);
+  await muestraFallo(t, DUDA);
+});
+
+// Al cambiar de app el celular detiene la página y corta la conexión
+prueba('si el cliente vuelve de otra app a los pocos segundos y se cortó la conexión, el pedido sale en el segundo intento', con(WEB3FORMS, [RETENER, EXITO], { reloj: true }), async (t) => {
+  await t.pedir();
+  await t.servicio.llegaron(1);
+  await t.pagina.clock.fastForward(15000);
+  t.servicio.liberar(SIN_CONSULTA);
+  await t.muestraGracias();
+  assert.equal(t.servicio.segundos.length, 1);
+});
+
+prueba('si el cliente vuelve después de un buen rato, la tienda no manda nada sin preguntarle', con(WEB3FORMS, [RETENER, EXITO], { reloj: true }), async (t) => {
+  await volverDeOtraApp(t, 19000);
+  t.servicio.liberar(SIN_CONSULTA);
+  await muestraFallo(t, DUDA);
+  assert.equal(t.servicio.segundos.length, 0);
+  await t.el('reintentar').click();
+  await t.muestraGracias();
 });
 
 // ---------------------------------------------------------------------------- Pedidos que quizá sí llegaron
@@ -958,10 +1063,10 @@ prueba('si la pestaña que enviaba el pedido se cerró, la otra puede mandarlo a
 
 // El cliente confirma y se va a otra app: el celular detiene la página y, al volver, los relojes vencidos suenan antes de
 // que se atienda la respuesta que llegó entretanto
-async function volverDeOtraApp(t) {
+async function volverDeOtraApp(t, milisegundos = 25000) {
   await t.pedir();
   await t.servicio.llegaron(1);
-  await t.pagina.clock.fastForward(25000);
+  await t.pagina.clock.fastForward(milisegundos);
   await textoEs(t.el('confirmar-pedido'), 'Enviando pedido…');
 }
 
@@ -1011,9 +1116,10 @@ async function seguirEnOtraPestana(t) {
 prueba('una pestaña detenida mientras enviaba no vuelve a poner en duda lo que otra ya confirmó', con(WEB3FORMS, [RETENER, EXITO, EXITO]), async (t) => {
   const { otra } = await seguirEnOtraPestana(t);
   await otra.muestraGracias();
-  t.servicio.liberar(ABORTAR);
+  t.servicio.liberar(SIN_CONSULTA);
   await t.rutaEs('#/');
   await visible(t.aviso('Tu carrito está vacío'));
+  assert.equal(t.servicio.segundos.length, 0, 'no manda otra vez un pedido que ya fue reemplazado');
   await oculto(t.aviso('No sabemos si'));
   assert.equal(await t.pagina.evaluate(() => localStorage.getItem('kbal.pedidoEnDuda.v1')), null);
   // La siguiente compra no reemplaza a ninguna
@@ -1029,12 +1135,38 @@ prueba('una pestaña detenida mientras enviaba no vuelve a poner en duda lo que 
 prueba('una pestaña detenida mientras enviaba respeta lo que otra dejó en duda', con(WEB3FORMS, [RETENER, ABORTAR, EXITO]), async (t) => {
   const { otra, primero, segundo } = await seguirEnOtraPestana(t);
   await muestraFallo(otra, DUDA);
-  t.servicio.liberar(ERROR_500);
+  t.servicio.liberar(SIN_CONSULTA);
   await visible(t.aviso('No sabemos si tu último pedido llegó a la tienda'));
+  assert.deepEqual(t.servicio.segundos.map((p) => p.cuerpo.Pedido), [segundo], 'no manda otra vez el que ya fue reemplazado');
   await contiene(t.el('aviso-reemplazo'), segundo);
   await t.confirmar();
   await t.muestraGracias();
   assert.equal((await t.servicio.llegaron(3)).cuerpo['Reemplaza al pedido'], primero + ', ' + segundo);
+});
+
+// En Chrome, la pestaña que despierta atiende primero la conexión cortada, y un instante después lo que otra guardó
+prueba('una pestaña detenida respeta lo que otra dejó en duda aunque lo vea un instante después de despertar', con(WEB3FORMS, [ABORTAR, EXITO]), async (t) => {
+  await t.abrir('#/pagar');
+  await t.llenarFormulario();
+  await t.pagina.evaluate((clave) => {
+    const pedir = window.fetch;
+    window.fetch = (...datos) => {
+      const respuesta = pedir(...datos);
+      respuesta.catch(() => setTimeout(() => {
+        const nota = JSON.parse(localStorage.getItem(clave));
+        localStorage.setItem(clave, JSON.stringify({ numeros: nota.numeros.concat('KB-261226-YYYY'), hora: nota.hora + 1, enCamino: '' }));
+      }));
+      return respuesta;
+    };
+  }, 'kbal.pedidoEnDuda.v1');
+  await t.confirmar();
+  await visible(t.aviso('No sabemos si tu último pedido llegó a la tienda'));
+  assert.equal(t.servicio.segundos.length, 0);
+  await contiene(t.el('aviso-reemplazo'), 'KB-261226-YYYY');
+  await t.confirmar();
+  await t.muestraGracias();
+  const [primero, ultimo] = t.servicio.peticiones.map((p) => p.cuerpo);
+  assert.equal(ultimo['Reemplaza al pedido'], primero.Pedido + ', KB-261226-YYYY');
 });
 
 prueba('si la compra se confirmó en otra pestaña, la detenida no le quita al carrito lo que el cliente agregó después', con(WEB3FORMS, [RETENER, EXITO, EXITO]), async (t) => {

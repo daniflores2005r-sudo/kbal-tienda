@@ -1434,7 +1434,7 @@
       }, 600);
       return;
     }
-    pedirEnvio(envio).then(function (resultado) {
+    pedirEnvio(envio, anotado).then(function (resultado) {
       sincronizarCarrito(); // el celular pudo detener esta pestaña mientras el carrito cambiaba en otra
       pintarEnviando(false);
       if (leerDudas().hora !== anotado) { // manda la última que envió; esta solo muestra cómo quedó todo
@@ -1444,7 +1444,8 @@
       } else if (resultado.ok) {
         confirmarPedido(pedido, false, enviado);
       } else {
-        anotarPendiente(pedido, dudoso || resultado.motivo === 'sin-respuesta'); // con otra respuesta es seguro que no llegó
+        // Con una respuesta clara al primer intento es seguro que no llegó
+        anotarPendiente(pedido, dudoso || resultado.segundoIntento || resultado.motivo === 'sin-respuesta');
         mostrarErrorEnvio(resultado.motivo, resultado.mensaje);
       }
     });
@@ -1452,10 +1453,25 @@
 
   // Hace la petición. Siempre termina, con éxito o con un motivo de fallo; nunca lanza un error.
   // Siempre lo intenta: "onLine" se equivoca a veces y solo sirve para explicar el fallo.
-  function pedirEnvio(envio) {
+  function pedirEnvio(envio, anotado) {
     return new Promise(function (terminar) {
       const control = typeof AbortController === 'function' ? new AbortController() : null;
       const sinRed = navigator.onLine === false;
+      const intentar = function (opciones) {
+        if (control) opciones.signal = control.signal;
+        return window.fetch(envio.url, opciones).then(function (respuesta) {
+          return respuesta.text().then(function (texto) {
+            let cuerpo = null;
+            try {
+              cuerpo = JSON.parse(texto);
+            } catch (error) { /* la respuesta no era JSON */ }
+            return N.interpretarRespuesta(envio.proveedor, respuesta.status, cuerpo);
+          });
+        }).catch(function (error) {
+          // Si el celular había detenido esta pestaña, al despertar tarda un instante en ver lo que otra guardó entretanto
+          return new Promise(function (seguir, fallar) { window.setTimeout(fallar, 300, error); });
+        });
+      };
       // El celular detiene la página si el cliente se va a otra app. Al volver, el reloj suena antes de que se atienda la
       // respuesta que llegó entretanto; por eso la espera tiene dos partes, y la segunda da tiempo de atenderla
       let reloj = window.setTimeout(function () {
@@ -1465,20 +1481,25 @@
         }, 2000);
       }, ESPERA_MAXIMA - 2000);
       const opciones = Object.assign({}, envio.opciones);
-      if (control) opciones.signal = control.signal;
       // Con keepalive el pedido sigue su camino aunque se cierre la página. Tiene un límite de 64 KB, y los
       // navegadores anteriores a 2020 (sin replaceChildren) lo rechazan en este tipo de envío
       if (document.body.replaceChildren && opciones.body.length < 20000) opciones.keepalive = true;
-      window.fetch(envio.url, opciones).then(function (respuesta) {
-        return respuesta.text().then(function (texto) {
-          let cuerpo = null;
-          try {
-            cuerpo = JSON.parse(texto);
-          } catch (error) { /* la respuesta no era JSON */ }
-          return N.interpretarRespuesta(envio.proveedor, respuesta.status, cuerpo);
+      intentar(opciones).catch(function (error) {
+        // No hubo respuesta: se cortó la conexión o algo bloqueó la consulta previa. Va otra vez, con el mismo número y como
+        // formulario, que no hace esa consulta. Pero no si el celular detuvo la página un buen rato o si el cliente ya
+        // siguió en otra pestaña
+        if (!envio.respaldo || Date.now() - anotado > ESPERA_MAXIMA - 2000 || leerDudas().hora !== anotado) throw error;
+        const formulario = new FormData();
+        Object.keys(envio.respaldo).forEach(function (campo) { formulario.append(campo, envio.respaldo[campo]); });
+        return intentar({
+          method: 'POST', headers: { 'Accept': 'application/json' }, body: formulario
+        }).then(function (resultado) {
+          resultado.segundoIntento = true; // aunque lo rechacen, el primero quizá sí llegó
+          return resultado;
         });
       }).catch(function () {
-        return { ok: false, motivo: sinRed ? 'sin-conexion' : 'sin-respuesta' };
+        // Si la conexión volvió mientras tanto, quizá sí salió
+        return { ok: false, motivo: sinRed && navigator.onLine === false ? 'sin-conexion' : 'sin-respuesta' };
       }).then(function (resultado) {
         window.clearTimeout(reloj);
         terminar(resultado); // si ya se agotó el tiempo, no hace nada

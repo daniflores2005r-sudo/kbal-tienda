@@ -169,7 +169,7 @@ cliente puede mandártelo por WhatsApp con un toque.
 
 Dos casos especiales, cuando al cliente se le corta la conexión justo al confirmar:
 
-- **Dos correos con el mismo número** son un solo pedido: lo envió otra vez para asegurarse.
+- **Dos correos con el mismo número** son un solo pedido: se envió otra vez para asegurarse de que llegara.
 - **Un correo que dice «Reemplaza al pedido»** y otro número: el cliente volvió a hacer su pedido, quizá con cambios.
   Entrega solo ese, aunque el otro te llegue después: la tienda ya se lo dijo al confirmar. Si algo no te cuadra,
   pregúntale cuando lo contactes.
@@ -180,16 +180,32 @@ márcalo como agotado en `productos.js`.
 ## Preguntas frecuentes
 
 **No me llegan los pedidos.**
-Revisa, en este orden:
+Haz un pedido de prueba y mira qué dice la tienda al final.
 
-1. La carpeta de spam o correo no deseado.
-2. Que la tienda no muestre arriba una franja amarilla (falta la clave) o roja (algo quedó mal escrito).
-3. Que la clave sea la del correo que estás revisando.
-4. Que no hayas llegado a los 250 pedidos del mes: desde ahí ya no recibe más hasta el mes siguiente, a menos que amplíes
-   tu plan. Web3Forms te avisa por correo antes de que pase.
+Si dice «Recibimos tu pedido», el correo salió:
 
-Después haz un pedido de prueba: si el servicio lo rechaza, la tienda te dice por qué. Cuando un pedido no se puede
-enviar, el cliente ve un aviso y puede reintentarlo, copiarlo o, si pusiste tu WhatsApp, mandártelo por ahí.
+1. Búscalo en la carpeta de spam o correo no deseado.
+2. Revisa que la clave sea la del correo que estás mirando.
+
+Si dice «No pudimos enviar tu pedido» o «No sabemos si tu pedido llegó»:
+
+1. Lee el aviso completo: si el servicio de correo rechazó el pedido y dio una razón, ahí aparece.
+2. Mira si la tienda muestra arriba una franja roja: algo quedó mal escrito, y ahí mismo dice qué corregir.
+3. Prueba con otra conexión, por ejemplo los datos del celular, y sin VPN. Web3Forms rechaza las conexiones que le
+   parecen automáticas.
+4. Si falla siempre, desde cualquier teléfono, puede ser la dirección de la tienda: Web3Forms no acepta algunas
+   direcciones gratuitas. Mándales la tuya desde su
+   [página de ayuda](https://docs.web3forms.com/getting-started/troubleshooting) (está en inglés) para que la revisen.
+   Quizá te pidan un plan de pago o un dominio propio: mira «¿Puedo usar mi propia dirección?», más abajo.
+
+Si dice «Pedido de prueba: no se envió» y arriba hay una franja amarilla, falta la clave: ponla como se explica en
+[«Si quieres recibirlos en otro correo»](#si-quieres-recibirlos-en-otro-correo).
+
+El plan gratuito alcanza para 250 pedidos al mes: si llegas ahí, no recibe más hasta el mes siguiente, a menos que
+amplíes tu plan. Web3Forms te avisa por correo antes de que pase.
+
+Si la conexión se corta al enviar un pedido, la tienda lo intenta una segunda vez por su cuenta. Si tampoco sale, o si el
+servicio lo rechaza, el cliente ve un aviso y puede reintentarlo, copiarlo o, si pusiste tu WhatsApp, mandártelo por ahí.
 
 **Hice un cambio y no se ve.**
 Espera unos minutos y recarga la página, o ábrela en una ventana privada. Si sigue igual, entra a tu proyecto en
@@ -257,8 +273,14 @@ pruebas/                   pruebas automáticas (no forman parte del sitio)
 ```
 
 - El sitio no hace ninguna petición a terceros al cargar. La única salida es el envío del pedido al confirmar
-  (Web3Forms, FormSubmit o una URL propia, según `configuracion.js`). A FormSubmit va como formulario y no como JSON: su
-  servidor suele rechazar la consulta previa de CORS.
+  (Web3Forms, FormSubmit o una URL propia, según `configuracion.js`).
+- A Web3Forms va como JSON, porque en los formularios suele estropear las tildes de los nombres de los campos. Si el
+  navegador se queda sin respuesta (se cortó la conexión o algo bloqueó la consulta previa de CORS), va una vez más, con
+  el mismo número, como formulario y con los nombres sin tildes. A FormSubmit va siempre como formulario: su servidor
+  suele rechazar esa consulta.
+- Web3Forms solo recibe pedidos de un navegador común: a curl, a un servidor o a un navegador automatizado les responde
+  403. Por eso las pruebas usan un servicio simulado, y que los correos llegan se comprueba a mano, desde la tienda
+  publicada.
 - Un servidor propio recibe `{ asunto, texto, pedido }` por POST (JSON enviado como `text/plain`) y debe contestar
   `{"ok": true}` con `Access-Control-Allow-Origin`. Con cualquier otra respuesta, el cliente ve que no se envió.
 - Estado en el navegador: en `localStorage`, el carrito (`kbal.carrito.v1`) y, durante un día, los números de los pedidos

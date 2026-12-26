@@ -729,6 +729,11 @@ const CUERPO_WEB3FORMS = congelar(
     CAMPOS
   )
 );
+// Lo mismo para mandarlo como formulario: Web3Forms estropea ahí las tildes de los nombres
+const SIN_TILDES = { 'Teléfono': 'Telefono', 'Correo electrónico': 'Correo electronico', 'Dirección': 'Direccion', 'Envío': 'Envio' };
+const RESPALDO_WEB3FORMS = congelar(
+  Object.fromEntries(Object.entries(CUERPO_WEB3FORMS).map(([nombre, valor]) => [SIN_TILDES[nombre] || nombre, valor]))
+);
 
 const DEMO_SIN_CONFIGURAR = congelar({ modo: 'demo', motivo: 'sin-configurar' });
 
@@ -4098,8 +4103,9 @@ function leerCuerpo(envio) {
 
 /** Comprueba un envío "real": sobre exacto y cuerpo con las claves en orden. */
 function comprobarEnvioReal(envio, esperado) {
-  assert.deepStrictEqual(Object.keys(envio).sort(), ['modo', 'opciones', 'proveedor', 'url']);
+  assert.deepStrictEqual(Object.keys(envio).sort(), ['modo', 'opciones', 'proveedor'].concat(esperado.respaldo ? 'respaldo' : [], 'url'));
   assert.strictEqual(envio.modo, 'real');
+  if (esperado.respaldo) assert.deepStrictEqual(Object.entries(envio.respaldo), Object.entries(esperado.respaldo));
   assert.strictEqual(envio.proveedor, esperado.proveedor);
   assert.strictEqual(envio.url, esperado.url);
   assert.deepStrictEqual(Object.keys(envio.opciones).sort(), ['body', 'headers', 'method']);
@@ -4342,6 +4348,7 @@ describe('7. Envío del pedido por correo (proveedores)', () => {
       url: 'https://api.web3forms.com/submit',
       cabeceras: CABECERAS_JSON,
       cuerpo: CUERPO_WEB3FORMS,
+      respaldo: RESPALDO_WEB3FORMS,
     };
 
     it('devuelve modo real, la URL de Web3Forms, POST y cabeceras JSON', () => {
@@ -4356,6 +4363,14 @@ describe('7. Envío del pedido por correo (proveedores)', () => {
       assert.strictEqual(cuerpo.from_name, `Kbal ${PUNTO_MEDIO} Pedidos`);
       assert.strictEqual(cuerpo.replyto, 'ana@correo.com');
       for (const clave of ORDEN_CAMPOS) assert.strictEqual(cuerpo[clave], CAMPOS[clave], clave);
+    });
+
+    it('respaldo: los mismos datos en el mismo orden, con nombres sin tildes', () => {
+      for (const pedido of [PEDIDO, PEDIDO_SIMPLE, { ...PEDIDO, reemplaza: 'KB-261226-BBBB, KB-261226-CCCC' }, {}, null]) {
+        const { opciones, respaldo } = N.construirEnvio(pedido, CONFIG);
+        assert.deepStrictEqual(Object.values(respaldo), Object.values(JSON.parse(opciones.body)));
+        for (const nombre of Object.keys(respaldo)) assert.match(nombre, /^[\x20-\x7e]+$/);
+      }
     });
 
     it('from_name usa el nombre de tienda del pedido; Indicaciones vacías → «—»', () => {
@@ -5101,6 +5116,7 @@ describe('Flujo completo de una compra', () => {
       url: 'https://api.web3forms.com/submit',
       cabeceras: CABECERAS_JSON,
       cuerpo: CUERPO_WEB3FORMS,
+      respaldo: RESPALDO_WEB3FORMS,
     });
     igual(N.interpretarRespuesta(envio.proveedor, 200, { success: true, message: 'Email sent successfully!' }), {
       ok: true,
