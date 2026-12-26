@@ -504,14 +504,15 @@ function prueba(nombre, opciones, cuerpo) {
       problemas.push('petición fuera de la tienda: ' + url);
       return ruta.abort();
     });
+    const esArchivo = (nombre) => (url) => url.pathname.endsWith('/' + nombre); // con o sin «?revisar=…»
     const javascript = (contenido) => (ruta) => ruta.fulfill({ contentType: 'text/javascript; charset=utf-8', body: contenido });
     if (o.config !== 'real') {
-      await contexto.route('**/configuracion.js', javascript(
+      await contexto.route(esArchivo('configuracion.js'), javascript(
         typeof o.config === 'string' ? o.config : comoScript({ KBAL_CONFIG: configuracion(o.config) })));
     }
     if (o.catalogo !== 'real') {
       const c = o.catalogo === undefined ? PRODUCTOS : o.catalogo;
-      await contexto.route('**/productos.js', javascript(typeof c === 'string' ? c : comoScript({
+      await contexto.route(esArchivo('productos.js'), javascript(typeof c === 'string' ? c : comoScript({
         KBAL_CATEGORIAS: (c.categorias || CATEGORIAS), KBAL_PRODUCTOS: Array.isArray(c) ? c : c.productos
       })));
     }

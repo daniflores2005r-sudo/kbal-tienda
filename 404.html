@@ -6,8 +6,8 @@
   <title>No encontramos esta página — Kbal</title>
   <meta name="robots" content="noindex">
   <meta name="theme-color" content="#26329A">
-  <!-- GitHub Pages muestra este archivo en cualquier dirección que no exista, a cualquier profundidad.
-       Por eso lleva todo adentro (estilos y logotipo) y no usa rutas relativas. -->
+  <!-- El servicio donde se publica la tienda (Cloudflare Pages, GitHub Pages…) muestra este archivo en cualquier dirección
+       que no exista, a cualquier profundidad. Por eso lleva todo adentro (estilos y logotipo) y no usa rutas relativas. -->
   <style>
     :root { color-scheme: light; }
     * { box-sizing: border-box; }
@@ -48,11 +48,13 @@
   <main>
     <h1>No encontramos esta página</h1>
     <p>Puede que el enlace esté incompleto o que la página ya no exista. En la tienda están todos los productos.</p>
-    <a id="ir" href="/kbal-tienda/">Ir a la tienda</a>
+    <a id="ir" href="/">Ir a la tienda</a>
   </main>
   <script>
-    // Con un dominio propio la tienda está en la raíz y no en /kbal-tienda/
-    if (!/\.github\.io$/i.test(location.hostname)) document.getElementById('ir').setAttribute('href', '/');
+    // En GitHub Pages la tienda no está en la raíz, sino en una carpeta con el nombre del repositorio
+    if (/\.github\.io$/i.test(location.hostname)) {
+      document.getElementById('ir').setAttribute('href', '/' + location.pathname.split('/')[1] + '/');
+    }
   </script>
 </body>
 </html>

@@ -17,8 +17,11 @@ Lo demás (`index.html`, la carpeta `recursos/`…) es el motor de la tienda. No
 
 ## Para empezar: 3 pasos
 
-1. [Publica la tienda en internet](#1-publica-la-tienda-en-internet) (se hace una sola vez, 2 minutos).
-2. [Activa los pedidos por correo](#2-activa-los-pedidos-por-correo) (una sola vez, 5 minutos).
+Antes de nada, **inicia sesión en GitHub** con la cuenta dueña de este repositorio. Sin sesión no aparecen los botones
+para editar.
+
+1. [Publica la tienda en internet](#1-publica-la-tienda-en-internet) (una sola vez, unos 10 minutos).
+2. [Activa los pedidos por correo](#2-activa-los-pedidos-por-correo) (una sola vez, unos 5 minutos).
 3. [Pon tus productos](#3-pon-tus-productos) (cuando quieras).
 
 > Los 42 productos que trae la tienda, con sus precios y dibujos, son **ejemplos**. Cámbialos por los tuyos antes de
@@ -28,50 +31,62 @@ Lo demás (`index.html`, la carpeta `recursos/`…) es el motor de la tienda. No
 
 ## 1. Publica la tienda en internet
 
-La tienda se publica gratis con GitHub Pages, desde esta misma página de GitHub. Los botones de GitHub están en inglés.
+La tienda se publica gratis con **Cloudflare Pages**: toma los archivos de este repositorio y los pone en una dirección
+que termina en `.pages.dev`. Los botones están en inglés y a veces cambian un poco de nombre o de lugar.
 
-1. Arriba, en la barra de este repositorio, entra a **Settings** (Configuración).
-2. En el menú de la izquierda, entra a **Pages**.
-3. En **Build and deployment**, en **Source**, deja elegido **Deploy from a branch**.
-4. En **Branch**, elige la rama **main**, deja la carpeta en **/ (root)** y presiona **Save**.
-5. Espera uno o dos minutos y recarga la página. Arriba aparecerá el aviso **Your site is live at…** con la dirección
-   de tu tienda:
-
-   **https://daniflores2005r-sudo.github.io/kbal-tienda/**
+1. Crea una cuenta gratis en [Cloudflare](https://dash.cloudflare.com/sign-up) y confirma tu correo.
+2. En el menú, entra a **Workers & Pages** y presiona **Create application**.
+3. Elige la pestaña **Pages** (no Workers) y presiona **Connect to Git** (también puede decir **Import an existing Git
+   repository**).
+4. Conecta tu cuenta de GitHub. Cuando pregunte a qué puede entrar, elige **Only select repositories** y marca solo
+   **kbal-tienda**.
+5. Selecciona **kbal-tienda** y presiona **Begin setup**.
+6. Llena la página así:
+   - **Project name:** el nombre que quieres en la dirección. Con `kbal`, la dirección sería `https://kbal.pages.dev`
+     (si ya está ocupado, Cloudflare le agrega unas letras).
+   - **Production branch:** deja la que aparece.
+   - **Framework preset:** **None**.
+   - **Build command** y **Build output directory:** déjalos vacíos.
+7. Presiona **Save and Deploy**. En uno o dos minutos te muestra la dirección de tu tienda.
 
 Esa es la dirección que compartes en WhatsApp, Instagram, Facebook o TikTok.
 
-Desde ese momento, cada cambio que guardes en los archivos se publica solo. Tarda entre 1 y 10 minutos en verse.
-Si no ves un cambio, espera unos minutos y recarga la página (o ábrela en una ventana privada).
+Desde ese momento, cada cambio que guardes en los archivos se publica solo, casi siempre en uno o dos minutos. Si no
+lo ves, recarga la página o ábrela en una ventana privada.
 
 ## 2. Activa los pedidos por correo
 
 Mientras no hagas este paso, la tienda está en **modo demostración**: se puede ver y probar, pero no envía pedidos.
-Lo notarás porque muestra un aviso arriba.
+Lo notarás por la franja amarilla de arriba, y porque al terminar una compra dice «Pedido de prueba: no se envió».
 
 La tienda usa un servicio gratuito llamado **FormSubmit**, que recibe cada pedido y lo reenvía a tu correo. No hay
 que crear ninguna cuenta.
 
+> **¿Qué correo usar?** Uno creado solo para la tienda. Este repositorio es público: cualquiera puede ver lo que escribes
+> en `configuracion.js`, y el historial de cambios lo guarda aunque después lo borres.
+
 1. Abre el archivo [`configuracion.js`](configuracion.js) y presiona el lápiz (**Edit this file**), arriba a la derecha.
 2. Busca la línea `correo: "",` y escribe tu correo entre las comillas. Ejemplo: `correo: "tucorreo@ejemplo.com",`
 3. Presiona el botón verde **Commit changes…** y luego **Commit changes** para guardar.
-4. Espera unos minutos, abre tu tienda y **haz un pedido de prueba** con tus propios datos.
-5. Te llegará un correo de FormSubmit (en inglés) con un botón **Activate Form**. Presiónalo una sola vez.
+4. Espera un par de minutos y abre tu tienda. La franja amarilla ya no debe estar. Si ves una **franja roja**, algo
+   quedó mal escrito: ahí mismo dice qué corregir.
+5. **Haz un pedido de prueba** con tus propios datos. La tienda avisará que no se pudo enviar: es normal, ese primer
+   pedido solo sirve para activar el servicio.
+6. Te llegará un correo de FormSubmit (en inglés) con un botón **Activate Form**. Presiónalo una sola vez.
    Si no lo ves, búscalo en la carpeta de spam o correo no deseado.
-6. Ese primer pedido solo sirve para activar el servicio: no te llega, y la tienda avisa que no se pudo enviar.
-   Es normal. **Repite el pedido de prueba**: ese ya te llega, igual que todos los que vengan después.
+7. **Repite el pedido de prueba.** Ese ya te llega, igual que todos los que vengan después.
 
 Qué recibes en cada pedido: un correo con el asunto `Nuevo pedido KB-261226-X7Q4 · Nombre Apellido · $32.98` y una
 tabla con el número de pedido, la fecha, nombre, apellido, teléfono, correo, departamento, ciudad, dirección, punto
 de referencia, indicaciones, los productos con sus cantidades y el total a cobrar. Si respondes ese correo, la
 respuesta le llega al cliente.
 
-**Tu correo queda a la vista.** Lo que escribes en `configuracion.js` es público: cualquiera que revise el código de
-la página puede verlo. Si prefieres ocultarlo, después de activar FormSubmit te envía un código (una serie de letras
-y números): escríbelo en `correo` en lugar de tu dirección y haz otro pedido de prueba para confirmar que te sigue
-llegando.
-
 Si cambias de correo o cambias la dirección de tu tienda, repite estos pasos.
+
+**Opcional: que tu correo no se vea en la página.** Después de activar, FormSubmit te envía un código (una serie de
+letras y números). Escríbelo en `correo` en lugar de tu dirección y haz otro pedido de prueba. El código quita tu correo
+de la página, pero no del historial de cambios. Si lo usas, pon también tu WhatsApp ([sección 4](#4-tu-contacto)): es la
+salida que le queda al cliente si un pedido no se puede enviar.
 
 ¿Prefieres otro servicio? En `configuracion.js` están explicadas dos alternativas: Web3Forms y un servidor propio.
 
@@ -89,25 +104,49 @@ cómo hacer lo más común. Para editarlo: ábrelo, presiona el lápiz, cambia l
 - **Quitar un producto:** borra su bloque completo.
 - **Tallas o colores:** `opciones: [{ nombre: "Talla", valores: ["S", "M", "L"] }],`
 
+### Revisa cada cambio
+
+Después de guardar, abre tu tienda con `/?revisar` al final de la dirección. Por ejemplo: `https://kbal.pages.dev/?revisar`
+
+Arriba aparece un recuadro que dice «Todo en orden» o la lista de lo que hay que corregir: un precio mal escrito, un
+`id` repetido, una foto que no abre… Tus clientes no ven ese recuadro.
+
 ### Tus fotos
 
-1. Usa fotos **cuadradas** (lo ideal: 800 × 800 píxeles), en formato `.jpg` o `.webp`. Nombres de archivo en
-   minúsculas, sin espacios ni tildes: `gorra-negra.jpg`.
-2. Entra a la carpeta [`imagenes/productos`](imagenes/productos), presiona **Add file → Upload files**, arrastra tus
-   fotos y guarda con **Commit changes**.
-3. En `productos.js`, escribe la ruta en el producto: `imagen: "imagenes/productos/gorra-negra.jpg",`
+1. Usa fotos **cuadradas de 800 × 800 píxeles**, en formato `.jpg` o `.webp`, de **menos de 300 KB**. Una foto recién
+   tomada pesa varios MB y tarda mucho en cargar: recórtala y redúcela con el editor de tu celular o con una app para
+   cambiar el tamaño de fotos.
+2. Ponles un nombre en minúsculas, sin espacios ni tildes: `gorra-negra.jpg`.
+3. Entra a la carpeta [`imagenes/productos`](imagenes/productos) y presiona **Add file → Upload files**. Arrastra tus
+   fotos o, en el celular, toca **choose your files**. Guarda con **Commit changes**.
+4. En `productos.js`, escribe la ruta en el producto: `imagen: "imagenes/productos/gorra-negra.jpg",`
 
 Si un producto todavía no tiene foto, deja `imagen: "",` y la tienda muestra un recuadro con el nombre de la categoría.
 
 ### Si la tienda deja de mostrar los productos
 
-Casi siempre es una coma o una comilla que se borró en el último cambio. Revisa los «3 errores más comunes» que
-están explicados arriba de `productos.js`. Para volver atrás: abre el archivo, presiona **History** y recupera la
-versión anterior. Consejo: haz un cambio a la vez y revisa tu tienda después de guardar.
+Ábrela: el aviso dice en qué archivo y en qué línea está el error (al abrir el archivo en GitHub, el número de línea
+sale a la izquierda). Casi siempre es una de estas cuatro cosas:
+
+- Falta una **coma** al final de un dato o de un bloque.
+- Falta la **comilla** que cierra un texto.
+- Hay **comillas curvas** (“ ”), que aparecen al pegar textos desde WhatsApp, Notas o Word. Deben ser rectas: `"`.
+- Un **precio** lleva coma o signo de dólar. Así no: `24,99` ni `$24.99`. Así sí: `24.99`
+
+Si no lo encuentras, vuelve a la última versión que funcionaba:
+
+1. Abre el archivo y presiona **History** (en el celular, el ícono de reloj).
+2. En la lista, busca el último cambio que funcionaba (normalmente es el segundo) y presiona su ícono `< >`
+   (**View code at this point**).
+3. Presiona el ícono de los dos cuadros (**Copy raw file**).
+4. Vuelve al archivo actual, presiona el lápiz, selecciona todo el texto, bórralo y pega el que copiaste.
+5. Guarda con **Commit changes**.
+
+Consejo: haz un cambio a la vez y revisa tu tienda después de guardar.
 
 ## 4. Tu contacto
 
-En [`configuracion.js`](configuracion.js), en la sección **CONTACTO**, puedes poner tu WhatsApp y los enlaces de tu
+En [`configuracion.js`](configuracion.js), en la sección **CONTACTO**, puedes poner tu WhatsApp y tus cuentas de
 Instagram, Facebook y TikTok. Lo que dejes vacío no se muestra.
 
 Vale la pena poner el **WhatsApp**: aparece en la tienda y, si algún día un pedido no se puede enviar por correo, el
@@ -119,6 +158,12 @@ cliente puede mandártelo por WhatsApp con un toque.
 2. Contacta al cliente por teléfono o WhatsApp para confirmar los productos, la dirección y el día de entrega.
 3. Entrega el pedido y cobra en efectivo el **total a cobrar** que indica el correo.
 
+Dos casos especiales, cuando al cliente se le corta la conexión justo al confirmar:
+
+- **Dos correos con el mismo número** son un solo pedido: lo envió otra vez para asegurarse.
+- **Un correo que dice «Reemplaza al pedido»** y otro número: el cliente cambió algo y volvió a enviar. Entrega solo el
+  nuevo.
+
 La tienda no lleva inventario ni cobra en línea: es tu vitrina y tu libreta de pedidos. Si un producto se te acaba,
 márcalo como agotado en `productos.js`.
 
@@ -126,36 +171,51 @@ márcalo como agotado en `productos.js`.
 
 **No me llegan los pedidos.**
 Revisa, en este orden: 1) la carpeta de spam; 2) que hayas presionado **Activate Form** en el correo de FormSubmit;
-3) que tu correo esté bien escrito en `configuracion.js`; 4) que la tienda ya no muestre el aviso de modo
-demostración. Si un pedido no se puede enviar, el cliente ve un aviso y puede reintentarlo, enviártelo por WhatsApp o
-por correo, o copiarlo.
+3) que la tienda no muestre arriba una franja amarilla (falta el correo) o roja (algo está mal escrito en
+`configuracion.js`). Si un pedido no se puede enviar, el cliente ve un aviso y puede reintentarlo, copiarlo o, si pusiste
+tus datos de contacto, enviártelo por WhatsApp o por correo.
 
 **Hice un cambio y no se ve.**
-GitHub tarda de 1 a 10 minutos en publicar. Recarga la página o ábrela en una ventana privada.
+Espera unos minutos y recarga la página, o ábrela en una ventana privada. Si sigue igual, entra a tu proyecto en
+Cloudflare y mira si la última publicación (**Deployments**) terminó bien.
 
 **¿Cuánto cuesta?**
-Nada. GitHub Pages y FormSubmit eran gratuitos cuando se creó esta tienda.
+Nada. Cloudflare Pages y FormSubmit eran gratuitos cuando se creó esta tienda. Solo pagarías si compras un dominio.
 
 **¿Puedo usar mi propia dirección, por ejemplo `www.mitienda.com`?**
-Sí. Compra el dominio y escríbelo en **Settings → Pages → Custom domain**. Después, cambia la dirección anterior por
-la nueva en las líneas `og:url` y `og:image` de `index.html` (son las que usan WhatsApp y Facebook para mostrar la
-vista previa del enlace) y vuelve a activar los pedidos, como en el paso 2.
+Sí. Compra el dominio y, en tu proyecto de Cloudflare, entra a **Custom domains → Set up a domain** y escribe la
+dirección con `www`. Cloudflare te dirá qué registro crear en la página donde compraste el dominio, en la sección DNS: uno
+de tipo **CNAME**, con nombre `www` y la dirección `.pages.dev` de tu tienda como valor. Puede tardar unas horas en
+funcionar. Al final, vuelve a activar los pedidos, como en el paso 2.
 
-**¿Puedo publicarla en otro lugar que no sea GitHub?**
-Sí. Es una carpeta de archivos normales: funciona en cualquier servicio de páginas web (Netlify, Cloudflare Pages,
-Hostinger…). Sube todos los archivos tal como están y vuelve a activar los pedidos, como en el paso 2.
+**¿Puedo publicarla en otro lugar?**
+Sí. Es una carpeta de archivos normales: funciona en cualquier servicio de páginas web (Netlify, Hostinger…). Sube
+todos los archivos tal como están y vuelve a activar los pedidos, como en el paso 2. GitHub también publica páginas y
+sirve para ver cómo queda la tienda, pero
+[sus normas](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) no permiten usarlo
+para vender.
 
 **¿Dónde quedan los datos de mis clientes?**
 En tu correo. La tienda no tiene base de datos. El carrito y lo que el cliente escribe en el formulario se guardan
 solo en su propio teléfono o computadora. FormSubmit conserva una copia de los envíos durante un tiempo limitado.
 
-**¿Puedo cambiar el nombre, el lema o el logo?**
-El nombre y el lema están en `configuracion.js`. El logo y los íconos están en la carpeta `imagenes/marca/`, y los
-colores, al inicio de `recursos/estilos.css`.
+**¿Puedo cambiar el nombre, los colores o el ícono?**
+Sí:
+
+- **Nombre y lema:** en `configuracion.js`. La marca de la tienda es el nombre escrito, no una imagen.
+- **Vista previa del enlace** en WhatsApp y Facebook: en `index.html`, los textos de `og:site_name`, `og:title`,
+  `og:description` y `og:image:alt`; y la imagen `imagenes/marca/compartir.png` (reemplázala por otra de 1200 × 630
+  píxeles con el mismo nombre). Esa imagen se toma de este repositorio: si le cambias el nombre al repositorio o lo haces
+  privado, la vista previa queda sin imagen.
+- **Ícono de la pestaña:** `favicon.svg`, `favicon-32.png` y `apple-touch-icon.png`, en `imagenes/marca/`.
+- **Colores:** al inicio de `recursos/estilos.css`, y `theme-color` en `index.html`.
+- **Página de «no encontrado»:** `404.html` lleva su propio nombre y sus propios colores.
+
+`logo.svg` y `logo-blanco.svg`, en `imagenes/marca/`, son para tus redes sociales: la tienda no los usa.
 
 **¿Puedo probar la tienda sin publicarla?**
-Sí: descarga los archivos y abre `index.html` con doble clic. Verás todo en modo demostración. El envío de pedidos
-solo funciona con la tienda publicada.
+Sí: en la página principal de este repositorio, presiona **Code → Download ZIP**, descomprime el archivo y abre
+`index.html` con doble clic. El envío de pedidos solo funciona con la tienda publicada.
 
 ---
 
@@ -180,8 +240,10 @@ pruebas/                   pruebas automáticas (no forman parte del sitio)
 
 - El sitio no hace ninguna petición a terceros al cargar. La única salida es el envío del pedido al confirmar
   (FormSubmit, Web3Forms o una URL propia, según `configuracion.js`).
-- Estado en el navegador: carrito en `localStorage` (`kbal.carrito.v1`); borrador del formulario y último pedido en
-  `sessionStorage`.
+- Un servidor propio recibe `{ asunto, texto, pedido }` por POST (JSON enviado como `text/plain`) y debe contestar
+  `{"ok": true}` con `Access-Control-Allow-Origin`. Con cualquier otra respuesta, el cliente ve que no se envió.
+- Estado en el navegador: el carrito en `localStorage` (`kbal.carrito.v1`); en `sessionStorage`, el borrador del
+  formulario, el último pedido, el pedido que no se sabe si llegó y la posición en cada página.
 - Política de seguridad de contenido (CSP) en `index.html`: sin scripts ni estilos en línea.
 
 Pruebas (Node 18 o superior):
