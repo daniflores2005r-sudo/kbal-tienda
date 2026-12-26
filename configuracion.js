@@ -5,9 +5,9 @@
  *  Aquí están los datos generales de tu tienda: su nombre, cómo te llegan los
  *  pedidos y tus datos de contacto.
  *
- *  LO PRIMERO, y lo único obligatorio: activa los pedidos en la sección
- *  "PEDIDOS POR CORREO" (más abajo). Mientras no lo hagas, la tienda trabaja en
- *  MODO DEMOSTRACIÓN y no envía pedidos.
+ *  Lo único obligatorio es la clave de la sección "PEDIDOS POR CORREO" (más
+ *  abajo), y ya está puesta. Si la borras, la tienda trabaja en MODO
+ *  DEMOSTRACIÓN y no envía pedidos.
  *
  *  CÓMO EDITAR ESTE ARCHIVO (no necesitas saber programar)
  *    - Cambia solo lo que está entre comillas "así" (o los números).
@@ -44,7 +44,8 @@ window.KBAL_CONFIG = {
   //  Si algo queda mal escrito, sale una franja roja o el aviso "No pudimos
   //  cargar la tienda": ahí mismo dice qué corregir.
   //
-  //  QUÉ HACER
+  //  QUÉ HACER  (la clave ya está puesta: ve directo al paso 3; los dos primeros
+  //  te sirven si algún día quieres recibir los pedidos en otro correo)
   //    1. Entra a https://web3forms.com, escribe el correo donde quieres recibir
   //       los pedidos y crea tu clave de acceso ("Access Key"). Es gratis hasta
   //       250 pedidos al mes.
@@ -85,7 +86,7 @@ window.KBAL_CONFIG = {
     proveedor: "web3forms",
 
     // Con web3forms: tu clave de acceso ("Access Key").
-    web3formsClave: "",
+    web3formsClave: "e608a384-270b-4b20-b242-d6017dda9935",
 
     // Con formsubmit: tu correo, donde llegan los pedidos
     // (o el código que FormSubmit te manda después de activar).

@@ -21,7 +21,7 @@ Antes de nada, **inicia sesión en GitHub** con la cuenta dueña de este reposit
 para editar.
 
 1. [Publica la tienda en internet](#1-publica-la-tienda-en-internet) (una sola vez, unos 10 minutos).
-2. [Activa los pedidos por correo](#2-activa-los-pedidos-por-correo) (una sola vez, unos 5 minutos).
+2. [Prueba los pedidos por correo](#2-prueba-los-pedidos-por-correo) (una sola vez, unos 5 minutos).
 3. [Pon tus productos](#3-pon-tus-productos) (cuando quieras).
 
 > Los 42 productos que trae la tienda, con sus precios y dibujos, son **ejemplos**. Cámbialos por los tuyos antes de
@@ -54,40 +54,44 @@ Esa es la dirección que compartes en WhatsApp, Instagram, Facebook o TikTok.
 Desde ese momento, cada cambio que guardes en los archivos se publica solo, casi siempre en uno o dos minutos. Si no
 lo ves, recarga la página o ábrela en una ventana privada.
 
-## 2. Activa los pedidos por correo
+## 2. Prueba los pedidos por correo
 
-Mientras no hagas este paso, la tienda está en **modo demostración**: se puede ver y probar, pero no envía pedidos.
-Lo notarás por la franja amarilla de arriba, y porque al terminar una compra dice «Pedido de prueba: no se envió».
+La clave que conecta la tienda con tu correo **ya está puesta**. Falta comprobar que los pedidos te llegan:
 
-La tienda usa un servicio gratuito llamado **Web3Forms**, que recibe cada pedido y lo reenvía a tu correo. Solo
-necesitas una **clave**, que se consigue con tu correo. El plan gratis alcanza para 250 pedidos al mes.
+1. Con la tienda ya publicada, **haz un pedido de prueba** con tus propios datos.
+2. **Revisa que te llegue el correo.** Si cayó en spam, márcalo como «No es spam» para que los próximos lleguen a tu
+   bandeja de entrada.
 
-1. Entra a [web3forms.com](https://web3forms.com) y crea tu clave: presiona **Create Access Key** (también puede decir
-   **Get Started**) y escribe **el correo donde quieres recibir los pedidos**. Si pide un nombre, escribe `Kbal`.
-2. Abre el correo que te manda Web3Forms (si no lo ves, búscalo en spam o correo no deseado) y copia la clave. Es una
-   serie de 36 letras, números y guiones, como `1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d`.
-3. Abre el archivo [`configuracion.js`](configuracion.js) y presiona el lápiz (**Edit this file**), arriba a la derecha.
-4. Busca la línea `web3formsClave: "",` y pega la clave entre las comillas. Debe quedar así, en un solo renglón:
-   `web3formsClave: "1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d",`
-5. Presiona el botón verde **Commit changes…** y luego **Commit changes** para guardar.
-6. Espera un par de minutos y abre tu tienda. La franja amarilla ya no debe estar. Si ves una **franja roja** o el aviso
-   «No pudimos cargar la tienda», algo quedó mal escrito: ahí mismo dice qué corregir.
-7. **Haz un pedido de prueba** con tus propios datos y **revisa que te llegue el correo**. Si cayó en spam, márcalo como
-   «No es spam» para que los próximos lleguen a tu bandeja de entrada. No compartas la tienda hasta ver ese correo.
-
-La clave no es una contraseña: está hecha para ir en páginas web, y solo sirve para mandarte mensajes. Así tu correo no
-aparece en la tienda ni en este repositorio, que es público.
+No compartas la tienda hasta ver ese correo. Si no aparece, mira «No me llegan los pedidos» en las
+[preguntas frecuentes](#preguntas-frecuentes).
 
 Qué recibes en cada pedido: un correo con el asunto `Nuevo pedido KB-261226-X7Q4 · Nombre Apellido · $32.98` y el número
 de pedido, la fecha, nombre, apellido, teléfono, correo, departamento, ciudad, dirección, punto de referencia,
 indicaciones, los productos con sus cantidades y el total a cobrar. Si respondes ese correo, la respuesta le llega al
 cliente.
 
-Si más adelante cambias de correo, crea otra clave con el nuevo, borra la anterior de `configuracion.js` y pega la nueva
-en su lugar.
+Los pedidos te llegan por medio de un servicio gratuito llamado **Web3Forms**, que alcanza para 250 pedidos al mes. La
+clave no es una contraseña: está hecha para ir en páginas web, y solo sirve para mandarte mensajes. Así tu correo no
+aparece en la tienda ni en este repositorio, que es público.
 
 **Pon también tu WhatsApp** ([sección 4](#4-tu-contacto)): si algún día un pedido no se puede enviar por correo, es la
 salida que le queda al cliente.
+
+### Si quieres recibirlos en otro correo
+
+1. Entra a [web3forms.com](https://web3forms.com) y crea otra clave: presiona **Create Access Key** (también puede decir
+   **Get Started**) y escribe **el correo nuevo**. Si pide un nombre, escribe `Kbal`.
+2. Abre el correo que te manda Web3Forms (si no lo ves, búscalo en spam o correo no deseado) y copia la clave. Es una
+   serie de 36 letras, números y guiones, como `1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d`.
+3. Abre el archivo [`configuracion.js`](configuracion.js) y presiona el lápiz (**Edit this file**), arriba a la derecha.
+4. Busca el renglón que empieza con `web3formsClave:`, borra la clave anterior y pega la nueva entre las comillas. Debe
+   quedar así, en un solo renglón: `web3formsClave: "1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d",`
+5. Presiona el botón verde **Commit changes…** y luego **Commit changes** para guardar.
+6. Espera un par de minutos, abre tu tienda y haz otro pedido de prueba.
+
+Si después de un cambio ves una **franja amarilla**, falta la clave: la tienda está en modo demostración y no envía
+pedidos. Si ves una **franja roja** o el aviso «No pudimos cargar la tienda», algo quedó mal escrito: ahí mismo dice qué
+corregir.
 
 ¿Prefieres otro servicio? En `configuracion.js` están explicadas dos alternativas: FormSubmit y un servidor propio.
 
