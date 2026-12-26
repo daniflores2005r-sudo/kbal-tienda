@@ -1320,8 +1320,14 @@
       ', que quizá ya nos ' + (numeros.length > 1 ? 'llegaron' : 'llegó') + '. Te entregaremos solo el nuevo.');
   }
 
-  // Al abrir la tienda con un pedido en duda, un aviso lo dice si no está a la vista el bloque que lo explica
+  // Al abrir la tienda con un pedido en duda, un aviso lo dice si no está a la vista el bloque que lo explica. Si otra
+  // pestaña lo está enviando, se le da tiempo de terminar
   function recordarDuda() {
+    const falta = esperaPorOtraPestana();
+    if (falta) {
+      window.setTimeout(recordarDuda, falta);
+      return;
+    }
     if (enviando || !carrito.length || !pedidosEnDuda().length || (vista === 'pagar' && !$('error-envio').hidden)) return;
     avisar('No sabemos si tu último pedido llegó a la tienda',
       { icono: 'error', accion: vista === 'pagar' ? '' : 'Revisar pedido', ruta: '#/pagar', duracion: 12000 });
@@ -1407,14 +1413,14 @@
       avisar('Otra pestaña está enviando tu pedido. Espera unos segundos.', { icono: 'info' });
       return;
     }
-    const repetido = esElPendiente(pedido);
-    if (repetido) pedido = pendiente.pedido;
-    const dudoso = repetido && pendiente.dudoso;
+    if (esElPendiente(pedido)) pedido = pendiente.pedido;
+    const dudoso = pedidosEnDuda().indexOf(pedido.numero) !== -1; // va otra vez: el envío anterior quizá sí llegó
     const enviado = carrito;
     const envio = N.construirEnvio(pedido, config.pedidos);
     guardarBorrador();
     // Mientras va en camino queda como dudoso: si se cierra la página, nadie sabrá si llegó
     anotarPendiente(pedido, dudoso || envio.modo === 'real', envio.modo === 'real');
+    const anotado = leerDudas().hora; // si al terminar es otra, el cliente siguió en otra pestaña
 
     if (envio.modo === 'error') {
       mostrarErrorEnvio('configuracion', envio.mensaje);
@@ -1429,20 +1435,18 @@
       return;
     }
     pedirEnvio(envio).then(function (resultado) {
-      sincronizarCarrito(); // si el celular detuvo esta pestaña, el cliente pudo cambiarlo en otra
+      sincronizarCarrito(); // el celular pudo detener esta pestaña mientras el carrito cambiaba en otra
       pintarEnviando(false);
-      if (resultado.ok) {
-        confirmarPedido(pedido, false, enviado);
-        return;
-      }
-      if (leerDudas().enCamino !== pedido.numero) { // el celular detuvo esta pestaña y el cliente siguió en otra
+      if (leerDudas().hora !== anotado) { // manda la última que envió; esta solo muestra cómo quedó todo
         olvidarPendiente();
         sincronizarCarrito();
         recordarDuda();
-        return;
+      } else if (resultado.ok) {
+        confirmarPedido(pedido, false, enviado);
+      } else {
+        anotarPendiente(pedido, dudoso || resultado.motivo === 'sin-respuesta'); // con otra respuesta es seguro que no llegó
+        mostrarErrorEnvio(resultado.motivo, resultado.mensaje);
       }
-      anotarPendiente(pedido, dudoso || resultado.motivo === 'sin-respuesta'); // con otra respuesta es seguro que no llegó
-      mostrarErrorEnvio(resultado.motivo, resultado.mensaje);
     });
   }
 
@@ -2110,10 +2114,7 @@
     aplicarRuta('inicio');
     if (escrito && vista === 'catalogo' && !dialogoActivo) buscar(escrito);
     avisarPerdidos(carritoGuardado);
-    // Si otra pestaña está enviando el pedido, se le da tiempo de terminar
-    const falta = esperaPorOtraPestana();
-    if (falta) window.setTimeout(recordarDuda, falta);
-    else recordarDuda();
+    recordarDuda();
   }
 
   arrancar();

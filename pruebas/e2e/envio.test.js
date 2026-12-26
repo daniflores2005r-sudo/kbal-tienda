@@ -1037,6 +1037,65 @@ prueba('una pestaña detenida mientras enviaba respeta lo que otra dejó en duda
   assert.equal((await t.servicio.llegaron(3)).cuerpo['Reemplaza al pedido'], primero + ', ' + segundo);
 });
 
+prueba('si la compra se confirmó en otra pestaña, la detenida no le quita al carrito lo que el cliente agregó después', con(WEB3FORMS, [RETENER, EXITO, EXITO]), async (t) => {
+  const { otra } = await seguirEnOtraPestana(t);
+  await otra.muestraGracias();
+  await otra.ir('#/');
+  await otra.agregar('mouse'); // también iba en el pedido anterior
+  t.servicio.liberar(EXITO);
+  await textoEs(t.el('confirmar-pedido'), 'Confirmar pedido');
+  await t.contadorEs(1);
+  await oculto(t.el('aviso-reemplazo'));
+  await t.confirmar();
+  await t.muestraGracias();
+  assert.equal((await t.servicio.llegaron(3)).cuerpo['Reemplaza al pedido'], undefined);
+});
+
+prueba('si una pestaña detenida sabe que su pedido llegó cuando otra ya envía el que lo reemplaza, manda la otra', con(WEB3FORMS, [RETENER, RETENER, EXITO]), async (t) => {
+  const { otra, primero, segundo } = await seguirEnOtraPestana(t);
+  t.servicio.liberar(EXITO);
+  await textoEs(t.el('confirmar-pedido'), 'Confirmar pedido');
+  await contiene(t.el('aviso-reemplazo'), primero);
+  await oculto(t.aviso('No sabemos si')); // la otra todavía no termina
+  t.servicio.liberar(ERROR_500);
+  await muestraFallo(otra, FALLO);
+  await otra.el('reintentar').click();
+  await otra.muestraGracias();
+  const ultimo = (await t.servicio.llegaron(3)).cuerpo;
+  assert.deepEqual([ultimo.Pedido, ultimo['Reemplaza al pedido']], [segundo, primero]);
+  await t.rutaEs('#/');
+});
+
+prueba('si el mismo pedido va en camino desde dos pestañas, que falle una no oculta el fallo de la otra', con(WEB3FORMS, [RETENER, RETENER, EXITO]), async (t) => {
+  await t.pedir();
+  const primero = (await t.servicio.llegaron(1)).cuerpo;
+  const copia = await duplicar(t);
+  await copia.el('reintentar').click();
+  await t.servicio.llegaron(2);
+  t.servicio.liberar(ERROR_500);
+  await textoEs(t.el('confirmar-pedido'), 'Confirmar pedido');
+  t.servicio.liberar(ABORTAR);
+  await muestraFallo(copia, DUDA);
+  await copia.el('reintentar').click();
+  await copia.muestraGracias();
+  assert.deepEqual((await t.servicio.llegaron(3)).cuerpo, primero);
+});
+
+prueba('si el mismo pedido va en camino desde dos pestañas y una falla, sigue en duda por lo que pase con la otra', con(WEB3FORMS, [ERROR_500, RETENER, ERROR_500, EXITO]), async (t) => {
+  await t.pedir();
+  await muestraFallo(t, FALLO);
+  const copia = await duplicar(t);
+  await t.el('reintentar').click();
+  const primero = (await t.servicio.llegaron(2)).cuerpo.Pedido;
+  await copia.confirmar();
+  await muestraFallo(copia, DUDA);
+  t.servicio.liberar(EXITO);
+  await visible(t.aviso('No sabemos si tu último pedido llegó a la tienda'));
+  await t.confirmar();
+  await t.muestraGracias();
+  assert.equal((await t.servicio.llegaron(4)).cuerpo['Reemplaza al pedido'], primero);
+});
+
 prueba('una pestaña espera a la que está enviando aunque la hora anotada vaya un poco adelantada', con(WEB3FORMS, [RETENER, EXITO]), async (t) => {
   const otra = await t.otraPestana('#/pagar');
   await otra.llenarFormulario();
