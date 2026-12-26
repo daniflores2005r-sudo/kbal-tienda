@@ -1,0 +1,1150 @@
+/*
+ * Kbal · Núcleo de la tienda (lógica pura)
+ *
+ * Aquí viven las reglas de la tienda: precios, catálogo, carrito, validación del
+ * formulario, armado del pedido y de la petición que lo envía por correo.
+ * No toca la página, la red ni el almacenamiento: solo recibe datos y devuelve datos.
+ *
+ * Reglas de todo el archivo:
+ *   - Nunca lanza errores por datos mal escritos: devuelve un valor "vacío".
+ *   - Nunca modifica lo que recibe: siempre devuelve objetos y arreglos nuevos.
+ *   - Los importes son centavos enteros (USD); solo formatearPrecio produce texto.
+ *
+ * En el navegador queda disponible como window.KbalNucleo; en Node, con require().
+ * Normalmente no hace falta editar este archivo.
+ */
+(function (raiz, fabrica) {
+  if (typeof module === 'object' && module.exports) { module.exports = fabrica(); }
+  else { raiz.KbalNucleo = fabrica(); }
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  // ════════════════════════════════════════════════════════════════════════
+  // Constantes
+  // ════════════════════════════════════════════════════════════════════════
+
+  const MAXIMO_POR_PRODUCTO = 20;
+  const FORMA_PAGO = 'Pago contra entrega';
+  const ENVIO_TEXTO = 'Gratis';
+
+  // ════════════════════════════════════════════════════════════════════════
+  // Utilidades internas (no se exportan)
+  // ════════════════════════════════════════════════════════════════════════
+
+  // ¿La propiedad es propia del objeto? Seguro ante claves como "__proto__" o "constructor".
+  function tiene(objeto, clave) {
+    return Object.prototype.hasOwnProperty.call(objeto, clave);
+  }
+
+  // Objeto de datos: ni nulo, ni arreglo, ni texto, ni número.
+  function esObjeto(valor) {
+    return valor !== null && typeof valor === 'object' && !Array.isArray(valor);
+  }
+
+  // Lee una propiedad propia; undefined si falta o si "objeto" no es un objeto.
+  function leer(objeto, clave) {
+    return esObjeto(objeto) && tiene(objeto, clave) ? objeto[clave] : undefined;
+  }
+
+  // Crea una propiedad propia sin sorpresas aunque la clave sea "__proto__".
+  function definir(objeto, clave, valor) {
+    Object.defineProperty(objeto, clave, {
+      value: valor, enumerable: true, writable: true, configurable: true
+    });
+  }
+
+  // Copia superficial y segura de las propiedades propias de un objeto.
+  function copiar(objeto) {
+    const copia = {};
+    if (esObjeto(objeto)) {
+      Object.keys(objeto).forEach(function (clave) { definir(copia, clave, objeto[clave]); });
+    }
+    return copia;
+  }
+
+  // String() que nunca falla (null → 'null').
+  function aCadena(valor) {
+    try { return String(valor); } catch (error) { return ''; }
+  }
+
+  // Texto de cualquier valor: null y undefined → ''.
+  function aTexto(valor) {
+    return valor === null || valor === undefined ? '' : aCadena(valor);
+  }
+
+  // Number() que nunca falla (un símbolo, por ejemplo → NaN).
+  function aNumero(valor) {
+    try { return Number(valor); } catch (error) { return NaN; }
+  }
+
+  // Número finito o 0 (para ordenar sin sorpresas).
+  function numeroOCero(valor) {
+    return Number.isFinite(valor) ? valor : 0;
+  }
+
+  // Rellena con ceros a la izquierda: ceros(5, 2) → '05'.
+  function ceros(numero, ancho) {
+    let texto = String(numero);
+    while (texto.length < ancho) { texto = '0' + texto; }
+    return texto;
+  }
+
+  // encodeURIComponent que nunca falla (repara medios emojis sueltos).
+  function codificar(valor) {
+    const texto = aTexto(valor);
+    try {
+      return encodeURIComponent(texto);
+    } catch (error) {
+      return encodeURIComponent(texto.replace(PARES_Y_SUELTOS, function (tramo) {
+        return tramo.length === 2 ? tramo : '\ufffd';
+      }));
+    }
+  }
+
+  // ════════════════════════════════════════════════════════════════════════
+  // 1. Texto
+  // ════════════════════════════════════════════════════════════════════════
+
+  const CONTROL = /[\u0000-\u001f\u007f]/g;
+  const BLANCOS = /\s+/g;
+  const BLANCOS_FINALES = /\s+$/;
+  const DIACRITICOS = /[\u0300-\u036f]/g;
+  const MEDIO_EMOJI_FINAL = /[\ud800-\udbff]$/;
+  const PARES_Y_SUELTOS = /[\ud800-\udbff][\udc00-\udfff]|[\ud800-\udfff]/g;
+
+  /**
+   * Prepara un texto para buscar: sin acentos, en minúsculas y con espacios simples.
+   * normalizarTexto('  Audífonos   BLUETOOTH ') → 'audifonos bluetooth'
+   */
+  function normalizarTexto(valor) {
+    return aTexto(valor)
+      .normalize('NFD')
+      .replace(DIACRITICOS, '')
+      .toLowerCase()
+      .replace(BLANCOS, ' ')
+      .trim();
+  }
+
+  /**
+   * Limpia un texto escrito por una persona: quita saltos de línea y espacios de sobra.
+   * Si "maximo" es un entero positivo, corta el texto a esa cantidad de caracteres.
+   */
+  function limpiarTexto(valor, maximo) {
+    const texto = aTexto(valor).replace(CONTROL, ' ').replace(BLANCOS, ' ').trim();
+    if (!Number.isInteger(maximo) || maximo <= 0 || texto.length <= maximo) { return texto; }
+    // Al cortar no se deja medio emoji al final (rompería los enlaces de WhatsApp y correo).
+    return texto.slice(0, maximo).replace(MEDIO_EMOJI_FINAL, '').replace(BLANCOS_FINALES, '');
+  }
+
+  // ════════════════════════════════════════════════════════════════════════
+  // 2. Dinero
+  // ════════════════════════════════════════════════════════════════════════
+
+  /**
+   * Convierte un precio en dólares (número o texto como '9.5') a centavos enteros.
+   * Devuelve NaN si no es un precio válido (texto raro, negativo, vacío, otro tipo).
+   */
+  function aCentavos(precio) {
+    let dolares = NaN;
+    if (typeof precio === 'number') {
+      dolares = precio;
+    } else if (typeof precio === 'string' && precio.trim() !== '') {
+      dolares = Number(precio);
+    }
+    if (!Number.isFinite(dolares) || dolares < 0) { return NaN; }
+    const centavos = Math.round(dolares * 100);
+    return Number.isFinite(centavos) ? centavos + 0 : NaN;   // "+ 0" convierte -0 en 0
+  }
+
+  // Separa los miles con coma: 1234567 → '1,234,567'.
+  function conMiles(entero) {
+    return String(entero).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  }
+
+  /**
+   * Convierte centavos a texto: formatearPrecio(123456) → '$1,234.56'.
+   * Valores no válidos o negativos → '$0.00'.
+   */
+  function formatearPrecio(centavos) {
+    if (!Number.isFinite(centavos) || centavos < 0) { return '$0.00'; }
+    const total = Math.round(centavos);
+    return '$' + conMiles(Math.floor(total / 100)) + '.' + ceros(total % 100, 2);
+  }
+
+  /**
+   * Porcentaje de descuento entre el precio actual y el anterior (ambos en centavos).
+   * porcentajeDescuento(2499, 2999) → 17. Si no hay oferta → 0.
+   */
+  function porcentajeDescuento(precio, precioAnterior) {
+    if (!Number.isFinite(precio) || !Number.isFinite(precioAnterior)) { return 0; }
+    if (!(precio > 0) || !(precioAnterior > precio)) { return 0; }
+    return Math.round((1 - precio / precioAnterior) * 100);
+  }
+
+  // ════════════════════════════════════════════════════════════════════════
+  // 3. Catálogo
+  // ════════════════════════════════════════════════════════════════════════
+
+  const ID_VALIDO = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
+  // Categorías válidas { id, nombre }, sin repetidas.
+  function prepararCategorias(crudas, avisos) {
+    const categorias = [];
+    if (!Array.isArray(crudas)) {
+      avisos.push('La lista de categorías no es válida (debe ser una lista entre corchetes): no se cargó ninguna categoría.');
+      return categorias;
+    }
+    const vistas = new Set();
+    for (let i = 0; i < crudas.length; i += 1) {
+      const id = limpiarTexto(leer(crudas[i], 'id'));
+      const nombre = limpiarTexto(leer(crudas[i], 'nombre'));
+      if (id === '' || nombre === '') { continue; }
+      if (vistas.has(id)) {
+        avisos.push('Categoría "' + id + '": el id está repetido; solo se usa la primera.');
+        continue;
+      }
+      vistas.add(id);
+      categorias.push({ id: id, nombre: nombre });
+    }
+    return categorias;
+  }
+
+  // Lista de textos limpios y no vacíos (para "detalles").
+  function limpiarLista(cruda) {
+    const lista = [];
+    if (!Array.isArray(cruda)) { return lista; }
+    for (let i = 0; i < cruda.length; i += 1) {
+      const texto = limpiarTexto(cruda[i]);
+      if (texto !== '') { lista.push(texto); }
+    }
+    return lista;
+  }
+
+  // Valores de un grupo de opciones: limpios, sin vacíos ni repetidos.
+  function limpiarValores(crudos) {
+    const valores = [];
+    if (!Array.isArray(crudos)) { return valores; }
+    crudos.forEach(function (crudo) {   // forEach salta los huecos de una coma doble
+      const valor = limpiarTexto(aCadena(crudo));
+      if (valor !== '' && valores.indexOf(valor) === -1) { valores.push(valor); }
+    });
+    return valores;
+  }
+
+  // Grupos de opciones válidos de un producto (tallas, colores…).
+  function prepararOpciones(crudas, quien, avisos) {
+    const opciones = [];
+    if (!Array.isArray(crudas)) { return opciones; }
+    const nombres = new Set();
+    for (let i = 0; i < crudas.length; i += 1) {
+      const nombre = limpiarTexto(leer(crudas[i], 'nombre'));
+      const valores = limpiarValores(leer(crudas[i], 'valores'));
+      if (nombre === '' || valores.length === 0) {
+        avisos.push(quien + ': el grupo de opciones n.º ' + (i + 1) +
+          ' no es válido (necesita "nombre" y al menos un valor en "valores"); se ignoró.');
+        continue;
+      }
+      if (nombres.has(nombre)) {
+        avisos.push(quien + ': el grupo de opciones "' + nombre + '" está repetido; se ignoró el segundo.');
+        continue;
+      }
+      nombres.add(nombre);
+      opciones.push({ nombre: nombre, valores: valores });
+    }
+    return opciones;
+  }
+
+  // Valida un producto crudo: devuelve su forma normalizada, o null (y deja un aviso).
+  function prepararProducto(crudo, indice, nombresCategoria, vistos, avisos) {
+    const posicion = '#' + (indice + 1);
+    if (!esObjeto(crudo)) {
+      avisos.push('Producto ' + posicion + ': no es un producto válido (debe ir entre llaves); se omitió.');
+      return null;
+    }
+    const id = leer(crudo, 'id');
+    if (typeof id !== 'string' || !ID_VALIDO.test(id)) {
+      avisos.push('Producto ' + posicion + ': su id ' + JSON.stringify(limpiarTexto(id, 40)) +
+        ' no es válido (usa solo minúsculas, números y guiones, por ejemplo "taza-roja-2"); se omitió.');
+      return null;
+    }
+    const quien = 'Producto "' + id + '"';
+    if (vistos.has(id)) {
+      avisos.push(quien + ': el id está repetido (cada producto necesita un id distinto); se omitió el segundo.');
+      return null;
+    }
+    vistos.add(id);
+    const nombre = limpiarTexto(leer(crudo, 'nombre'));
+    if (nombre === '') {
+      avisos.push(quien + ': le falta el nombre; se omitió.');
+      return null;
+    }
+    const categoria = leer(crudo, 'categoria');
+    if (typeof categoria !== 'string' || !nombresCategoria.has(categoria)) {
+      avisos.push(quien + ': su categoría ' + JSON.stringify(limpiarTexto(categoria, 40)) +
+        ' no existe en la lista de categorías; se omitió.');
+      return null;
+    }
+    const precio = aCentavos(leer(crudo, 'precio'));
+    if (!Number.isInteger(precio) || precio <= 0) {
+      avisos.push(quien + ': el precio no es válido (debe ser un número mayor que 0, por ejemplo 12.99); se omitió.');
+      return null;
+    }
+
+    const anterior = aCentavos(leer(crudo, 'precioAnterior'));
+    const precioAnterior = anterior > precio ? anterior : null;
+    const categoriaNombre = nombresCategoria.get(categoria);
+    const descripcion = limpiarTexto(leer(crudo, 'descripcion'));
+    const detalles = limpiarLista(leer(crudo, 'detalles'));
+    const imagen = leer(crudo, 'imagen');
+    const etiqueta = limpiarTexto(leer(crudo, 'etiqueta'));
+    return {
+      id: id,
+      nombre: nombre,
+      categoria: categoria,
+      categoriaNombre: categoriaNombre,
+      precio: precio,
+      precioAnterior: precioAnterior,
+      descuento: porcentajeDescuento(precio, precioAnterior),
+      descripcion: descripcion,
+      detalles: detalles,
+      imagen: typeof imagen === 'string' ? imagen.trim() : '',
+      etiqueta: etiqueta,
+      opciones: prepararOpciones(leer(crudo, 'opciones'), quien, avisos),
+      disponible: leer(crudo, 'disponible') !== false,
+      destacado: leer(crudo, 'destacado') === true,
+      orden: indice,
+      busqueda: normalizarTexto(nombre + ' ' + descripcion + ' ' + etiqueta + ' ' +
+        categoriaNombre + ' ' + detalles.join(' '))
+    };
+  }
+
+  // Productos válidos, en el orden en que se escribieron.
+  function prepararProductos(crudos, categorias, avisos) {
+    const productos = [];
+    if (!Array.isArray(crudos)) {
+      avisos.push('La lista de productos no es válida (debe ser una lista entre corchetes): no se cargó ningún producto.');
+      return productos;
+    }
+    const nombresCategoria = new Map();
+    categorias.forEach(function (categoria) { nombresCategoria.set(categoria.id, categoria.nombre); });
+    const vistos = new Set();
+    for (let i = 0; i < crudos.length; i += 1) {
+      const producto = prepararProducto(crudos[i], i, nombresCategoria, vistos, avisos);
+      if (producto !== null) { productos.push(producto); }
+    }
+    return productos;
+  }
+
+  /**
+   * Revisa y ordena lo que el dueño escribió en productos.js.
+   * Devuelve { productos, categorias, avisos }: lo mal escrito se omite y se explica en "avisos".
+   */
+  function prepararCatalogo(productosCrudos, categoriasCrudas) {
+    const avisos = [];
+    const categorias = prepararCategorias(categoriasCrudas, avisos);
+    const productos = prepararProductos(productosCrudos, categorias, avisos);
+    return { productos: productos, categorias: categorias, avisos: avisos };
+  }
+
+  // Comparadores de la lista: reciben { producto, posicion }.
+  function porOrden(a, b) {
+    return (numeroOCero(a.producto.orden) - numeroOCero(b.producto.orden)) || (a.posicion - b.posicion);
+  }
+
+  function porDestacados(a, b) {
+    const agotados = (a.producto.disponible === false ? 1 : 0) - (b.producto.disponible === false ? 1 : 0);
+    const destacados = (a.producto.destacado === true ? 0 : 1) - (b.producto.destacado === true ? 0 : 1);
+    return agotados || destacados || porOrden(a, b);
+  }
+
+  function porPrecioAscendente(a, b) {
+    return (numeroOCero(a.producto.precio) - numeroOCero(b.producto.precio)) || porOrden(a, b);
+  }
+
+  function porPrecioDescendente(a, b) {
+    return (numeroOCero(b.producto.precio) - numeroOCero(a.producto.precio)) || porOrden(a, b);
+  }
+
+  function porNombre(a, b) {
+    return aTexto(a.producto.nombre).localeCompare(aTexto(b.producto.nombre), 'es', { sensitivity: 'base' }) ||
+      porOrden(a, b);
+  }
+
+  // Elige el comparador; cualquier valor desconocido usa "destacados".
+  function comparadorDe(orden) {
+    if (orden === 'precio-asc') { return porPrecioAscendente; }
+    if (orden === 'precio-desc') { return porPrecioDescendente; }
+    if (orden === 'nombre') { return porNombre; }
+    return porDestacados;
+  }
+
+  /**
+   * Filtra y ordena la lista normalizada de productos.
+   * filtros = { categoria, busqueda, orden } (todo opcional). Devuelve un arreglo nuevo.
+   */
+  function filtrarProductos(productos, filtros) {
+    if (!Array.isArray(productos)) { return []; }
+    const categoria = leer(filtros, 'categoria');
+    const todas = categoria === 'todos' || categoria === '' || categoria === null || categoria === undefined;
+    const palabras = normalizarTexto(leer(filtros, 'busqueda')).split(' ').filter(function (palabra) {
+      return palabra !== '';
+    });
+    const elegidos = [];
+    productos.forEach(function (producto, posicion) {
+      if (!esObjeto(producto)) { return; }
+      if (!todas && producto.categoria !== categoria) { return; }
+      const texto = aTexto(producto.busqueda);
+      const coincide = palabras.every(function (palabra) { return texto.indexOf(palabra) !== -1; });
+      if (coincide) { elegidos.push({ producto: producto, posicion: posicion }); }
+    });
+    return elegidos.sort(comparadorDe(leer(filtros, 'orden'))).map(function (elegido) {
+      return elegido.producto;
+    });
+  }
+
+  // ════════════════════════════════════════════════════════════════════════
+  // 4. Carrito
+  // ════════════════════════════════════════════════════════════════════════
+  // Un carrito es un arreglo de líneas { id, opciones, cantidad }.
+  // No guarda precios ni nombres: siempre se leen del catálogo.
+
+  const PUNTO_MEDIO = ' \u00b7 ';   // espacio + punto medio + espacio
+
+  // Cantidad entera de unidades; 0 si no es un número finito de 1 o más.
+  function cantidadEntera(valor) {
+    const cantidad = Math.floor(aNumero(valor));
+    return Number.isFinite(cantidad) && cantidad >= 1 ? cantidad : 0;
+  }
+
+  // Tope de unidades por producto; si no es un número de 1 o más, usa el de la tienda.
+  function topeDe(maximo) {
+    const tope = Math.floor(aNumero(maximo));
+    return tope >= 1 ? tope : MAXIMO_POR_PRODUCTO;
+  }
+
+  /**
+   * Identidad de una línea del carrito: el id más sus opciones ordenadas.
+   * claveLinea('camiseta-basica', { Talla: 'M', Color: 'Negro' }) → 'camiseta-basica|Color=Negro|Talla=M'
+   */
+  function claveLinea(id, opciones) {
+    let clave = aTexto(id);
+    if (esObjeto(opciones)) {
+      Object.keys(opciones).sort().forEach(function (nombre) {
+        clave += '|' + nombre + '=' + aTexto(opciones[nombre]);
+      });
+    }
+    return clave;
+  }
+
+  // Grupos de opciones bien formados de un producto.
+  function gruposDe(producto) {
+    const grupos = leer(producto, 'opciones');
+    if (!Array.isArray(grupos)) { return []; }
+    return grupos.filter(function (grupo) {
+      return typeof leer(grupo, 'nombre') === 'string' && Array.isArray(leer(grupo, 'valores'));
+    });
+  }
+
+  /**
+   * Comprueba que se eligió un valor válido en cada grupo de opciones del producto.
+   * Devuelve { valido, faltantes, opciones }; "opciones" solo trae los grupos del producto.
+   */
+  function validarOpciones(producto, opciones) {
+    const elegidas = {};
+    const faltantes = [];
+    gruposDe(producto).forEach(function (grupo) {
+      const elegido = esObjeto(opciones) && tiene(opciones, grupo.nombre) &&
+        grupo.valores.indexOf(opciones[grupo.nombre]) !== -1;
+      if (elegido) { definir(elegidas, grupo.nombre, opciones[grupo.nombre]); }
+      else { faltantes.push(grupo.nombre); }
+    });
+    return { valido: faltantes.length === 0, faltantes: faltantes, opciones: elegidas };
+  }
+
+  // ¿Esta línea del carrito es la de esa clave?
+  function esLinea(linea, clave) {
+    return typeof clave === 'string' && esObjeto(linea) &&
+      claveLinea(leer(linea, 'id'), leer(linea, 'opciones')) === clave;
+  }
+
+  // Posición de la primera línea con esa clave; -1 si no está.
+  function buscarLinea(carrito, clave) {
+    for (let i = 0; i < carrito.length; i += 1) {
+      if (esLinea(carrito[i], clave)) { return i; }
+    }
+    return -1;
+  }
+
+  // Copia de una línea con otra cantidad (la original no se toca).
+  function conCantidad(linea, cantidad) {
+    const nueva = copiar(linea);
+    definir(nueva, 'cantidad', cantidad);
+    return nueva;
+  }
+
+  /**
+   * Agrega unidades de un producto al carrito, sin pasar del máximo por producto.
+   * Devuelve { carrito, ok, motivo, clave }; motivo: '', 'no-disponible', 'opciones' o 'maximo'.
+   */
+  function agregarAlCarrito(carrito, producto, opciones, cantidad, maximo) {
+    const recibido = Array.isArray(carrito) ? carrito : [];
+    const id = leer(producto, 'id');
+    if (typeof id !== 'string' || id === '' || leer(producto, 'disponible') === false) {
+      return { carrito: recibido, ok: false, motivo: 'no-disponible', clave: '' };
+    }
+    const validacion = validarOpciones(producto, opciones);
+    if (!validacion.valido) {
+      return { carrito: recibido, ok: false, motivo: 'opciones', clave: '' };
+    }
+    const pedida = cantidadEntera(cantidad) || 1;
+    const tope = topeDe(maximo);
+    const clave = claveLinea(id, validacion.opciones);
+    const indice = buscarLinea(recibido, clave);
+    const actual = indice === -1 ? 0 : cantidadEntera(leer(recibido[indice], 'cantidad'));
+    const nueva = Math.min(actual + pedida, tope);
+    if (nueva === actual) {
+      return { carrito: recibido, ok: false, motivo: 'maximo', clave: clave };
+    }
+    const nuevo = recibido.slice();
+    if (indice === -1) {
+      nuevo.push({ id: id, opciones: validacion.opciones, cantidad: nueva });
+    } else {
+      nuevo[indice] = conCantidad(recibido[indice], nueva);
+    }
+    return { carrito: nuevo, ok: true, motivo: actual + pedida > tope ? 'maximo' : '', clave: clave };
+  }
+
+  /**
+   * Cambia la cantidad de una línea: 0 o menos la quita y nunca pasa del máximo.
+   * Devuelve siempre un carrito nuevo.
+   */
+  function cambiarCantidad(carrito, clave, cantidad, maximo) {
+    const nuevo = Array.isArray(carrito) ? carrito.slice() : [];
+    const pedida = Math.floor(aNumero(cantidad));
+    const indice = buscarLinea(nuevo, clave);
+    if (!Number.isFinite(pedida) || indice === -1) { return nuevo; }
+    if (pedida <= 0) { return quitarDelCarrito(nuevo, clave); }
+    nuevo[indice] = conCantidad(nuevo[indice], Math.min(pedida, topeDe(maximo)));
+    return nuevo;
+  }
+
+  /**
+   * Quita del carrito la línea de esa clave. Devuelve un carrito nuevo.
+   */
+  function quitarDelCarrito(carrito, clave) {
+    if (!Array.isArray(carrito)) { return []; }
+    return carrito.filter(function (linea) { return !esLinea(linea, clave); });
+  }
+
+  /**
+   * Total de unidades del carrito (lo que muestra el contador).
+   */
+  function contarUnidades(carrito) {
+    if (!Array.isArray(carrito)) { return 0; }
+    return carrito.reduce(function (suma, linea) {
+      return suma + cantidadEntera(leer(linea, 'cantidad'));
+    }, 0);
+  }
+
+  // Mapa id → producto (solo objetos con id de texto; si se repite, gana el primero).
+  function indexarProductos(productos) {
+    const porId = new Map();
+    if (!Array.isArray(productos)) { return porId; }
+    productos.forEach(function (producto) {
+      const id = leer(producto, 'id');
+      if (typeof id === 'string' && !porId.has(id)) { porId.set(id, producto); }
+    });
+    return porId;
+  }
+
+  // Línea guardada → línea válida para el catálogo actual, o null si hay que descartarla.
+  function reconciliarLinea(guardada, porId) {
+    const id = leer(guardada, 'id');
+    const producto = typeof id === 'string' ? porId.get(id) : undefined;
+    if (leer(producto, 'disponible') !== true) { return null; }
+    const validacion = validarOpciones(producto, leer(guardada, 'opciones'));
+    const cantidad = cantidadEntera(leer(guardada, 'cantidad'));
+    if (!validacion.valido || cantidad === 0) { return null; }
+    return { id: id, opciones: validacion.opciones, cantidad: cantidad };
+  }
+
+  /**
+   * Convierte lo guardado en el dispositivo (no confiable) en un carrito válido para
+   * el catálogo actual: descarta lo que ya no existe y une las líneas repetidas.
+   */
+  function reconciliarCarrito(guardado, productos, maximo) {
+    const carrito = [];
+    if (!Array.isArray(guardado)) { return carrito; }
+    const porId = indexarProductos(productos);
+    const tope = topeDe(maximo);
+    const posiciones = new Map();   // clave → posición dentro de "carrito"
+    for (let i = 0; i < guardado.length; i += 1) {
+      const linea = reconciliarLinea(guardado[i], porId);
+      if (linea === null) { continue; }
+      const clave = claveLinea(linea.id, linea.opciones);
+      if (posiciones.has(clave)) {
+        const primera = carrito[posiciones.get(clave)];
+        primera.cantidad = Math.min(primera.cantidad + linea.cantidad, tope);
+      } else {
+        linea.cantidad = Math.min(linea.cantidad, tope);
+        posiciones.set(clave, carrito.length);
+        carrito.push(linea);
+      }
+    }
+    return carrito;
+  }
+
+  // Opciones elegidas como texto, en el orden de los grupos del producto: 'Talla: M · Color: Negro'.
+  function textoDeOpciones(producto, opciones) {
+    return gruposDe(producto).filter(function (grupo) {
+      return tiene(opciones, grupo.nombre);
+    }).map(function (grupo) {
+      return grupo.nombre + ': ' + aTexto(opciones[grupo.nombre]);
+    }).join(PUNTO_MEDIO);
+  }
+
+  // Datos de una línea para mostrarla; null si su producto ya no está en el catálogo.
+  function detallarLinea(linea, porId) {
+    const id = leer(linea, 'id');
+    const producto = typeof id === 'string' ? porId.get(id) : undefined;
+    const precio = leer(producto, 'precio');
+    const cantidad = cantidadEntera(leer(linea, 'cantidad'));
+    if (!Number.isFinite(precio) || precio < 0 || cantidad === 0) { return null; }
+    const opciones = copiar(leer(linea, 'opciones'));
+    return {
+      clave: claveLinea(id, opciones),
+      id: id,
+      nombre: aTexto(leer(producto, 'nombre')),
+      imagen: aTexto(leer(producto, 'imagen')),
+      opciones: opciones,
+      opcionesTexto: textoDeOpciones(producto, opciones),
+      cantidad: cantidad,
+      precioUnitario: precio,
+      subtotal: precio * cantidad
+    };
+  }
+
+  /**
+   * Resumen del carrito con nombres y precios del catálogo:
+   * { lineas, unidades, subtotal, envio, total } (importes en centavos; el envío es gratis).
+   */
+  function resumenCarrito(carrito, productos) {
+    const resumen = { lineas: [], unidades: 0, subtotal: 0, envio: 0, total: 0 };
+    if (!Array.isArray(carrito)) { return resumen; }
+    const porId = indexarProductos(productos);
+    carrito.forEach(function (linea) {
+      const detalle = detallarLinea(linea, porId);
+      if (detalle === null) { return; }
+      resumen.lineas.push(detalle);
+      resumen.unidades += detalle.cantidad;
+      resumen.subtotal += detalle.subtotal;
+    });
+    resumen.total = resumen.subtotal;
+    return resumen;
+  }
+
+  // ════════════════════════════════════════════════════════════════════════
+  // 5. Validación de los datos del cliente
+  // ════════════════════════════════════════════════════════════════════════
+
+  const TELEFONO_VALIDO = /^[267][0-9]{7}$/;
+  const CORREO_VALIDO = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+  // Los 9 campos del formulario, en orden, con su largo máximo.
+  const CAMPOS_CLIENTE = [
+    ['nombre', 60], ['apellido', 60], ['correo', 120], ['telefono', 20], ['departamento', 60],
+    ['ciudad', 80], ['direccion', 200], ['referencia', 200], ['indicaciones', 300]
+  ];
+
+  // Mensajes que se muestran bajo cada campo: uno si está vacío y otro si está mal escrito.
+  const MENSAJES_CLIENTE = {
+    nombre: ['Escribe tu nombre.', 'Tu nombre debe tener al menos 2 letras.'],
+    apellido: ['Escribe tu apellido.', 'Tu apellido debe tener al menos 2 letras.'],
+    correo: ['Escribe tu correo electrónico.', 'Revisa tu correo: debe ser como nombre@correo.com.'],
+    telefono: ['Escribe un teléfono de 8 dígitos, por ejemplo 7123-4567.',
+      'Escribe un teléfono de 8 dígitos, por ejemplo 7123-4567.'],
+    departamento: ['Elige tu departamento.', 'Elige un departamento de la lista.'],
+    ciudad: ['Elige tu ciudad.', 'Elige una ciudad de la lista.'],
+    direccion: ['Escribe tu dirección.',
+      'Escribe una dirección más completa: colonia, calle o pasaje y número de casa.'],
+    referencia: ['Escribe un punto de referencia.',
+      'Escribe un punto de referencia más claro, por ejemplo: frente a la farmacia.']
+  };
+  const MENSAJE_CIUDAD_SIN_DEPARTAMENTO = 'Elige primero el departamento y luego tu ciudad.';
+
+  /**
+   * Revisa un teléfono de El Salvador: 8 dígitos, empieza con 2, 6 o 7 (admite el 503 delante).
+   * Devuelve { valido, digitos, formato: '7123-4567', internacional: '+503 7123-4567' }.
+   */
+  function normalizarTelefono(valor) {
+    let digitos = aTexto(valor).replace(/[^0-9]/g, '');
+    if (digitos.length === 11 && digitos.slice(0, 3) === '503') { digitos = digitos.slice(3); }
+    const valido = TELEFONO_VALIDO.test(digitos);
+    const formato = valido ? digitos.slice(0, 4) + '-' + digitos.slice(4) : '';
+    return {
+      valido: valido,
+      digitos: digitos,
+      formato: formato,
+      internacional: valido ? '+503 ' + formato : ''
+    };
+  }
+
+  /**
+   * ¿El texto parece un correo electrónico? (algo@algo.algo, sin espacios)
+   */
+  function esCorreo(valor) {
+    if (typeof valor !== 'string') { return false; }
+    const correo = valor.trim();
+    return correo.length <= 254 && CORREO_VALIDO.test(correo);
+  }
+
+  // Ciudades del departamento con ese nombre exacto; null si el departamento no existe.
+  function ciudadesDe(departamentos, nombre) {
+    if (!Array.isArray(departamentos) || nombre === '') { return null; }
+    for (let i = 0; i < departamentos.length; i += 1) {
+      if (leer(departamentos[i], 'nombre') === nombre) {
+        const ciudades = leer(departamentos[i], 'ciudades');
+        return Array.isArray(ciudades) ? ciudades : [];
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Limpia y revisa los 9 datos del formulario de pedido.
+   * Devuelve { valido, errores, datos }: "errores" trae un mensaje por cada campo con problema
+   * y "datos" trae siempre los 9 campos ya limpios.
+   */
+  function validarDatosCliente(datos, departamentos) {
+    const limpios = {};
+    CAMPOS_CLIENTE.forEach(function (campo) {
+      limpios[campo[0]] = limpiarTexto(leer(datos, campo[0]), campo[1]);
+    });
+    limpios.correo = limpios.correo.toLowerCase();
+    const telefono = normalizarTelefono(limpios.telefono);
+    if (telefono.valido) { limpios.telefono = telefono.internacional; }
+    const ciudades = ciudadesDe(departamentos, limpios.departamento);
+
+    const errores = {};
+    const revisar = function (campo, correcto) {
+      if (!correcto) { errores[campo] = MENSAJES_CLIENTE[campo][limpios[campo] === '' ? 0 : 1]; }
+    };
+    revisar('nombre', limpios.nombre.length >= 2);
+    revisar('apellido', limpios.apellido.length >= 2);
+    revisar('correo', esCorreo(limpios.correo));
+    revisar('telefono', telefono.valido);
+    revisar('departamento', ciudades !== null);
+    revisar('ciudad', ciudades !== null && limpios.ciudad !== '' && ciudades.indexOf(limpios.ciudad) !== -1);
+    if (ciudades === null) { errores.ciudad = MENSAJE_CIUDAD_SIN_DEPARTAMENTO; }
+    revisar('direccion', limpios.direccion.length >= 5);
+    revisar('referencia', limpios.referencia.length >= 3);
+    return { valido: Object.keys(errores).length === 0, errores: errores, datos: limpios };
+  }
+
+  // ════════════════════════════════════════════════════════════════════════
+  // 6. Pedido
+  // ════════════════════════════════════════════════════════════════════════
+
+  const DESFASE_EL_SALVADOR = 6 * 3600 * 1000;                  // UTC−6 todo el año
+  const ALFABETO_PEDIDO = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // 32 símbolos; sin I, O, 0 ni 1
+  const SIGNO_POR = ' \u00d7 ';                                 // espacio + × + espacio
+  const RAYA = '\u2014';                                        // —
+  const VINETA = '\u2022 ';                                     // • + espacio
+
+  // Milisegundos de una fecha (objeto Date); NaN si no es una fecha válida.
+  function milisegundos(fecha) {
+    try {
+      if (fecha === null || fecha === undefined || typeof fecha.getTime !== 'function') { return NaN; }
+      const tiempo = fecha.getTime();
+      return typeof tiempo === 'number' ? tiempo : NaN;
+    } catch (error) {
+      return NaN;
+    }
+  }
+
+  /**
+   * Fecha y hora de El Salvador (UTC−6, sin horario de verano) como números:
+   * { anio, mes (1 a 12), dia, hora, minuto }. Si la fecha no es válida, todos son NaN.
+   */
+  function fechaElSalvador(fecha) {
+    const local = new Date(milisegundos(fecha) - DESFASE_EL_SALVADOR);
+    return {
+      anio: local.getUTCFullYear(),
+      mes: local.getUTCMonth() + 1,
+      dia: local.getUTCDate(),
+      hora: local.getUTCHours(),
+      minuto: local.getUTCMinutes()
+    };
+  }
+
+  /**
+   * Fecha como 'DD/MM/AAAA HH:MM' (24 horas) en hora de El Salvador. Fecha no válida → ''.
+   */
+  function formatearFecha(fecha) {
+    const partes = fechaElSalvador(fecha);
+    if (!Number.isFinite(partes.anio)) { return ''; }
+    return ceros(partes.dia, 2) + '/' + ceros(partes.mes, 2) + '/' + ceros(partes.anio, 4) + ' ' +
+      ceros(partes.hora, 2) + ':' + ceros(partes.minuto, 2);
+  }
+
+  // Prefijo del número de pedido: solo A-Z y 0-9, máximo 6 caracteres; vacío → 'KB'.
+  function sanearPrefijo(prefijo) {
+    const texto = prefijo === undefined ? 'KB' : aCadena(prefijo);
+    return texto.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6) || 'KB';
+  }
+
+  // Un símbolo del alfabeto de pedidos, elegido con el generador de azar recibido.
+  function simboloAlAzar(aleatorio) {
+    let azar;
+    try { azar = aNumero(aleatorio()); } catch (error) { azar = Math.random(); }
+    const indice = Math.min(31, Math.floor(azar * 32));
+    return ALFABETO_PEDIDO[indice >= 0 ? indice : 0];
+  }
+
+  /**
+   * Crea un número de pedido como 'KB-261226-AAAA': prefijo, fecha de El Salvador (AAMMDD)
+   * y 4 símbolos al azar. Por defecto: prefijo 'KB', la fecha de ahora y Math.random.
+   */
+  function generarNumeroPedido(prefijo, fecha, aleatorio) {
+    let partes = fechaElSalvador(fecha);
+    if (!Number.isFinite(partes.anio)) { partes = fechaElSalvador(new Date()); }
+    const azar = typeof aleatorio === 'function' ? aleatorio : Math.random;
+    let codigo = '';
+    for (let i = 0; i < 4; i += 1) { codigo += simboloAlAzar(azar); }
+    const anioCorto = ((partes.anio % 100) + 100) % 100;
+    return sanearPrefijo(prefijo) + '-' + ceros(anioCorto, 2) + ceros(partes.mes, 2) +
+      ceros(partes.dia, 2) + '-' + codigo;
+  }
+
+  // Los 9 datos del cliente como texto (lo que falte queda vacío).
+  function copiarCliente(cliente) {
+    const copia = {};
+    CAMPOS_CLIENTE.forEach(function (campo) { copia[campo[0]] = aTexto(leer(cliente, campo[0])); });
+    return copia;
+  }
+
+  /**
+   * Arma el pedido final a partir del carrito y de los datos ya validados del cliente.
+   * Recibe { numero, fecha, cliente, carrito, productos, nombreTienda }.
+   * Devuelve un objeto plano (se puede guardar como JSON), o null si no hay nada que pedir.
+   */
+  function crearPedido(parametros) {
+    const resumen = resumenCarrito(leer(parametros, 'carrito'), leer(parametros, 'productos'));
+    if (resumen.lineas.length === 0) { return null; }
+    return {
+      numero: aTexto(leer(parametros, 'numero')),
+      fecha: formatearFecha(leer(parametros, 'fecha')) || formatearFecha(new Date()),
+      tienda: aTexto(leer(parametros, 'nombreTienda')) || 'Kbal',
+      cliente: copiarCliente(leer(parametros, 'cliente')),
+      lineas: resumen.lineas.map(function (linea) {
+        return {
+          id: linea.id,
+          nombre: linea.nombre,
+          opcionesTexto: linea.opcionesTexto,
+          cantidad: linea.cantidad,
+          precioUnitario: linea.precioUnitario,
+          subtotal: linea.subtotal
+        };
+      }),
+      unidades: resumen.unidades,
+      subtotal: resumen.subtotal,
+      envio: 0,
+      total: resumen.total,
+      formaPago: FORMA_PAGO,
+      envioTexto: ENVIO_TEXTO
+    };
+  }
+
+  // Líneas bien formadas de un pedido ([] si el pedido no sirve).
+  function lineasDe(pedido) {
+    const lineas = leer(pedido, 'lineas');
+    return Array.isArray(lineas) ? lineas.filter(esObjeto) : [];
+  }
+
+  /**
+   * Los productos del pedido como texto, uno por renglón:
+   * '2 × Camiseta básica de algodón (Talla: M · Color: Negro) — $19.98'
+   */
+  function textoProductos(pedido) {
+    return lineasDe(pedido).map(function (linea) {
+      const opciones = aTexto(leer(linea, 'opcionesTexto'));
+      return aTexto(leer(linea, 'cantidad')) + SIGNO_POR + aTexto(leer(linea, 'nombre')) +
+        (opciones === '' ? '' : ' (' + opciones + ')') +
+        ' ' + RAYA + ' ' + formatearPrecio(leer(linea, 'subtotal'));
+    }).join('\n');
+  }
+
+  /**
+   * Asunto del correo: 'Nuevo pedido KB-261226-AAAA · Ana Pérez · $32.98'
+   */
+  function asuntoPedido(pedido) {
+    const cliente = leer(pedido, 'cliente');
+    return 'Nuevo pedido ' + aTexto(leer(pedido, 'numero')) + PUNTO_MEDIO +
+      aTexto(leer(cliente, 'nombre')) + ' ' + aTexto(leer(cliente, 'apellido')) + PUNTO_MEDIO +
+      formatearPrecio(leer(pedido, 'total'));
+  }
+
+  /**
+   * El pedido completo como texto plano (para WhatsApp, correo de respaldo y "copiar pedido").
+   */
+  function textoPedido(pedido) {
+    const cliente = leer(pedido, 'cliente');
+    const dato = function (campo) { return aTexto(leer(cliente, campo)); };
+    return [
+      'NUEVO PEDIDO ' + aTexto(leer(pedido, 'numero')),
+      'Tienda: ' + aTexto(leer(pedido, 'tienda')),
+      'Fecha: ' + aTexto(leer(pedido, 'fecha')) + ' (hora de El Salvador)',
+      '',
+      'CLIENTE',
+      'Nombre: ' + dato('nombre') + ' ' + dato('apellido'),
+      'Teléfono: ' + dato('telefono'),
+      'Correo: ' + dato('correo'),
+      '',
+      'ENTREGA',
+      'Departamento: ' + dato('departamento'),
+      'Ciudad: ' + dato('ciudad'),
+      'Dirección: ' + dato('direccion'),
+      'Punto de referencia: ' + dato('referencia'),
+      'Indicaciones: ' + (dato('indicaciones') || RAYA),
+      '',
+      'PRODUCTOS',
+      textoProductos(pedido),
+      '',
+      'Envío: ' + ENVIO_TEXTO,
+      'Forma de pago: ' + FORMA_PAGO,
+      'TOTAL A COBRAR: ' + formatearPrecio(leer(pedido, 'total'))
+    ].join('\n');
+  }
+
+  // ════════════════════════════════════════════════════════════════════════
+  // 7. Envío del pedido por correo (proveedores)
+  // ════════════════════════════════════════════════════════════════════════
+  // Aquí solo se arma la petición y se interpreta la respuesta; enviarla es tarea de la interfaz.
+
+  // Aviso de que los pedidos todavía no se envían de verdad.
+  function modoDemo(motivo) {
+    return { modo: 'demo', motivo: motivo };
+  }
+
+  // Los productos para el correo. Si hay varios, cada uno lleva "• " delante: así se distinguen
+  // aunque el programa de correo junte los renglones.
+  function productosParaCorreo(pedido) {
+    const renglones = textoProductos(pedido).split('\n');
+    return renglones.length === 1 ? renglones[0] : VINETA + renglones.join('\n' + VINETA);
+  }
+
+  // Los datos del pedido con las etiquetas que verá el dueño en su correo (en este orden).
+  function camposDelPedido(pedido) {
+    const cliente = leer(pedido, 'cliente');
+    const dato = function (campo) { return aTexto(leer(cliente, campo)); };
+    return {
+      'Pedido': aTexto(leer(pedido, 'numero')),
+      'Fecha': aTexto(leer(pedido, 'fecha')) + ' (hora de El Salvador)',
+      'Nombre': dato('nombre'),
+      'Apellido': dato('apellido'),
+      'Teléfono': dato('telefono'),
+      'Correo electrónico': dato('correo'),
+      'Departamento': dato('departamento'),
+      'Ciudad': dato('ciudad'),
+      'Dirección': dato('direccion'),
+      'Punto de referencia': dato('referencia'),
+      'Indicaciones': dato('indicaciones') || RAYA,
+      'Productos': productosParaCorreo(pedido),
+      'Unidades': aTexto(leer(pedido, 'unidades')),
+      'Envío': ENVIO_TEXTO,
+      'Forma de pago': FORMA_PAGO,
+      'Total a cobrar': formatearPrecio(leer(pedido, 'total'))
+    };
+  }
+
+  // Petición JSON: primero los campos propios del servicio y después los del pedido.
+  function peticionJson(proveedor, url, propios, pedido) {
+    const cuerpo = propios;
+    const campos = camposDelPedido(pedido);
+    Object.keys(campos).forEach(function (etiqueta) { cuerpo[etiqueta] = campos[etiqueta]; });
+    return {
+      modo: 'real',
+      proveedor: proveedor,
+      url: url,
+      opciones: {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify(cuerpo)
+      }
+    };
+  }
+
+  // FormSubmit (https://formsubmit.co): "destino" es el correo del dueño o el código que le entregan.
+  function envioFormSubmit(pedido, destino) {
+    if (destino === '') { return modoDemo('sin-configurar'); }
+    return peticionJson('formsubmit', 'https://formsubmit.co/ajax/' + codificar(destino), {
+      _subject: asuntoPedido(pedido),
+      _template: 'table',
+      _captcha: 'false',
+      _replyto: aTexto(leer(leer(pedido, 'cliente'), 'correo'))
+    }, pedido);
+  }
+
+  // Web3Forms (https://web3forms.com): necesita la clave de acceso del dueño.
+  function envioWeb3Forms(pedido, clave) {
+    if (clave === '') { return modoDemo('sin-configurar'); }
+    return peticionJson('web3forms', 'https://api.web3forms.com/submit', {
+      access_key: clave,
+      subject: asuntoPedido(pedido),
+      from_name: (aTexto(leer(pedido, 'tienda')) || 'Kbal') + PUNTO_MEDIO + 'Pedidos',
+      replyto: aTexto(leer(leer(pedido, 'cliente'), 'correo'))
+    }, pedido);
+  }
+
+  // Servidor propio (por ejemplo Google Apps Script): recibe el pedido completo.
+  function envioPersonalizado(pedido, url) {
+    if (url.slice(0, 8) !== 'https://') { return modoDemo('sin-configurar'); }
+    const asunto = asuntoPedido(pedido);
+    const texto = textoPedido(pedido);
+    let cuerpo;
+    try {
+      cuerpo = JSON.stringify({ asunto: asunto, texto: texto, pedido: pedido === undefined ? null : pedido });
+    } catch (error) {
+      cuerpo = JSON.stringify({ asunto: asunto, texto: texto, pedido: null });   // pedido no convertible a JSON
+    }
+    return {
+      modo: 'real',
+      proveedor: 'personalizado',
+      url: url,
+      opciones: {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },   // evita la petición previa de CORS
+        body: cuerpo
+      }
+    };
+  }
+
+  /**
+   * Arma la petición que envía el pedido al correo del dueño, según el proveedor configurado.
+   * configPedidos = { proveedor, correo, web3formsClave, urlPersonalizada }.
+   * Devuelve { modo: 'real', proveedor, url, opciones } o { modo: 'demo', motivo } si falta configurar.
+   */
+  function construirEnvio(pedido, configPedidos) {
+    const proveedor = aTexto(leer(configPedidos, 'proveedor')).trim().toLowerCase() || 'formsubmit';
+    if (proveedor === 'formsubmit') {
+      return envioFormSubmit(pedido, limpiarTexto(leer(configPedidos, 'correo')));
+    }
+    if (proveedor === 'web3forms') {
+      return envioWeb3Forms(pedido, limpiarTexto(leer(configPedidos, 'web3formsClave')));
+    }
+    if (proveedor === 'personalizado') {
+      return envioPersonalizado(pedido, limpiarTexto(leer(configPedidos, 'urlPersonalizada')));
+    }
+    return modoDemo('proveedor-desconocido');
+  }
+
+  /**
+   * ¿Ya está configurado a dónde se envían los pedidos? false = la tienda está en modo demostración.
+   * Usa la misma regla que construirEnvio.
+   */
+  function pedidosConfigurados(configPedidos) {
+    return construirEnvio(null, configPedidos).modo === 'real';
+  }
+
+  /**
+   * Decide si el servicio de correo aceptó el pedido.
+   * "cuerpo" es el JSON de la respuesta (o null). Devuelve { ok, motivo, mensaje };
+   * motivo: '', 'activacion', 'servidor' o 'rechazado'.
+   */
+  function interpretarRespuesta(proveedor, estadoHttp, cuerpo) {
+    const servicio = aTexto(proveedor).trim().toLowerCase();
+    const estado = aNumero(estadoHttp);
+    const exito = estado >= 200 && estado < 300;
+    const hayCuerpo = cuerpo !== null && cuerpo !== undefined;
+    const success = leer(cuerpo, 'success');
+    const message = leer(cuerpo, 'message');
+    const mensaje = typeof message === 'string' ? message : '';
+
+    let ok;
+    if (servicio === 'formsubmit') {
+      // FormSubmit responde "success" como texto: "true" o "false".
+      ok = exito && hayCuerpo && (success === true || aCadena(success).toLowerCase() === 'true');
+    } else if (servicio === 'web3forms') {
+      ok = exito && hayCuerpo && success === true;
+    } else {
+      ok = exito && !(leer(cuerpo, 'ok') === false || success === false);
+    }
+
+    let motivo = '';
+    if (!ok) {
+      if (servicio === 'formsubmit' && /activ/i.test(mensaje)) { motivo = 'activacion'; }
+      else if (estado >= 500 || estado < 200) { motivo = 'servidor'; }
+      else { motivo = 'rechazado'; }
+    }
+    return { ok: ok, motivo: motivo, mensaje: mensaje };
+  }
+
+  /**
+   * Enlace para abrir WhatsApp con un texto ya escrito. Sin número → ''.
+   * enlaceWhatsApp('7123-4567', 'Hola') → 'https://wa.me/50371234567?text=Hola'
+   */
+  function enlaceWhatsApp(numero, texto) {
+    let digitos = aTexto(numero).replace(/[^0-9]/g, '');
+    if (digitos === '') { return ''; }
+    if (digitos.length === 8) { digitos = '503' + digitos; }
+    return 'https://wa.me/' + digitos + '?text=' + codificar(texto || '');
+  }
+
+  /**
+   * Enlace "mailto:" con asunto y cuerpo ya escritos. Si el correo no es válido → ''.
+   */
+  function enlaceCorreo(correo, asunto, cuerpo) {
+    if (!esCorreo(correo)) { return ''; }
+    return 'mailto:' + correo.trim() + '?subject=' + codificar(asunto || '') +
+      '&body=' + codificar(cuerpo || '');
+  }
+
+  // ════════════════════════════════════════════════════════════════════════
+  // Lo que se exporta (window.KbalNucleo en el navegador, module.exports en Node)
+  // ════════════════════════════════════════════════════════════════════════
+
+  const api = {
+    MAXIMO_POR_PRODUCTO: MAXIMO_POR_PRODUCTO,
+    FORMA_PAGO: FORMA_PAGO,
+    ENVIO_TEXTO: ENVIO_TEXTO,
+    // 1. Texto
+    normalizarTexto: normalizarTexto,
+    limpiarTexto: limpiarTexto,
+    // 2. Dinero
+    aCentavos: aCentavos,
+    formatearPrecio: formatearPrecio,
+    porcentajeDescuento: porcentajeDescuento,
+    // 3. Catálogo
+    prepararCatalogo: prepararCatalogo,
+    filtrarProductos: filtrarProductos,
+    // 4. Carrito
+    claveLinea: claveLinea,
+    validarOpciones: validarOpciones,
+    agregarAlCarrito: agregarAlCarrito,
+    cambiarCantidad: cambiarCantidad,
+    quitarDelCarrito: quitarDelCarrito,
+    contarUnidades: contarUnidades,
+    reconciliarCarrito: reconciliarCarrito,
+    resumenCarrito: resumenCarrito,
+    // 5. Validación de los datos del cliente
+    normalizarTelefono: normalizarTelefono,
+    esCorreo: esCorreo,
+    validarDatosCliente: validarDatosCliente,
+    // 6. Pedido
+    fechaElSalvador: fechaElSalvador,
+    formatearFecha: formatearFecha,
+    generarNumeroPedido: generarNumeroPedido,
+    crearPedido: crearPedido,
+    textoProductos: textoProductos,
+    asuntoPedido: asuntoPedido,
+    textoPedido: textoPedido,
+    // 7. Envío del pedido por correo
+    construirEnvio: construirEnvio,
+    pedidosConfigurados: pedidosConfigurados,
+    interpretarRespuesta: interpretarRespuesta,
+    enlaceWhatsApp: enlaceWhatsApp,
+    enlaceCorreo: enlaceCorreo
+  };
+
+  return api;
+});

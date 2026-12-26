@@ -1,0 +1,18 @@
+{
+  "name": "kbal-tienda",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Kbal: tienda en línea con catálogo interactivo, carrito y pedidos por correo (sitio estático)",
+  "scripts": {
+    "servir": "node pruebas/servidor.js",
+    "test": "npm run test:unit && npm run test:e2e",
+    "test:unit": "node --test pruebas/unitarias/*.test.js",
+    "test:e2e": "node --test pruebas/e2e/*.test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}

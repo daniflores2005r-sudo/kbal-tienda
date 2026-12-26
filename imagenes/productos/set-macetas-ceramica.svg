@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+  <!-- Sombra de suelo -->
+  <ellipse cx="200" cy="352" rx="160" ry="12" fill="#2B2E3F" opacity="0.1"/>
+  <!-- Lengua de suegra: hojas de atras hacia delante -->
+  <path d="M150 206c-18-22-28-46-28-68 18 18 36 42 48 68z" fill="#38834A"/>
+  <path d="M222 206c14-22 34-42 48-56-2 24-14 42-28 56z" fill="#38834A"/>
+  <path d="M166 206c-16-36-24-86-16-128 14 38 26 82 36 128z" fill="#56AE62"/>
+  <path d="M150 78c14 38 26 82 36 128h-10c-6-44-14-88-26-128z" fill="#38834A"/>
+  <path d="M206 206c10-46 26-82 40-114 4 38-6 80-20 114z" fill="#56AE62"/>
+  <path d="M246 92c4 38-6 80-20 114h-10c14-36 24-76 30-114z" fill="#38834A"/>
+  <path d="M184 206c-8-56 2-116 16-166 12 50 18 110 8 166z" fill="#56AE62"/>
+  <path d="M200 40c12 50 18 110 8 166h-10c4-56 4-112 2-166z" fill="#38834A"/>
+  <!-- Maceta grande (crema) -->
+  <path d="M130 230h132l-13.96 96q-2.04 14-16.04 14h-72q-14 0-16.04-14z" fill="#E4D5BB"/>
+  <path d="M224 230h38l-13.96 96q-2.04 14-16.04 14h-20z" fill="#C6B18F"/>
+  <rect x="130" y="230" width="94" height="6" fill="#C6B18F"/>
+  <rect x="122" y="204" width="148" height="28" rx="7" fill="#E4D5BB"/>
+  <path d="M226 204h37a7 7 0 0 1 7 7v14a7 7 0 0 1-7 7h-37z" fill="#C6B18F"/>
+  <rect x="142" y="270" width="8" height="42" rx="4" fill="#F6EEDF"/>
+  <rect x="142" y="248" width="8" height="14" rx="4" fill="#F6EEDF"/>
+  <!-- Cactus -->
+  <path d="M316 208h14a12 12 0 0 0 12-12v-12" fill="none" stroke="#38834A" stroke-width="16" stroke-linecap="round"/>
+  <rect x="276" y="150" width="48" height="110" rx="24" fill="#56AE62"/>
+  <path d="M308 151.4a24 24 0 0 1 16 22.6v86h-16z" fill="#38834A"/>
+  <rect x="286" y="176" width="6" height="70" rx="3" fill="#A4D8A0"/>
+  <circle cx="300" cy="148" r="10" fill="#EC79A5"/>
+  <circle cx="300" cy="148" r="4" fill="#FAD584"/>
+  <!-- Maceta mediana -->
+  <path d="M257 266h86l-11.1 70q-1.9 12-13.9 12h-36q-12 0-13.9-12z" fill="#F3AE3D"/>
+  <path d="M318 266h25l-11.1 70q-1.9 12-13.9 12h-9z" fill="#D0871F"/>
+  <rect x="257" y="266" width="61" height="5" fill="#D0871F"/>
+  <rect x="250" y="244" width="100" height="22" rx="6" fill="#F3AE3D"/>
+  <path d="M322 244h22a6 6 0 0 1 6 6v10a6 6 0 0 1-6 6h-22z" fill="#D0871F"/>
+  <rect x="267" y="280" width="7" height="12" rx="3.5" fill="#FFFFFF" opacity="0.35"/>
+  <rect x="267" y="298" width="7" height="30" rx="3.5" fill="#FFFFFF" opacity="0.35"/>
+  <!-- Suculenta -->
+  <path d="M92 274c-18-2-36-10-46-26 20-2 38 8 46 26z" fill="#56AE62"/>
+  <path d="M92 274c18-2 36-10 46-26-20-2-38 8-46 26z" fill="#38834A"/>
+  <path d="M92 274c-16-10-27-27-27-48 17 9 27 27 27 48z" fill="#A4D8A0"/>
+  <path d="M92 274c16-10 27-27 27-48-17 9-27 27-27 48z" fill="#56AE62"/>
+  <path d="M92 274c-11-18-11-42 0-62 11 20 11 44 0 62z" fill="#A4D8A0"/>
+  <path d="M92 212c11 20 11 44 0 62z" fill="#56AE62"/>
+  <!-- Maceta pequena (terracota) -->
+  <path d="M56 290h72l-8.28 48q-1.72 10-11.72 10h-32q-10 0-11.72-10z" fill="#CD7B54"/>
+  <path d="M106 290h22l-8.28 48q-1.72 10-11.72 10h-8z" fill="#A75B3A"/>
+  <rect x="56" y="290" width="50" height="5" fill="#A75B3A"/>
+  <rect x="50" y="270" width="84" height="20" rx="6" fill="#CD7B54"/>
+  <path d="M108 270h20a6 6 0 0 1 6 6v8a6 6 0 0 1-6 6h-20z" fill="#A75B3A"/>
+  <rect x="64" y="302" width="6" height="32" rx="3" fill="#E5A483"/>
+</svg>

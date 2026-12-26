@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+  <!-- Sombra de suelo -->
+  <ellipse cx="200" cy="352" rx="104" ry="12" fill="#2B2E3F" opacity="0.1"/>
+  <!-- Interior del cuello: espalda, tira y etiqueta -->
+  <path d="M164 56a85 85 0 0 0 72 0l6 34h-84z" fill="#C64C40"/>
+  <path d="M164 56a85 85 0 0 0 72 0v9a85 85 0 0 1-72 0z" fill="#EE6C5B"/>
+  <rect x="190" y="68" width="20" height="12" rx="2.5" fill="#F6EEDF"/>
+  <!-- Cuerpo y mangas -->
+  <path d="M164 56 106 73.5q-8 2.5-14 7.5L45.4 119.5q-5.4 4.5-0.9 9.9l27.4 33.1q3.8 4.6 8.4 0.8L104 146q3.5 86 0 170 0 10 10 10h172q10 0 10-10-3.5-84 0-170l23.7 17.3q4.6 3.8 8.4-0.8l27.4-33.1q4.5-5.4-0.9-9.9L308 81q-6-5-14-7.5L236 56a38 38 0 0 1-72 0z" fill="#EE6C5B"/>
+  <!-- Sombras: manga y costado derechos, pliegues de axila -->
+  <g fill="#C64C40">
+    <path d="M304 134.5l29.2 21.8-5.1 6.2q-3.8 4.6-8.4 0.8L296 146q-3.5 86 0 170 0 10-10 10h-9q5-84-1-158z"/>
+    <path d="M296 146q-20 15-27 47 11-22 26.4-27.5z"/>
+    <path d="M104 146q20 15 27 47-11-22-26.4-27.5z"/>
+  </g>
+  <!-- Pliegues suaves del bajo -->
+  <path d="M128 326q-4-30 6-58 0 30 4 58zM250 326q6-22 2-44 10 20 8 44z" fill="#C64C40" opacity="0.55"/>
+  <!-- Luz: hombro y manga izquierdos -->
+  <path d="M160 57.2 106 73.5q-8 2.5-14 7.5L52 114.2l5 6.2 40-32.9q5-4 11.5-6l54-16.3z" fill="#F9A698"/>
+  <!-- Costuras: cuello, mangas y bajo -->
+  <g fill="none" stroke="#C64C40" stroke-width="2.5" stroke-linecap="round">
+    <path d="M155.92 62.83a48 48 0 0 0 88.16 0"/>
+    <path d="M48.8 120.6l31.9 38.5M351.2 120.6l-31.9 38.5M107 315h186" opacity="0.7"/>
+  </g>
+</svg>

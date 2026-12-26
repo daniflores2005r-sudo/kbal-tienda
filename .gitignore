@@ -1,0 +1,12 @@
+# Dependencias de las pruebas automáticas (se instalan con "npm install")
+node_modules/
+
+# Resultados de las pruebas
+pruebas/resultados/
+
+# Archivos del sistema y del editor
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
+.idea/
