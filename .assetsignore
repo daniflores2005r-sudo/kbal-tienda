@@ -1,0 +1,8 @@
+# Lo que Cloudflare Workers no debe publicar: no forma parte de la tienda
+.*
+/node_modules
+/pruebas
+/README.md
+/package.json
+/package-lock.json
+/wrangler.jsonc

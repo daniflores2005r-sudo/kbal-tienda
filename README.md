@@ -20,7 +20,7 @@ Lo demás (`index.html`, la carpeta `recursos/`…) es el motor de la tienda. No
 Antes de nada, **inicia sesión en GitHub** con la cuenta dueña de este repositorio. Sin sesión no aparecen los botones
 para editar.
 
-1. [Publica la tienda en internet](#1-publica-la-tienda-en-internet) (una sola vez, unos 10 minutos).
+1. [Abre tu tienda](#1-tu-tienda-en-internet): ya está publicada en <https://kbal-tienda.higgsfield.app>
 2. [Prueba los pedidos por correo](#2-prueba-los-pedidos-por-correo) (una sola vez, unos 5 minutos).
 3. [Pon tus productos](#3-pon-tus-productos) (cuando quieras).
 
@@ -29,36 +29,42 @@ para editar.
 
 ---
 
-## 1. Publica la tienda en internet
+## 1. Tu tienda en internet
 
-La tienda se publica gratis con **Cloudflare Pages**: toma los archivos de este repositorio y los pone en una dirección
-que termina en `.pages.dev`. Los botones están en inglés y a veces cambian un poco de nombre o de lugar.
+Ya está publicada, en esta dirección:
+
+**<https://kbal-tienda.higgsfield.app>**
+
+Es la que compartes en WhatsApp, Instagram, Facebook o TikTok. Está alojada gratis en tu cuenta de Higgsfield, y hay dos
+cosas que conviene saber:
+
+- **Los cambios no llegan solos.** Lo que guardes en este repositorio aparece en la tienda cuando se vuelve a subir.
+  Pídeselo a Claude: «vuelve a subir la tienda».
+- Al final de cada página sale un enlace pequeño que dice **Made in Higgsfield**.
+
+### Si prefieres publicarla en Cloudflare
+
+También es gratis y toma unos 10 minutos. No agrega ningún distintivo y **cada cambio que guardes aquí se publica solo**,
+casi siempre en uno o dos minutos. La tienda queda en otra dirección, que termina en `.workers.dev`. Los botones están en
+inglés y a veces cambian un poco de nombre o de lugar.
 
 1. Crea una cuenta gratis en [Cloudflare](https://dash.cloudflare.com/sign-up) y confirma tu correo.
 2. En el menú, entra a **Workers & Pages** y presiona **Create application**.
-3. Elige la pestaña **Pages** (no Workers) y presiona **Connect to Git** (también puede decir **Import an existing Git
-   repository**).
-4. Conecta tu cuenta de GitHub. Cuando pregunte a qué puede entrar, elige **Only select repositories** y marca solo
-   **kbal-tienda**.
-5. Selecciona **kbal-tienda** y presiona **Begin setup**.
-6. Llena la página así:
-   - **Project name:** el nombre que quieres en la dirección. Con `kbal`, la dirección sería `https://kbal.pages.dev`
-     (si ya está ocupado, Cloudflare le agrega unas letras).
-   - **Production branch:** deja la que aparece.
-   - **Framework preset:** **None**.
-   - **Build command** y **Build output directory:** déjalos vacíos.
-7. Presiona **Save and Deploy**. En uno o dos minutos te muestra la dirección de tu tienda.
-
-Esa es la dirección que compartes en WhatsApp, Instagram, Facebook o TikTok.
-
-Desde ese momento, cada cambio que guardes en los archivos se publica solo, casi siempre en uno o dos minutos. Si no
-lo ves, recarga la página o ábrela en una ventana privada.
+3. Elige **GitHub** y conecta tu cuenta. Cuando pregunte a qué puede entrar, elige **Only select repositories** y marca
+   solo **kbal-tienda**.
+4. Selecciona **kbal-tienda** y llena la página así:
+   - **Project name:** `kbal`
+   - **Build command:** vacío. No escribas ahí la dirección de la tienda: Cloudflare te la da al final.
+   - **Deploy command:** deja `npx wrangler deploy`
+   - **Protect with Cloudflare Access:** apagado. Si lo enciendes, tus clientes no pueden entrar.
+5. Presiona **Deploy**. En uno o dos minutos te muestra la dirección de tu tienda.
+6. Haz un pedido de prueba desde esa dirección. Si te llega el correo, ya puedes compartirla en lugar de la otra.
 
 ## 2. Prueba los pedidos por correo
 
 La clave que conecta la tienda con tu correo **ya está puesta**. Falta comprobar que los pedidos te llegan:
 
-1. Con la tienda ya publicada, **haz un pedido de prueba** con tus propios datos.
+1. Abre [tu tienda](https://kbal-tienda.higgsfield.app) y **haz un pedido de prueba** con tus propios datos.
 2. **Revisa que te llegue el correo.** Si cayó en spam, márcalo como «No es spam» para que los próximos lleguen a tu
    bandeja de entrada.
 
@@ -87,7 +93,7 @@ salida que le queda al cliente.
 4. Busca el renglón que empieza con `web3formsClave:`, borra la clave anterior y pega la nueva entre las comillas. Debe
    quedar así, en un solo renglón: `web3formsClave: "1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d",`
 5. Presiona el botón verde **Commit changes…** y luego **Commit changes** para guardar.
-6. Espera un par de minutos, abre tu tienda y haz otro pedido de prueba.
+6. [Publica el cambio](#1-tu-tienda-en-internet), abre tu tienda y haz otro pedido de prueba.
 
 Si después de un cambio ves una **franja amarilla**, falta la clave: la tienda está en modo demostración y no envía
 pedidos. Si ves una **franja roja** o el aviso «No pudimos cargar la tienda», algo quedó mal escrito: ahí mismo dice qué
@@ -98,8 +104,10 @@ corregir.
 ## 3. Pon tus productos
 
 Todo está en el archivo [`productos.js`](productos.js). Arriba del archivo hay una explicación de cada dato y de
-cómo hacer lo más común. Para editarlo: ábrelo, presiona el lápiz, cambia lo que necesites y guarda con
-**Commit changes**.
+cómo hacer lo más común. Para editarlo: ábrelo, presiona el lápiz, cambia lo que necesites, guarda con
+**Commit changes** y [publica el cambio](#1-tu-tienda-en-internet).
+
+Si prefieres no tocar archivos, pídeselo a Claude con tus palabras: qué productos, precios y fotos quieres.
 
 - **Cambiar un precio:** cambia solo el número. Ejemplo: `precio: 19.99,`
 - **Ponerlo en oferta:** agrega la línea `precioAnterior: 29.99,` con el precio de antes.
@@ -113,7 +121,8 @@ cómo hacer lo más común. Para editarlo: ábrelo, presiona el lápiz, cambia l
 
 ### Revisa cada cambio
 
-Después de guardar, abre tu tienda con `/?revisar` al final de la dirección. Por ejemplo: `https://kbal.pages.dev/?revisar`
+Cuando el cambio ya esté publicado, abre tu tienda con `/?revisar` al final de la dirección:
+<https://kbal-tienda.higgsfield.app/?revisar>
 
 Arriba aparece un recuadro que dice «Todo en orden» o la lista de lo que hay que corregir: un precio mal escrito, un
 `id` repetido, una foto que no abre… Si tienes muchas fotos, tarda unos segundos en probarlas. Es solo para ti: a tus
@@ -151,7 +160,7 @@ Si no lo encuentras, vuelve a la última versión que funcionaba:
 4. Vuelve al archivo actual, presiona el lápiz, selecciona todo el texto, bórralo y pega el que copiaste.
 5. Guarda con **Commit changes**.
 
-Consejo: haz un cambio a la vez y revisa tu tienda después de guardar.
+Consejo: haz un cambio a la vez, publícalo y revisa tu tienda.
 
 ## 4. Tu contacto
 
@@ -208,18 +217,21 @@ Si la conexión se corta al enviar un pedido, la tienda lo intenta una segunda v
 servicio lo rechaza, el cliente ve un aviso y puede reintentarlo, copiarlo o, si pusiste tu WhatsApp, mandártelo por ahí.
 
 **Hice un cambio y no se ve.**
-Espera unos minutos y recarga la página, o ábrela en una ventana privada. Si sigue igual, entra a tu proyecto en
-Cloudflare y mira si la última publicación (**Deployments**) terminó bien.
+En la dirección de Higgsfield los cambios no llegan solos: pídele a Claude que vuelva a subir la tienda. Después recarga
+la página, o ábrela en una ventana privada.
+
+Si la publicaste en Cloudflare, espera unos minutos. Si sigue igual, entra a tu proyecto y mira en **Deployments** si la
+última publicación terminó bien.
 
 **¿Cuánto cuesta?**
-Nada. Cloudflare Pages y Web3Forms (hasta 250 pedidos al mes) eran gratuitos cuando se creó esta tienda. Solo pagarías
-si compras un dominio o si recibes más pedidos que esos.
+Nada. El alojamiento, en Higgsfield o en Cloudflare, y Web3Forms (hasta 250 pedidos al mes) eran gratuitos cuando se creó
+esta tienda. Solo pagarías si compras un dominio o si recibes más pedidos que esos.
 
 **¿Puedo usar mi propia dirección, por ejemplo `www.mitienda.com`?**
-Sí. Compra el dominio y, en tu proyecto de Cloudflare, entra a **Custom domains → Set up a domain** y escribe la
-dirección con `www`. Cloudflare te dirá qué registro crear en la página donde compraste el dominio, en la sección DNS: uno
-de tipo **CNAME**, con nombre `www` y la dirección `.pages.dev` de tu tienda como valor. Puede tardar unas horas en
-funcionar. Al final, haz un pedido de prueba desde la dirección nueva.
+Sí, con la tienda [publicada en Cloudflare](#si-prefieres-publicarla-en-cloudflare). Lo más sencillo es comprar el dominio
+ahí mismo. Después, en tu proyecto, entra a **Settings → Domains & Routes → Add → Custom domain** y escribe la dirección.
+Si ya lo compraste en otra página, primero agrégalo a tu cuenta de Cloudflare y sigue los pasos que te indica: puede
+tardar unas horas. Al final, haz un pedido de prueba desde la dirección nueva.
 
 **¿Puedo publicarla en otro lugar?**
 Sí. Es una carpeta de archivos normales: funciona en cualquier servicio de páginas web (Netlify, Hostinger…). Sube
@@ -269,6 +281,8 @@ recursos/app.js            interfaz
 recursos/estilos.css       estilos
 recursos/fuentes/          tipografías (licencia OFL)
 imagenes/                  productos y marca
+wrangler.jsonc             publicación en Cloudflare Workers: solo archivos, sin código de servidor
+.assetsignore              lo que Cloudflare Workers no publica
 pruebas/                   pruebas automáticas (no forman parte del sitio)
 ```
 
@@ -287,6 +301,10 @@ pruebas/                   pruebas automáticas (no forman parte del sitio)
   que no se sabe si llegaron (`kbal.pedidoEnDuda.v1`); en `sessionStorage`, el borrador del formulario, el último pedido,
   el que falta confirmar y la posición en cada página.
 - Política de seguridad de contenido (CSP) en `index.html`: sin scripts ni estilos en línea.
+- En Higgsfield la tienda es el sitio `kbal-tienda`: `configuracion.js`, `productos.js`, `recursos/` e `imagenes/` van
+  tal cual en `app/public/`; `index.html` y `404.html`, en `app/src/tienda/`, y los responde `app/src/server.ts`. Para
+  actualizarla se copian esos archivos y se vuelve a desplegar. Ese alojamiento agrega a cada página su distintivo y unos
+  scripts en línea; la CSP bloquea los scripts, y los avisos que eso deja en la consola son normales.
 
 Pruebas (Node 18 o superior):
 

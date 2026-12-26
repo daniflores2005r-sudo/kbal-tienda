@@ -1,0 +1,9 @@
+// Solo lo usa Cloudflare cuando la tienda se publica con Workers (README, sección 1). No hace falta tocarlo.
+{
+  "name": "kbal",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./",
+    "not_found_handling": "404-page"
+  }
+}
