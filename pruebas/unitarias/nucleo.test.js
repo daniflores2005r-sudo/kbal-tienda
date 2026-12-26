@@ -715,13 +715,17 @@ const CAMPOS = congelar({
 
 const CABECERAS_JSON = congelar({ 'Content-Type': 'application/json', 'Accept': 'application/json' });
 
+const CLAVE = '4c1f2a6e-1b2c-4d5e-8f90-a1b2c3d4e5f6'; // de Web3Forms
+
+const CABECERAS_FORMULARIO = congelar({ 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8', 'Accept': 'application/json' });
+
 const CUERPO_FORMSUBMIT = congelar(
   Object.assign({ _subject: ASUNTO, _template: 'table', _captcha: 'false', _replyto: 'ana@correo.com' }, CAMPOS)
 );
 
 const CUERPO_WEB3FORMS = congelar(
   Object.assign(
-    { access_key: 'clave-de-prueba-123', subject: ASUNTO, from_name: 'Kbal · Pedidos', replyto: 'ana@correo.com' },
+    { access_key: CLAVE, subject: ASUNTO, from_name: 'Kbal · Pedidos', replyto: 'ana@correo.com' },
     CAMPOS
   )
 );
@@ -775,8 +779,8 @@ const GUION_NAVEGADOR = `
     numero: numero, fecha: fecha, cliente: validacion.datos, carrito: carrito,
     productos: catalogo.productos, nombreTienda: 'Kbal'
   });
-  var envio = K.construirEnvio(pedido, { proveedor: 'formsubmit', correo: 'pedidos@kbal.com' });
-  var respuesta = K.interpretarRespuesta('formsubmit', 200, { success: 'true', message: 'ok' });
+  var envio = K.construirEnvio(pedido, { proveedor: 'web3forms', web3formsClave: '4c1f2a6e-1b2c-4d5e-8f90-a1b2c3d4e5f6' });
+  var respuesta = K.interpretarRespuesta('web3forms', 200, { success: true, message: 'ok' });
   return JSON.stringify({
     avisos: catalogo.avisos.length,
     unidades: K.contarUnidades(carrito),
@@ -871,7 +875,7 @@ describe('0. Reglas generales y constantes', () => {
       numero: 'KB-261226-AAAA',
       total: '$25.98',
       primeraLinea: 'NUEVO PEDIDO KB-261226-AAAA',
-      url: 'https://formsubmit.co/ajax/pedidos%40kbal.com',
+      url: 'https://api.web3forms.com/submit',
       ok: true,
       whatsapp: 'https://wa.me/50371234567?text=Hola',
     });
@@ -1353,10 +1357,24 @@ describe('3. Catálogo', () => {
     }
 
     for (const [crudo, esperado] of [
-      ['  imagenes/productos/foto.jpg ', 'imagenes/productos/foto.jpg'], ['', ''], [undefined, ''], [null, ''],
+      ['  imagenes/productos/foto.jpg ', 'imagenes/productos/foto.jpg'], ['', ''], ['  ', ''], [undefined, ''], [null, ''],
+      [['imagenes/productos/foto.jpg'], 'imagenes/productos/foto.jpg'], [['', 'foto.jpg'], 'foto.jpg'], [[], ''],
     ]) {
-      it(`imagen ${mostrar(crudo)} → ${mostrar(esperado)}`, () => {
+      it(`imagen ${mostrar(crudo)} → ${mostrar(esperado)}, sin avisos`, () => {
         assert.strictEqual(prepararUno({ imagen: crudo }).imagen, esperado);
+        assert.deepStrictEqual(avisosDe({ imagen: crudo }), []);
+      });
+    }
+
+    for (const [crudo, esperado, dice] of [
+      [['foto-1.jpg', 'foto-2.jpg'], 'foto-1.jpg', 'una sola foto; solo se usa la primera'],
+      [42, '', 'imagen debe ir entre comillas'], [{ url: 'foto.jpg' }, '', 'imagen debe ir entre comillas'], [[true], '', 'imagen debe ir entre comillas'],
+      ['imagenes/productos/IMG_0042.HEIC', 'imagenes/productos/IMG_0042.HEIC', 'su foto es .heic, un formato de iPhone que muchos teléfonos no abren'],
+      ['foto.heif', 'foto.heif', 'súbela como .jpg'],
+    ]) {
+      it(`imagen ${mostrar(crudo)}: el aviso dice «${dice}»`, () => {
+        assert.strictEqual(prepararUno({ imagen: crudo }).imagen, esperado);
+        comprobarAvisoDe({ imagen: crudo }, dice);
       });
     }
 
@@ -1477,7 +1495,6 @@ describe('3. Catálogo', () => {
     const descartes = [
       // [descripción, elemento crudo en la posición 3, cómo debe mencionarlo el aviso]
       ['null', null, { posicion: 3 }],
-      ['undefined', undefined, { posicion: 3 }],
       ['un número', 42, { posicion: 3 }],
       ['una cadena', 'lampara-luna', { posicion: 3 }],
       ['un booleano', true, { posicion: 3 }],
@@ -1545,8 +1562,10 @@ describe('3. Catálogo', () => {
       ['lámpara_luna', '"lámpara_luna"', '"lampara-luna"'],
       [123, 'su id 123 ', '"123"'],
       ['¡!', '"¡!"', '"taza-roja-2"'],
-      ['', '""', '"taza-roja-2"'],
-      ['X'.repeat(90), '"' + 'X'.repeat(40) + '"', '"' + 'x'.repeat(40) + '"'],
+      ['', ': le falta el id: ', '"taza-roja-2"'],
+      [undefined, ': le falta el id: ', '"taza-roja-2"'],
+      ['audifonos-inalambricos-bluetooth-con-micrófono', '-micrófono"', '"audifonos-inalambricos-bluetooth-con-microfono"'],
+      ['X'.repeat(90), '"' + 'X'.repeat(80) + '"', '"' + 'x'.repeat(80) + '"'],
     ]) {
       it(`id ${mostrar(id)}: el aviso muestra lo escrito y propone ${corregido}`, () => {
         const r = N.prepararCatalogo([conCambios({ id })], crearCategoriasCrudas());
@@ -1556,6 +1575,17 @@ describe('3. Catálogo', () => {
         assert.ok(r.avisos[0].includes((corregido === '"taza-roja-2"' ? 'Por ejemplo: ' : 'Escríbelo así: ') + corregido + '.'), r.avisos[0]);
         const segundo = N.prepararCatalogo([conCambios({ id: JSON.parse(corregido) })], crearCategoriasCrudas());
         assert.deepStrictEqual([ids(segundo.productos), segundo.avisos], [[JSON.parse(corregido)], []], 'lo que propone sirve');
+      });
+    }
+
+    for (const dato of ['Id', 'ID', 'íd']) {
+      it(`el id escrito como «${dato}»: los avisos lo dicen, y en qué producto`, () => {
+        const crudo = Object.assign({ [dato]: 'lampara-luna' }, sinCampo('id'));
+        const r = N.prepararCatalogo([Object.assign({}, A), crudo], crearCategoriasCrudas());
+        assert.deepStrictEqual(ids(r.productos), ['producto-a']);
+        const quien = `Producto #2 (${crudo.nombre}): `;
+        assert.equal(r.avisos[0], quien + `la tienda no conoce el dato "${dato}" y no lo usa. Escríbelo así: id`);
+        assert.ok(r.avisos.length === 2 && r.avisos[1].startsWith(quien + 'le falta el id: '), r.avisos[1]);
       });
     }
 
@@ -1620,13 +1650,23 @@ describe('3. Catálogo', () => {
     it('una lista llena de basura: no lanza, descarta todo y avisa de cada posición #n', () => {
       const r = sinLanzar('prepararCatalogo', [BASURA, crearCategoriasCrudas()]);
       assert.deepStrictEqual(r.productos, []);
-      assert.ok(r.avisos.length >= BASURA.length, mostrar(r.avisos));
-      for (let posicion = 1; posicion <= BASURA.length; posicion += 1) {
-        assert.ok(
-          r.avisos.some((aviso) => mencionaPosicion(aviso, posicion)),
-          `ningún aviso menciona #${posicion} (${mostrar(BASURA[posicion - 1])})`
-        );
-      }
+      const escrita = BASURA.filter((crudo) => crudo !== undefined);
+      assert.ok(r.avisos.length >= escrita.length, mostrar(r.avisos));
+      escrita.forEach((crudo, i) => {
+        assert.ok(r.avisos.some((aviso) => mencionaPosicion(aviso, i + 1)), `ningún aviso menciona #${i + 1} (${mostrar(crudo)})`);
+      });
+    });
+
+    it('las comas de más no son un problema, ni se cuentan al decir cuál producto está mal', () => {
+      // eslint-disable-next-line no-sparse-arrays
+      const r = N.prepararCatalogo([, Object.assign({}, A), , , conCambios({ id: 'Mal Escrito' }), Object.assign({}, B), undefined], [
+        , { id: 'oficina', nombre: 'Artículos de oficina' }, , { id: 'tecnologia', nombre: 'Tecnología' }, { id: 'ropa-accesorios' },
+      ]);
+      assert.deepStrictEqual(ids(r.categorias), ['oficina', 'tecnologia']);
+      assert.deepStrictEqual(ids(r.productos), ['producto-a', 'producto-b']);
+      assert.equal(r.avisos.length, 2, mostrar(r.avisos));
+      assert.ok(r.avisos[0].startsWith('Categoría n.º 3: '), r.avisos[0]);
+      assert.ok(mencionaPosicion(r.avisos[1], 2), r.avisos[1]);
     });
   });
 
@@ -1682,6 +1722,15 @@ describe('3. Catálogo', () => {
         assert.equal(r.avisos.filter((aviso) => aviso.includes(`n.º ${lugar}:`)).length, 1, `n.º ${lugar}: ${mostrar(r.avisos)}`);
       }
       assert.equal(r.avisos.length, 8);
+    });
+
+    it('avisa de los datos con otro nombre, como en los productos', () => {
+      const r = N.prepararCatalogo([], [{ ID: 'hogar', nombre: 'Hogar' }, { id: 'ropa', nombre: 'Ropa', descripcion: 'De todo' }]);
+      assert.deepStrictEqual(ids(r.categorias), ['ropa']);
+      assert.equal(r.avisos.length, 3, mostrar(r.avisos));
+      assert.match(r.avisos[0], /^Categoría n\.º 1: .*"ID".*Escríbelo así: id$/);
+      assert.match(r.avisos[1], /^Categoría n\.º 1: le falta el id o el nombre/);
+      assert.match(r.avisos[2], /^Categoría n\.º 2: .*"descripcion"/);
     });
 
     it('limpia el nombre de la categoría', () => {
@@ -4036,7 +4085,18 @@ describe('6. Pedido', () => {
 // 7. Envío del pedido por correo (proveedores)
 // ===========================================================================
 
-/** Comprueba un envío "real": sobre exacto, cuerpo JSON con las claves en orden y texto idéntico. */
+/** Los campos de un envío, venga en JSON o como formulario (ahí los nombres llevan espacios fijos). */
+function leerCuerpo(envio) {
+  const { headers, body } = envio.opciones;
+  if (headers['Content-Type'] !== CABECERAS_FORMULARIO['Content-Type']) return JSON.parse(body);
+  return Object.fromEntries(body.split('&').map((par) => {
+    const [nombre, valor, ...sobra] = par.split('=').map(decodeURIComponent);
+    assert.deepStrictEqual([sobra.length, nombre.includes(' ')], [0, false], par);
+    return [nombre.replace(/\u00a0/g, ' '), valor];
+  }));
+}
+
+/** Comprueba un envío "real": sobre exacto y cuerpo con las claves en orden. */
 function comprobarEnvioReal(envio, esperado) {
   assert.deepStrictEqual(Object.keys(envio).sort(), ['modo', 'opciones', 'proveedor', 'url']);
   assert.strictEqual(envio.modo, 'real');
@@ -4046,11 +4106,9 @@ function comprobarEnvioReal(envio, esperado) {
   assert.strictEqual(envio.opciones.method, 'POST');
   igual(envio.opciones.headers, esperado.cabeceras);
   assert.equal(typeof envio.opciones.body, 'string');
-  const cuerpo = JSON.parse(envio.opciones.body);
+  const cuerpo = leerCuerpo(envio);
   assert.deepStrictEqual(cuerpo, clonar(esperado.cuerpo));
   assert.deepStrictEqual(Object.keys(cuerpo), Object.keys(esperado.cuerpo), 'las claves del cuerpo deben ir en el orden del contrato');
-  assert.strictEqual(envio.opciones.body, JSON.stringify(esperado.cuerpo));
-  return cuerpo;
 }
 
 describe('7. Envío del pedido por correo (proveedores)', () => {
@@ -4059,8 +4117,8 @@ describe('7. Envío del pedido por correo (proveedores)', () => {
     const LISTA = { estado: 'lista', motivo: '', mensaje: '' };
 
     for (const config of [
-      {}, null, undefined, { proveedor: 'formsubmit', correo: '', web3formsClave: '', urlPersonalizada: '' },
-      { proveedor: 'web3forms' }, { proveedor: 'personalizado', urlPersonalizada: '  ' }, { proveedor: 'otro', correo: ' \n' },
+      {}, null, undefined, { proveedor: 'web3forms', web3formsClave: '', correo: '', urlPersonalizada: '' }, { proveedor: 'formsubmit' },
+      { proveedor: 'web3forms' }, { proveedor: 'personalizado', urlPersonalizada: '  ' }, { proveedor: ' ', correo: ' \n' },
     ]) {
       it(`${mostrar(config)} → demostración: todavía no hay nada escrito`, () => {
         igual(N.revisarPedidos(config), DEMO);
@@ -4068,14 +4126,17 @@ describe('7. Envío del pedido por correo (proveedores)', () => {
     }
 
     for (const config of [
+      { proveedor: 'web3forms', web3formsClave: CLAVE },
+      { web3formsClave: `  ${CLAVE.toUpperCase()} \n` },
+      { proveedor: null, web3formsClave: CLAVE },
+      { proveedor: ' WEB3FORMS ', web3formsClave: `Access Key: "${CLAVE}".` }, // pegada con algo más
+      { proveedor: 'web3forms', web3formsClave: `${CLAVE} ${CLAVE}` }, // pegada dos veces
+      { proveedor: 'web3forms', web3formsClave: CLAVE, correo: 'mal@escrito', urlPersonalizada: 'http://no' }, // no se usan
       { proveedor: 'formsubmit', correo: 'pedidos@kbal.com' },
-      { correo: '  Pedidos.Kbal+1@mi-tienda.com.sv \n' },
-      { proveedor: null, correo: 'pedidos@kbal.com' },
-      { proveedor: ' FormSubmit ', correo: 'a1b2c3d4e5f6' }, // el código que entrega FormSubmit
+      { proveedor: ' FormSubmit ', correo: '  Pedidos.Kbal+1@mi-tienda.com.sv \n' },
+      { proveedor: 'formsubmit', correo: 'a1b2c3d4e5f6' }, // el código que entrega FormSubmit
       { proveedor: 'formsubmit', correo: 'ABC123' },
-      { proveedor: 'WEB3FORMS', web3formsClave: ' 4c1f2a6e-1b2c-4d5e-8f90-a1b2c3d4e5f6 ' },
       { proveedor: 'Personalizado', urlPersonalizada: 'HTTPS://script.google.com/macros/s/ABC_12-3/exec?x=1' },
-      { proveedor: 'formsubmit', correo: 'pedidos@kbal.com', web3formsClave: 'mal escrita', urlPersonalizada: 'http://no' }, // no se usan
     ]) {
       it(`${mostrar(config)} → lista`, () => {
         igual(N.revisarPedidos(config), LISTA);
@@ -4084,23 +4145,33 @@ describe('7. Envío del pedido por correo (proveedores)', () => {
 
     const errores = [
       // [configuración, motivo, lo que tiene que decir el mensaje]
-      [{ proveedor: 'formsubmit', web3formsClave: 'clave' }, 'falta-correo', ['correo', 'proveedor']],
-      [{ urlPersonalizada: 'https://ejemplo.com' }, 'falta-correo', ['correo', 'proveedor']],
-      [{ correo: 'tienda.kbal @gmail.com' }, 'correo-invalido', ['tienda.kbal @gmail.com', 'nombre@correo.com']],
-      [{ correo: 'tienda.kbal@gmail,com' }, 'correo-invalido', ['tienda.kbal@gmail,com', 'nombre@correo.com']],
-      [{ correo: 'tienda.kbal@gmail' }, 'correo-invalido', ['tienda.kbal@gmail', 'nombre@correo.com']],
-      [{ correo: 'https://formsubmit.co/x@gmail.com' }, 'correo-invalido', ['nombre@correo.com']],
-      [{ correo: 'tienda.kbalgmail.com' }, 'correo-invalido', ['tienda.kbalgmail.com', 'falta la @']],
-      [{ correo: 'a1b2c' }, 'correo-invalido', ['a1b2c', 'falta la @', 'código']], // menos de 6
-      [{ proveedor: 'web3forms', correo: 'pedidos@kbal.com' }, 'falta-clave', ['web3formsClave']],
-      [{ proveedor: 'web3forms', web3formsClave: 'mi clave' }, 'clave-invalida', ['web3formsClave']],
-      [{ proveedor: 'web3forms', web3formsClave: 'pedidos@kbal.com' }, 'clave-invalida', ['web3formsClave']],
+      [{ correo: 'pedidos@kbal.com' }, 'falta-clave', ['web3formsClave', 'README']],
+      [{ urlPersonalizada: 'https://ejemplo.com' }, 'falta-clave', ['web3formsClave']],
+      [{ web3formsClave: 'pedidos@kbal.com' }, 'clave-invalida', ['"pedidos@kbal.com" es un correo', 'web3formsClave']],
+      [{ web3formsClave: 'mi clave' }, 'clave-invalida', ['web3formsClave', 'mal copiada', '1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d']],
+      [{ web3formsClave: 'YOUR_ACCESS_KEY_HERE' }, 'clave-invalida', ['mal copiada']], // la del ejemplo: responde «éxito» y no manda nada
+      [{ web3formsClave: CLAVE.slice(1) }, 'clave-invalida', ['mal copiada']], // le falta la primera letra
+      [{ web3formsClave: CLAVE.slice(0, -1) }, 'clave-invalida', ['mal copiada']],
+      [{ web3formsClave: CLAVE.replace(/-/g, '') }, 'clave-invalida', ['mal copiada']],
+      [{ web3formsClave: CLAVE.replace('4c1f', 'zzzz') }, 'clave-invalida', ['mal copiada']],
+      [{ web3formsClave: 'w3f_live_a1B2c3D4e5F6' }, 'clave-invalida', ['es secreta', 'Access Key']],
+      [{ web3formsClave: `API key: W3F_live_${CLAVE}` }, 'clave-invalida', ['es secreta', 'Access Key']],
+      [{ web3formsClave: `${CLAVE}${CLAVE.replace('4c1f', 'aaaa')}` }, 'clave-invalida', ['más de una clave']], // la nueva y la vieja
+      [{ proveedor: 'formsubmit', web3formsClave: CLAVE }, 'falta-correo', ['correo', 'proveedor']],
+      [{ proveedor: 'formsubmit', correo: 'tienda.kbal @gmail.com' }, 'correo-invalido', ['tienda.kbal @gmail.com', 'nombre@correo.com']],
+      [{ proveedor: 'formsubmit', correo: 'tienda.kbal@gmail,com' }, 'correo-invalido', ['tienda.kbal@gmail,com', 'nombre@correo.com']],
+      [{ proveedor: 'formsubmit', correo: 'tienda.kbal@gmail' }, 'correo-invalido', ['tienda.kbal@gmail', 'nombre@correo.com']],
+      [{ proveedor: 'formsubmit', correo: 'https://formsubmit.co/x@gmail.com' }, 'correo-invalido', ['nombre@correo.com']],
+      [{ proveedor: 'formsubmit', correo: 'tienda.kbalgmail.com' }, 'correo-invalido', ['tienda.kbalgmail.com', 'falta la @']],
+      [{ proveedor: 'formsubmit', correo: 'a1b2c' }, 'correo-invalido', ['a1b2c', 'falta la @', 'código']], // menos de 6
       [{ proveedor: 'personalizado', correo: 'pedidos@kbal.com' }, 'falta-url', ['urlPersonalizada']],
       [{ proveedor: 'personalizado', urlPersonalizada: 'http://ejemplo.com' }, 'url-invalida', ['urlPersonalizada', 'https://']],
       [{ proveedor: 'personalizado', urlPersonalizada: 'https://ejemplo.com/pedi dos' }, 'url-invalida', ['urlPersonalizada']],
       [{ proveedor: 'personalizado', urlPersonalizada: 'https://https://ejemplo.com' }, 'url-invalida', ['urlPersonalizada']], // pegada dos veces
       [{ proveedor: 'web3form', web3formsClave: 'clave' }, 'proveedor-desconocido', ['web3form', 'formsubmit', 'web3forms', 'personalizado']],
       [{ proveedor: 'form submit', correo: 'pedidos@kbal.com' }, 'proveedor-desconocido', ['form submit']],
+      [{ proveedor: 'otro', correo: ' \n' }, 'proveedor-desconocido', ['otro']], // no es una demostración: algo escribió
+      [{ proveedor: CLAVE, web3formsClave: '' }, 'proveedor-desconocido', ['tu clave va en "web3formsClave"', 'escribe "web3forms"']],
     ];
     for (const [config, motivo, textos] of errores) {
       it(`${mostrar(config)} → error '${motivo}', y el mensaje dice qué corregir`, () => {
@@ -4111,8 +4182,15 @@ describe('7. Envío del pedido por correo (proveedores)', () => {
     }
 
     it('un dato larguísimo o con saltos de línea no desborda el mensaje', () => {
-      const { mensaje } = N.revisarPedidos({ correo: `a\n${'x'.repeat(5000)}@` });
-      assert.ok(mensaje.length < 250 && !mensaje.includes('\n'), mensaje);
+      const largo = `a\n${'x'.repeat(5000)}@`;
+      for (const config of [{ web3formsClave: largo }, { proveedor: 'formsubmit', correo: largo }]) {
+        const { mensaje } = N.revisarPedidos(config);
+        assert.ok(mensaje.length < 250 && !mensaje.includes('\n'), mensaje);
+      }
+    });
+
+    it('la clave secreta de Web3Forms no se repite en el mensaje, que está a la vista de todos', () => {
+      assert.ok(!N.revisarPedidos({ web3formsClave: 'w3f_live_a1B2c3D4e5F6' }).mensaje.includes('a1B2c3'));
     });
 
     it('construirEnvio y pedidosConfigurados dicen siempre lo mismo', () => {
@@ -4121,7 +4199,7 @@ describe('7. Envío del pedido por correo (proveedores)', () => {
       for (const [proveedor, correo, web3formsClave, urlPersonalizada] of combinaciones([
         [undefined, 'formsubmit', ' WEB3FORMS', 'personalizado', 'otro', 5],
         ['', ' pedidos@kbal.com ', 'pedidos@kbal', 'a1b2c3d4', 'abc', null],
-        ['', 'clave-1', 'mi clave', {}],
+        ['', CLAVE, 'mi clave', {}],
         [undefined, 'https://ejemplo.com/x', 'http://ejemplo.com', '  '],
       ])) {
         const config = { proveedor, correo, web3formsClave, urlPersonalizada };
@@ -4155,16 +4233,25 @@ describe('7. Envío del pedido por correo (proveedores)', () => {
     const ESPERADO = {
       proveedor: 'formsubmit',
       url: 'https://formsubmit.co/ajax/pedidos%40kbal.com',
-      cabeceras: CABECERAS_JSON,
+      cabeceras: CABECERAS_FORMULARIO,
       cuerpo: CUERPO_FORMSUBMIT,
     };
 
-    it('devuelve modo real, la URL de FormSubmit, POST y cabeceras JSON', () => {
+    it('devuelve modo real, la URL de FormSubmit, POST y cabeceras de formulario', () => {
       comprobarEnvioReal(N.construirEnvio(PEDIDO, CONFIG), ESPERADO);
     });
 
+    it('va como un formulario común: tildes, saltos de línea, & y = bien escapados, y espacios fijos en los nombres', () => {
+      const raro = Object.assign(clonar(PEDIDO), { cliente: Object.assign(clonar(PEDIDO.cliente), { direccion: 'Casa 5 & 6 = "A+B" 100%' }) });
+      const { body } = N.construirEnvio(raro, CONFIG).opciones;
+      assert.match(body, /^[\w%=&.!~*'()-]+$/, 'solo caracteres que no se pierden en el camino');
+      assert.ok(body.includes('&Correo%C2%A0electr%C3%B3nico=ana%40correo.com&'), body);
+      assert.ok(body.includes('&Direcci%C3%B3n=Casa%205%20%26%206%20%3D%20%22A%2BB%22%20100%25&'), body);
+      assert.strictEqual(new URLSearchParams(body).get('Dirección'), 'Casa 5 & 6 = "A+B" 100%');
+    });
+
     it('el cuerpo lleva _subject, _template, _captcha, _replyto y los 16 campos, en ese orden', () => {
-      const cuerpo = JSON.parse(N.construirEnvio(PEDIDO, CONFIG).opciones.body);
+      const cuerpo = leerCuerpo(N.construirEnvio(PEDIDO, CONFIG));
       assert.deepStrictEqual(Object.keys(cuerpo), ['_subject', '_template', '_captcha', '_replyto', ...ORDEN_CAMPOS]);
       assert.strictEqual(cuerpo._subject, ASUNTO);
       assert.strictEqual(cuerpo._template, 'table');
@@ -4174,13 +4261,13 @@ describe('7. Envío del pedido por correo (proveedores)', () => {
 
     for (const clave of ORDEN_CAMPOS) {
       it(`campo «${clave}» = ${mostrar(CAMPOS[clave])}`, () => {
-        const cuerpo = JSON.parse(N.construirEnvio(PEDIDO, CONFIG).opciones.body);
+        const cuerpo = leerCuerpo(N.construirEnvio(PEDIDO, CONFIG));
         assert.strictEqual(cuerpo[clave], CAMPOS[clave]);
       });
     }
 
     it('Indicaciones vacías → «—»; Unidades es texto; Total con formato de precio', () => {
-      const cuerpo = JSON.parse(N.construirEnvio(PEDIDO_SIMPLE, CONFIG).opciones.body);
+      const cuerpo = leerCuerpo(N.construirEnvio(PEDIDO_SIMPLE, CONFIG));
       assert.deepStrictEqual(Object.keys(cuerpo), ['_subject', '_template', '_captcha', '_replyto', ...ORDEN_CAMPOS]);
       assert.deepStrictEqual(cuerpo, {
         '_subject': 'Nuevo pedido TIENDA-261231-Z9Z9 · Ana Pérez · $25.98',
@@ -4222,11 +4309,10 @@ describe('7. Envío del pedido por correo (proveedores)', () => {
       );
     });
 
-    it('formsubmit es el proveedor por defecto (vacío, ausente o null) y no distingue mayúsculas ni espacios', () => {
-      for (const proveedor of [undefined, null, '', '   ', 'FormSubmit', '  FORMSUBMIT  ', 'formsubmit\n']) {
+    it('no distingue mayúsculas ni espacios en el proveedor', () => {
+      for (const proveedor of ['FormSubmit', '  FORMSUBMIT  ', 'formsubmit\n']) {
         comprobarEnvioReal(N.construirEnvio(PEDIDO, { proveedor, correo: 'pedidos@kbal.com' }), ESPERADO);
       }
-      comprobarEnvioReal(N.construirEnvio(PEDIDO, { correo: 'pedidos@kbal.com' }), ESPERADO);
     });
 
     it('ignora la configuración de los otros proveedores', () => {
@@ -4237,25 +4323,17 @@ describe('7. Envío del pedido por correo (proveedores)', () => {
     for (const correo of [undefined, null, '', '   ', '\n\t']) {
       it(`sin destino (correo ${mostrar(correo)}) → { modo: 'demo', motivo: 'sin-configurar' }`, () => {
         igual(N.construirEnvio(PEDIDO, { proveedor: 'formsubmit', correo }), DEMO_SIN_CONFIGURAR);
-        igual(N.construirEnvio(PEDIDO, { correo }), DEMO_SIN_CONFIGURAR);
         // Con los datos de otro servicio ya no es una demostración: así los pedidos no llegarían
-        comprobarEnvioConError(N.construirEnvio(PEDIDO, { correo, web3formsClave: 'clave', urlPersonalizada: 'https://ejemplo.com' }), 'falta-correo');
+        comprobarEnvioConError(
+          N.construirEnvio(PEDIDO, { proveedor: 'formsubmit', correo, web3formsClave: CLAVE, urlPersonalizada: 'https://ejemplo.com' }),
+          'falta-correo'
+        );
       });
     }
-
-    for (const config of [null, undefined, {}]) {
-      it(`configPedidos ${mostrar(config)} → { modo: 'demo', motivo: 'sin-configurar' }`, () => {
-        igual(N.construirEnvio(PEDIDO, config), DEMO_SIN_CONFIGURAR);
-      });
-    }
-
-    it('sin segundo argumento → modo demo', () => {
-      igual(N.construirEnvio(PEDIDO), DEMO_SIN_CONFIGURAR);
-    });
   });
 
   describe('construirEnvio: web3forms', () => {
-    const CONFIG = congelar({ proveedor: 'web3forms', web3formsClave: 'clave-de-prueba-123' });
+    const CONFIG = congelar({ proveedor: 'web3forms', web3formsClave: CLAVE });
     const ESPERADO = {
       proveedor: 'web3forms',
       url: 'https://api.web3forms.com/submit',
@@ -4270,7 +4348,7 @@ describe('7. Envío del pedido por correo (proveedores)', () => {
     it('el cuerpo lleva access_key, subject, from_name, replyto y los 16 campos, en ese orden', () => {
       const cuerpo = JSON.parse(N.construirEnvio(PEDIDO, CONFIG).opciones.body);
       assert.deepStrictEqual(Object.keys(cuerpo), ['access_key', 'subject', 'from_name', 'replyto', ...ORDEN_CAMPOS]);
-      assert.strictEqual(cuerpo.access_key, 'clave-de-prueba-123');
+      assert.strictEqual(cuerpo.access_key, CLAVE);
       assert.strictEqual(cuerpo.subject, ASUNTO);
       assert.strictEqual(cuerpo.from_name, `Kbal ${PUNTO_MEDIO} Pedidos`);
       assert.strictEqual(cuerpo.replyto, 'ana@correo.com');
@@ -4285,21 +4363,44 @@ describe('7. Envío del pedido por correo (proveedores)', () => {
       assert.strictEqual(cuerpo.Unidades, '2');
     });
 
-    it('limpia la clave y no distingue mayúsculas ni espacios en el proveedor', () => {
-      for (const proveedor of ['web3forms', 'Web3Forms', '  WEB3FORMS ']) {
-        comprobarEnvioReal(N.construirEnvio(PEDIDO, { proveedor, web3formsClave: '  clave-de-prueba-123\n' }), ESPERADO);
+    it('es el proveedor por defecto (vacío, ausente o null) y no distingue mayúsculas ni espacios', () => {
+      for (const proveedor of [undefined, null, '', '   ', 'web3forms', 'Web3Forms', '  WEB3FORMS ', 'web3forms\n']) {
+        comprobarEnvioReal(N.construirEnvio(PEDIDO, { proveedor, web3formsClave: CLAVE }), ESPERADO);
       }
+      comprobarEnvioReal(N.construirEnvio(PEDIDO, { web3formsClave: CLAVE }), ESPERADO);
+    });
+
+    for (const escrita of [`  ${CLAVE}\n`, `"${CLAVE}"`, `Access Key: ${CLAVE}`, `Tu clave es ${CLAVE}, guárdala.`, `\u200b${CLAVE}`]) {
+      it(`de ${mostrar(escrita)} manda solo la clave`, () => {
+        comprobarEnvioReal(N.construirEnvio(PEDIDO, { web3formsClave: escrita }), ESPERADO);
+      });
+    }
+
+    it('ignora la configuración de los otros proveedores', () => {
+      const config = { proveedor: 'web3forms', web3formsClave: CLAVE, correo: 'pedidos@kbal.com', urlPersonalizada: 'https://ejemplo.com/pedidos' };
+      comprobarEnvioReal(N.construirEnvio(PEDIDO, config), ESPERADO);
     });
 
     for (const clave of [undefined, null, '', '   ']) {
       it(`sin clave (${mostrar(clave)}) → { modo: 'demo', motivo: 'sin-configurar' }`, () => {
         igual(N.construirEnvio(PEDIDO, { proveedor: 'web3forms', web3formsClave: clave }), DEMO_SIN_CONFIGURAR);
+        igual(N.construirEnvio(PEDIDO, { web3formsClave: clave }), DEMO_SIN_CONFIGURAR);
         comprobarEnvioConError(
           N.construirEnvio(PEDIDO, { proveedor: 'web3forms', web3formsClave: clave, correo: 'pedidos@kbal.com', urlPersonalizada: 'https://ejemplo.com' }),
           'falta-clave'
         );
       });
     }
+
+    for (const config of [null, undefined, {}]) {
+      it(`configPedidos ${mostrar(config)} → { modo: 'demo', motivo: 'sin-configurar' }`, () => {
+        igual(N.construirEnvio(PEDIDO, config), DEMO_SIN_CONFIGURAR);
+      });
+    }
+
+    it('sin segundo argumento → modo demo', () => {
+      igual(N.construirEnvio(PEDIDO), DEMO_SIN_CONFIGURAR);
+    });
   });
 
   describe('construirEnvio: personalizado', () => {
@@ -4351,10 +4452,10 @@ describe('7. Envío del pedido por correo (proveedores)', () => {
 
   describe('construirEnvio: otros casos', () => {
     for (const proveedor of ['mailchimp', 'correo', 'form-submit', 'web3', 'personalizada', 'smtp']) {
-      it(`proveedor ${mostrar(proveedor)} (no existe) → error si hay algo escrito; si no, demostración`, () => {
-        const config = { proveedor, correo: 'pedidos@kbal.com', web3formsClave: 'clave', urlPersonalizada: 'https://ejemplo.com/pedidos' };
+      it(`proveedor ${mostrar(proveedor)} (no existe) → error, aunque lo demás esté bien o vacío`, () => {
+        const config = { proveedor, correo: 'pedidos@kbal.com', web3formsClave: CLAVE, urlPersonalizada: 'https://ejemplo.com/pedidos' };
         comprobarEnvioConError(N.construirEnvio(PEDIDO, config), 'proveedor-desconocido');
-        igual(N.construirEnvio(PEDIDO, { proveedor }), DEMO_SIN_CONFIGURAR);
+        comprobarEnvioConError(N.construirEnvio(PEDIDO, { proveedor }), 'proveedor-desconocido');
       });
     }
 
@@ -4371,7 +4472,7 @@ describe('7. Envío del pedido por correo (proveedores)', () => {
 
     it('no modifica el pedido ni la configuración (ni congelados)', () => {
       comprobarQueNoMuta('construirEnvio', () => [clonar(PEDIDO), { proveedor: ' FormSubmit ', correo: ' pedidos@kbal.com ' }]);
-      comprobarQueNoMuta('construirEnvio', () => [clonar(PEDIDO), { proveedor: 'web3forms', web3formsClave: 'clave-de-prueba-123' }]);
+      comprobarQueNoMuta('construirEnvio', () => [clonar(PEDIDO), { proveedor: 'web3forms', web3formsClave: ` ${CLAVE} ` }]);
       comprobarQueNoMuta('construirEnvio', () => [clonar(PEDIDO), { proveedor: 'personalizado', urlPersonalizada: 'https://ejemplo.com/pedidos' }]);
       comprobarQueNoMuta('construirEnvio', () => [clonar(PEDIDO), { proveedor: 'otro' }]);
       comprobarQueNoMuta('construirEnvio', () => [clonar(PEDIDO), {}]);
@@ -4385,8 +4486,8 @@ describe('7. Envío del pedido por correo (proveedores)', () => {
 
     it('nunca lanza: cada campo de la configuración con cualquier valor', () => {
       for (const valor of BASURA) {
-        igual(sinLanzar('construirEnvio', [PEDIDO, { proveedor: valor }]), DEMO_SIN_CONFIGURAR, mostrar(valor));
         const vacio = normalizarSegunContrato(valor) === '';
+        assert.equal(sinLanzar('construirEnvio', [PEDIDO, { proveedor: valor }]).modo, vacio ? 'demo' : 'error', mostrar(valor));
         for (const config of [
           { proveedor: 'formsubmit', correo: valor },
           { proveedor: 'web3forms', web3formsClave: valor },
@@ -4400,8 +4501,8 @@ describe('7. Envío del pedido por correo (proveedores)', () => {
   });
 
   describe('«Reemplaza al pedido» en el correo', () => {
-    const SERVICIOS = [{ correo: 'pedidos@kbal.com' }, { proveedor: 'web3forms', web3formsClave: 'clave' }];
-    const camposDe = (pedido, config) => Object.entries(JSON.parse(N.construirEnvio(pedido, config).opciones.body)).slice(4);
+    const SERVICIOS = [{ web3formsClave: CLAVE }, { proveedor: 'formsubmit', correo: 'pedidos@kbal.com' }];
+    const camposDe = (pedido, config) => Object.entries(leerCuerpo(N.construirEnvio(pedido, config))).slice(4);
     const pedidoCon = (reemplaza) => N.crearPedido(Object.assign(crearDatosDelPedido(), { reemplaza }));
 
     it('va justo después de «Pedido»', () => {
@@ -4430,8 +4531,8 @@ describe('7. Envío del pedido por correo (proveedores)', () => {
         id: `p-${i + 1}`, nombre: `Producto ${i + 1}`, opcionesTexto: '', cantidad: i + 1, precioUnitario: 100, subtotal: (i + 1) * 100,
       })),
     });
-    const campoProductos = (pedido, config) => JSON.parse(N.construirEnvio(pedido, config).opciones.body).Productos;
-    const SERVICIOS = [{ correo: 'pedidos@kbal.com' }, { proveedor: 'web3forms', web3formsClave: 'clave' }];
+    const campoProductos = (pedido, config) => leerCuerpo(N.construirEnvio(pedido, config)).Productos;
+    const SERVICIOS = [{ web3formsClave: CLAVE }, { proveedor: 'formsubmit', correo: 'pedidos@kbal.com' }];
 
     it('un solo producto: el renglón tal cual, sin viñeta', () => {
       for (const config of SERVICIOS) assert.strictEqual(campoProductos(conLineas(1), config), '1 × Producto 1 — $1.00');
@@ -4454,14 +4555,15 @@ describe('7. Envío del pedido por correo (proveedores)', () => {
   describe('pedidosConfigurados', () => {
     it('true solo cuando construirEnvio enviaría de verdad', () => {
       const casos = [
+        [{ web3formsClave: CLAVE }, true],
+        [{ proveedor: ' Web3Forms ', web3formsClave: CLAVE }, true],
         [{ proveedor: 'formsubmit', correo: 'pedidos@kbal.com' }, true],
-        [{ correo: 'pedidos@kbal.com' }, true],
-        [{ correo: 'a1b2c3d4e5f6' }, true],
-        [{ proveedor: ' Web3Forms ', web3formsClave: 'clave-de-prueba-123' }, true],
+        [{ proveedor: 'formsubmit', correo: 'a1b2c3d4e5f6' }, true],
         [{ proveedor: 'personalizado', urlPersonalizada: 'https://ejemplo.com/pedidos' }, true],
         [{ proveedor: 'formsubmit', correo: '' }, false],
         [{ proveedor: 'formsubmit', correo: '   ' }, false],
-        [{ proveedor: 'web3forms', correo: 'pedidos@kbal.com', web3formsClave: '' }, false],
+        [{ correo: 'pedidos@kbal.com' }, false],
+        [{ web3formsClave: 'clave' }, false],
         [{ proveedor: 'personalizado', urlPersonalizada: 'http://ejemplo.com/pedidos' }, false],
         [{ proveedor: 'otro', correo: 'pedidos@kbal.com' }, false],
         [{}, false], [null, false], [undefined, false],
@@ -4483,6 +4585,7 @@ describe('7. Envío del pedido por correo (proveedores)', () => {
 
   describe('interpretarRespuesta', () => {
     const ACTIVACION = 'This form needs Activation. We\'ve sent you an email containing an "Activate Form" link.';
+    const CLAVE_MALA = 'Invalid Form ID/Access Key! Please double check for extra space!';
     const casos = [
       // [proveedor, estado HTTP, cuerpo, { ok, motivo, mensaje }]
 
@@ -4522,7 +4625,10 @@ describe('7. Envío del pedido por correo (proveedores)', () => {
       ['web3forms', 204, { success: true }, { ok: true, motivo: '', mensaje: '' }],
       ['web3forms', 200, { success: 'true' }, { ok: true, motivo: '', mensaje: '' }],
       ['web3forms', 200, { success: 1 }, { ok: false, motivo: 'rechazado', mensaje: '' }],
-      ['web3forms', 200, { success: false, message: 'Invalid access key' }, { ok: false, motivo: 'rechazado', mensaje: 'Invalid access key' }],
+      ['web3forms', 400, { success: false, message: CLAVE_MALA }, { ok: false, motivo: 'clave', mensaje: CLAVE_MALA }],
+      ['web3forms', 200, { success: false, message: 'Invalid access key' }, { ok: false, motivo: 'clave', mensaje: 'Invalid access key' }],
+      ['web3forms', 429, { success: false, message: 'Too many requests for this access key' }, { ok: false, motivo: 'rechazado', mensaje: 'Too many requests for this access key' }],
+      ['web3forms', 403, { success: false, message: 'This domain is not allowed' }, { ok: false, motivo: 'rechazado', mensaje: 'This domain is not allowed' }],
       ['web3forms', 200, {}, { ok: false, motivo: 'rechazado', mensaje: '' }],
       ['web3forms', 200, null, { ok: false, motivo: 'rechazado', mensaje: '' }],
       ['web3forms', 400, { success: false, message: 'Please activate your access key' }, { ok: false, motivo: 'rechazado', mensaje: 'Please activate your access key' }], // "activacion" es solo de formsubmit
@@ -4554,6 +4660,7 @@ describe('7. Envío del pedido por correo (proveedores)', () => {
       ['personalizado', 200, { ok: false, success: true }, { ok: false, motivo: 'rechazado', mensaje: '' }],
       ['personalizado', 200, { ok: true, success: 'false' }, { ok: false, motivo: 'rechazado', mensaje: '' }],
       ['personalizado', 200, { ok: 'false', success: true }, { ok: false, motivo: 'rechazado', mensaje: '' }],
+      ['personalizado', 400, { ok: false, message: CLAVE_MALA }, { ok: false, motivo: 'rechazado', mensaje: CLAVE_MALA }],
       ['personalizado', 200, { ok: false, message: 'Falta activar el servicio' }, { ok: false, motivo: 'rechazado', mensaje: 'Falta activar el servicio' }], // "activacion" es solo de formsubmit
       ['personalizado', 302, null, { ok: false, motivo: 'rechazado', mensaje: '' }],
       ['personalizado', 403, { ok: true }, { ok: false, motivo: 'rechazado', mensaje: '' }],
@@ -4711,7 +4818,7 @@ describe('8. Datos de la tienda', () => {
   describe('revisarConfiguracion', () => {
     const COMPLETA = {
       nombreTienda: 'Kbal', lema: 'Todo a tu puerta', prefijoPedido: 'KB', maximoPorProducto: 20,
-      pedidos: { proveedor: 'formsubmit', correo: '', web3formsClave: '', urlPersonalizada: '' },
+      pedidos: { proveedor: 'web3forms', web3formsClave: '', correo: '', urlPersonalizada: '' },
       contacto: { whatsapp: '', instagram: '', facebook: '', tiktok: '' },
     };
 
@@ -4985,17 +5092,17 @@ describe('Flujo completo de una compra', () => {
     assert.strictEqual(N.textoPedido(pedido), TEXTO_PEDIDO);
 
     // 6. Se envía al correo del dueño y se interpreta la respuesta.
-    const envio = N.construirEnvio(pedido, { proveedor: 'formsubmit', correo: 'pedidos@kbal.com' });
+    const envio = N.construirEnvio(pedido, { proveedor: 'web3forms', web3formsClave: CLAVE });
     comprobarEnvioReal(envio, {
-      proveedor: 'formsubmit',
-      url: 'https://formsubmit.co/ajax/pedidos%40kbal.com',
+      proveedor: 'web3forms',
+      url: 'https://api.web3forms.com/submit',
       cabeceras: CABECERAS_JSON,
-      cuerpo: CUERPO_FORMSUBMIT,
+      cuerpo: CUERPO_WEB3FORMS,
     });
-    igual(N.interpretarRespuesta(envio.proveedor, 200, { success: 'true', message: 'The form was submitted successfully.' }), {
+    igual(N.interpretarRespuesta(envio.proveedor, 200, { success: true, message: 'Email sent successfully!' }), {
       ok: true,
       motivo: '',
-      mensaje: 'The form was submitted successfully.',
+      mensaje: 'Email sent successfully!',
     });
 
     // 7. Si el envío falla, las alternativas llevan el mismo texto.

@@ -24,7 +24,8 @@
  *    descripcion     Una o dos frases: qué es y para qué sirve. Usa también otros
  *                    nombres con que lo buscan (bocina, parlante): el buscador los lee.
  *    detalles        (opcional) Datos cortos que se muestran como lista.
- *    imagen          La foto del producto, guardada en la carpeta imagenes/productos
+ *    imagen          La foto del producto (una sola), guardada en la carpeta
+ *                    imagenes/productos
  *    etiqueta        (opcional) Texto corto sobre la foto: "Nuevo", "Más vendido"…
  *    opciones        (opcional) Tallas, colores, etc. que el cliente debe elegir.
  *    destacado       (opcional) true = aparece entre los primeros de la tienda.

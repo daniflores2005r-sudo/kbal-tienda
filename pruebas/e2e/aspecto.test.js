@@ -3,7 +3,7 @@
 const { setTimeout: esperar } = require('node:timers/promises');
 const {
   assert, prueba, hasta, texto, visible, oculto, textoEs, contiene, tieneFoco,
-  PRODUCTOS, CATEGORIAS, REAL, SVG, CARRITO, FORMSUBMIT, EXITO, ERROR_500, MOVIL, ESCRITORIO
+  PRODUCTOS, CATEGORIAS, REAL, SVG, CARRITO, WEB3FORMS, FORMSUBMIT, EXITO, ERROR_500, MOVIL, ESCRITORIO
 } = require('./ayudantes.js');
 
 const LAPTOP = { width: 1366, height: 768 };
@@ -414,7 +414,7 @@ prueba('en un celular angosto el texto de un aviso largo no queda en una columna
 });
 
 prueba('los enlaces de los avisos se pueden tocar con el dedo sin tocar el de al lado', {
-  config: { pedidos: { proveedor: 'web3forms', web3formsClave: 'clave-de-prueba-123' }, contacto: { instagram: '@kbal', facebook: 'kbal', tiktok: '@kbal' } },
+  config: { pedidos: WEB3FORMS, contacto: { instagram: '@kbal', facebook: 'kbal', tiktok: '@kbal' } },
   carrito: CARRITO, respuestas: ERROR_500
 }, async (t) => {
   /** Altura en la que un toque en el centro del enlace cae en ese enlace. */

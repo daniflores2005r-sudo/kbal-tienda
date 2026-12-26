@@ -2,7 +2,7 @@
 /* Catálogo: productos, categorías, orden, búsqueda y contenido fijo de la portada. */
 const {
   N, assert, prueba, hasta, limpio, visible, oculto, texto, textoEs, contiene, tieneFoco, enfocado,
-  REAL, PRUEBA, PRODUCTOS, CATEGORIAS, FORMSUBMIT, ESCRITORIO, producto
+  REAL, PRUEBA, PRODUCTOS, CATEGORIAS, WEB3FORMS, ESCRITORIO, producto
 } = require('./ayudantes.js');
 
 const plural = (n) => n + (n === 1 ? ' producto' : ' productos');
@@ -281,18 +281,18 @@ prueba('solo se muestran los contactos configurados y con dirección https', {
   assert.doesNotMatch(await texto(t.pagina.locator('footer:not(dialog *)')), /facebook|tiktok/i, 'lo vacío o inválido no se muestra');
 });
 
-prueba('la franja de demostración sale en todas las vistas mientras no haya correo configurado', {
+prueba('la franja de demostración sale en todas las vistas mientras no se activen los pedidos', {
   carrito: [{ id: 'mouse', opciones: {}, cantidad: 1 }]
 }, async (t) => {
   await t.abrir();
-  await contiene(t.el('franja-demo'), 'Modo demostración: esta tienda todavía no envía pedidos. Falta configurar el correo en configuracion.js.');
+  await contiene(t.el('franja-demo'), 'Modo demostración: esta tienda todavía no envía pedidos. Falta activarlos en configuracion.js.');
   await visible(t.el('franja-demo'));
   await t.ir('#/pagar');
   await visible(t.el('vista-pagar'));
   await visible(t.el('franja-demo'));
 });
 
-prueba('con el correo configurado no hay franja de demostración', { config: { pedidos: FORMSUBMIT }, pantalla: ESCRITORIO }, async (t) => {
+prueba('con el correo configurado no hay franja de demostración', { config: { pedidos: WEB3FORMS }, pantalla: ESCRITORIO }, async (t) => {
   await t.abrir();
   await t.muestraProductos(filtrar({}));
   await oculto(t.el('franja-demo'));

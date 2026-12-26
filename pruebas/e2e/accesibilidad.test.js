@@ -2,10 +2,10 @@
 /* Teclado, lectores de pantalla, contraste, tamaño de los botones, movimiento reducido y ajuste a cada pantalla. */
 const {
   assert, prueba, hasta, visible, oculto, textoEs, contiene, enfocado,
-  PRODUCTOS, CARRITO, CLIENTE, CAMPOS, FORMSUBMIT, EXITO, ERROR_500, MOVIL, ESCRITORIO, producto
+  PRODUCTOS, CARRITO, CLIENTE, CAMPOS, WEB3FORMS, EXITO, ERROR_500, MOVIL, ESCRITORIO, producto
 } = require('./ayudantes.js');
 
-prueba('se puede comprar usando solo el teclado', { config: { pedidos: FORMSUBMIT }, respuestas: EXITO, pantalla: ESCRITORIO }, async (t) => {
+prueba('se puede comprar usando solo el teclado', { config: { pedidos: WEB3FORMS }, respuestas: EXITO, pantalla: ESCRITORIO }, async (t) => {
   const teclado = t.pagina.keyboard;
   await t.abrir();
   await t.tabHasta(t.enFicha('mouse', 'agregar'));
@@ -187,7 +187,7 @@ const LARGO = { id: 'largo', nombre: 'Electroencefalografistametropolitanoinalá
   precioAnterior: 2234567.89, etiqueta: 'Edición especial de temporada', descripcion: 'x'.repeat(120), destacado: true };
 const recorridoCon = (pantalla) => ({
   catalogo: PRODUCTOS.concat(LARGO), carrito: CARRITO.concat({ id: 'largo', opciones: {}, cantidad: 20 }), pantalla: pantalla,
-  config: { pedidos: FORMSUBMIT, contacto: { whatsapp: '71234567', instagram: 'https://www.instagram.com/kbal', facebook: 'https://www.facebook.com/kbal', tiktok: 'https://www.tiktok.com/@kbal' } },
+  config: { pedidos: WEB3FORMS, contacto: { whatsapp: '71234567', instagram: 'https://www.instagram.com/kbal', facebook: 'https://www.facebook.com/kbal', tiktok: 'https://www.tiktok.com/@kbal' } },
   respuestas: [ERROR_500, EXITO]
 });
 

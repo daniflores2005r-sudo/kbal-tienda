@@ -2,10 +2,10 @@
 /* Formulario de pedido (#/pagar): estructura, validación, departamentos y ciudades, borrador y resumen. */
 const {
   assert, prueba, hasta, limpio, visible, oculto, texto, textoEs, contiene, enfocado, tieneFoco,
-  REAL, DEPARTAMENTOS, CLIENTE, CAMPOS, OBLIGATORIOS, CARRITO, FORMSUBMIT, EXITO, ESCRITORIO, producto
+  REAL, DEPARTAMENTOS, CLIENTE, CAMPOS, OBLIGATORIOS, CARRITO, WEB3FORMS, EXITO, ESCRITORIO, producto
 } = require('./ayudantes.js');
 
-const CON_CARRITO = { carrito: CARRITO, config: { pedidos: FORMSUBMIT } };
+const CON_CARRITO = { carrito: CARRITO, config: { pedidos: WEB3FORMS } };
 const error = (t, campo) => t.pagina.locator('#error-' + campo);
 
 async function sinError(t, campo) {

@@ -82,7 +82,7 @@
 
   <!-- Una de estas dos franjas se ve mientras la tienda no pueda enviar pedidos (ver "pedidos" en configuracion.js) -->
   <div class="franja-demo" id="franja-demo" data-prueba="franja-demo" hidden>
-    <p class="franja-demo__caja contenedor"><svg class="icono icono--s" aria-hidden="true" focusable="false"><use href="#i-alerta"/></svg><span><strong>Modo demostración:</strong> esta tienda todavía no envía pedidos. Falta configurar el correo en <code>configuracion.js</code>.</span></p>
+    <p class="franja-demo__caja contenedor"><svg class="icono icono--s" aria-hidden="true" focusable="false"><use href="#i-alerta"/></svg><span><strong>Modo demostración:</strong> esta tienda todavía no envía pedidos. Falta activarlos en <code>configuracion.js</code>.</span></p>
   </div>
   <div class="franja-demo franja-demo--error" id="franja-error" data-prueba="franja-error" hidden>
     <p class="franja-demo__caja contenedor"><svg class="icono icono--s" aria-hidden="true" focusable="false"><use href="#i-error"/></svg><span><strong>Esta tienda no puede recibir pedidos.</strong> Corrige <code>configuracion.js</code>: <span id="franja-error-texto"></span></span></p>
@@ -382,7 +382,7 @@
             <svg class="icono" aria-hidden="true" focusable="false"><use href="#i-alerta"/></svg>
             <div class="alerta__cuerpo">
               <p class="alerta__titulo">La tienda está en modo demostración</p>
-              <p>Así se verá la confirmación. Para recibir pedidos falta escribir el correo en <code>configuracion.js</code>.</p>
+              <p>Así se verá la confirmación. Para recibir pedidos falta activarlos en <code>configuracion.js</code>.</p>
             </div>
           </div>
 

@@ -9,7 +9,7 @@ que vas a cambiar está en **dos archivos** y **una carpeta**.
 
 | Qué | Para qué sirve |
 |---|---|
-| `configuracion.js` | El correo donde te llegan los pedidos, tu WhatsApp y tus redes |
+| `configuracion.js` | Los pedidos por correo, tu WhatsApp y tus redes |
 | `productos.js` | Tus categorías y productos: nombres, precios, descripciones, ofertas |
 | `imagenes/productos/` | Las fotos de tus productos |
 
@@ -59,36 +59,35 @@ lo ves, recarga la página o ábrela en una ventana privada.
 Mientras no hagas este paso, la tienda está en **modo demostración**: se puede ver y probar, pero no envía pedidos.
 Lo notarás por la franja amarilla de arriba, y porque al terminar una compra dice «Pedido de prueba: no se envió».
 
-La tienda usa un servicio gratuito llamado **FormSubmit**, que recibe cada pedido y lo reenvía a tu correo. No hay
-que crear ninguna cuenta.
+La tienda usa un servicio gratuito llamado **Web3Forms**, que recibe cada pedido y lo reenvía a tu correo. Solo
+necesitas una **clave**, que se consigue con tu correo. El plan gratis alcanza para 250 pedidos al mes.
 
-> **¿Qué correo usar?** Uno creado solo para la tienda. Este repositorio es público: cualquiera puede ver lo que escribes
-> en `configuracion.js`, y el historial de cambios lo guarda aunque después lo borres.
-
-1. Abre el archivo [`configuracion.js`](configuracion.js) y presiona el lápiz (**Edit this file**), arriba a la derecha.
-2. Busca la línea `correo: "",` y escribe tu correo entre las comillas. Ejemplo: `correo: "tucorreo@ejemplo.com",`
-3. Presiona el botón verde **Commit changes…** y luego **Commit changes** para guardar.
-4. Espera un par de minutos y abre tu tienda. La franja amarilla ya no debe estar. Si ves una **franja roja**, algo
+1. Entra a [web3forms.com](https://web3forms.com) y crea tu clave: presiona **Create Access Key** (también puede decir
+   **Get Started**) y escribe **el correo donde quieres recibir los pedidos**. Si pide un nombre, escribe `Kbal`.
+2. Abre el correo que te manda Web3Forms (si no lo ves, búscalo en spam o correo no deseado) y copia la clave. Es una
+   serie de 36 letras, números y guiones, como `1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d`.
+3. Abre el archivo [`configuracion.js`](configuracion.js) y presiona el lápiz (**Edit this file**), arriba a la derecha.
+4. Busca la línea `web3formsClave: "",` y pega la clave entre las comillas.
+5. Presiona el botón verde **Commit changes…** y luego **Commit changes** para guardar.
+6. Espera un par de minutos y abre tu tienda. La franja amarilla ya no debe estar. Si ves una **franja roja**, algo
    quedó mal escrito: ahí mismo dice qué corregir.
-5. **Haz un pedido de prueba** con tus propios datos. La tienda avisará que no se pudo enviar: es normal, ese primer
-   pedido solo sirve para activar el servicio.
-6. Te llegará un correo de FormSubmit (en inglés) con un botón **Activate Form**. Presiónalo una sola vez.
-   Si no lo ves, búscalo en la carpeta de spam o correo no deseado.
-7. **Repite el pedido de prueba.** Ese ya te llega, igual que todos los que vengan después.
+7. **Haz un pedido de prueba** con tus propios datos y **revisa que te llegue el correo**. Si cayó en spam, márcalo como
+   «No es spam» para que los próximos lleguen a tu bandeja de entrada. No compartas la tienda hasta ver ese correo.
 
-Qué recibes en cada pedido: un correo con el asunto `Nuevo pedido KB-261226-X7Q4 · Nombre Apellido · $32.98` y una
-tabla con el número de pedido, la fecha, nombre, apellido, teléfono, correo, departamento, ciudad, dirección, punto
-de referencia, indicaciones, los productos con sus cantidades y el total a cobrar. Si respondes ese correo, la
-respuesta le llega al cliente.
+La clave no es una contraseña: está hecha para ir en páginas web, y solo sirve para mandarte mensajes. Así tu correo no
+aparece en la tienda ni en este repositorio, que es público.
 
-Si cambias de correo o cambias la dirección de tu tienda, repite estos pasos.
+Qué recibes en cada pedido: un correo con el asunto `Nuevo pedido KB-261226-X7Q4 · Nombre Apellido · $32.98` y el número
+de pedido, la fecha, nombre, apellido, teléfono, correo, departamento, ciudad, dirección, punto de referencia,
+indicaciones, los productos con sus cantidades y el total a cobrar. Si respondes ese correo, la respuesta le llega al
+cliente.
 
-**Opcional: que tu correo no se vea en la página.** Después de activar, FormSubmit te envía un código (una serie de
-letras y números). Escríbelo en `correo` en lugar de tu dirección y haz otro pedido de prueba. El código quita tu correo
-de la página, pero no del historial de cambios. Si lo usas, pon también tu WhatsApp ([sección 4](#4-tu-contacto)): es la
-salida que le queda al cliente si un pedido no se puede enviar.
+Si más adelante cambias de correo, crea otra clave con el nuevo y repite los pasos.
 
-¿Prefieres otro servicio? En `configuracion.js` están explicadas dos alternativas: Web3Forms y un servidor propio.
+**Pon también tu WhatsApp** ([sección 4](#4-tu-contacto)): si algún día un pedido no se puede enviar por correo, es la
+salida que le queda al cliente.
+
+¿Prefieres otro servicio? En `configuracion.js` están explicadas dos alternativas: FormSubmit y un servidor propio.
 
 ## 3. Pon tus productos
 
@@ -100,7 +99,7 @@ cómo hacer lo más común. Para editarlo: ábrelo, presiona el lápiz, cambia l
 - **Ponerlo en oferta:** agrega la línea `precioAnterior: 29.99,` con el precio de antes.
 - **Marcarlo agotado:** agrega la línea `disponible: false,`
 - **Agregar un producto:** copia un bloque completo, desde su `{` hasta su `},`, pégalo debajo de otro y cambia
-  los valores. Ponle un `id` nuevo, que no se repita, sin espacios, tildes ni ñ.
+  los valores. Ponle un `id` nuevo, que no se repita, en minúsculas y sin espacios, tildes ni ñ.
 - **Quitar un producto:** borra su bloque completo.
 - **Tallas o colores:** `opciones: [{ nombre: "Talla", valores: ["S", "M", "L"] }],`
 - **Que lo encuentren al buscar:** usa en la `descripcion` los otros nombres con que la gente lo pide (bocina,
@@ -118,7 +117,8 @@ clientes mándales la dirección sin `/?revisar`.
 
 1. Usa fotos **cuadradas de 800 × 800 píxeles**, en formato `.jpg` o `.webp`, de **menos de 300 KB**. Una foto recién
    tomada pesa varios MB y tarda mucho en cargar: recórtala y redúcela con el editor de tu celular o con una app para
-   cambiar el tamaño de fotos.
+   cambiar el tamaño de fotos. Si usas iPhone, elige **Ajustes → Cámara → Formatos → Más compatible** antes de tomarlas:
+   así quedan en `.jpg` y no en `.heic`, que muchos teléfonos no abren.
 2. Ponles un nombre en minúsculas, sin espacios ni tildes: `gorra-negra.jpg`.
 3. Entra a la carpeta [`imagenes/productos`](imagenes/productos) y presiona **Add file → Upload files**. Arrastra tus
    fotos o, en el celular, toca **choose your files**. Guarda con **Commit changes**.
@@ -173,34 +173,40 @@ márcalo como agotado en `productos.js`.
 ## Preguntas frecuentes
 
 **No me llegan los pedidos.**
-Revisa, en este orden: 1) la carpeta de spam; 2) que hayas presionado **Activate Form** en el correo de FormSubmit;
-3) que la tienda no muestre arriba una franja amarilla (falta el correo) o roja (algo está mal escrito en
-`configuracion.js`). Si un pedido no se puede enviar, el cliente ve un aviso y puede reintentarlo, copiarlo o, si pusiste
-tus datos de contacto, enviártelo por WhatsApp o por correo.
+Revisa, en este orden:
+
+1. La carpeta de spam o correo no deseado.
+2. Que la tienda no muestre arriba una franja amarilla (falta la clave) o roja (algo quedó mal escrito).
+3. Que la clave sea la del correo que estás revisando.
+4. Que no hayas pasado de los 250 pedidos del mes. Web3Forms te avisa por correo antes de que llegues.
+
+Después haz un pedido de prueba: si el servicio lo rechaza, la tienda te dice por qué. Cuando un pedido no se puede
+enviar, el cliente ve un aviso y puede reintentarlo, copiarlo o, si pusiste tu WhatsApp, mandártelo por ahí.
 
 **Hice un cambio y no se ve.**
 Espera unos minutos y recarga la página, o ábrela en una ventana privada. Si sigue igual, entra a tu proyecto en
 Cloudflare y mira si la última publicación (**Deployments**) terminó bien.
 
 **¿Cuánto cuesta?**
-Nada. Cloudflare Pages y FormSubmit eran gratuitos cuando se creó esta tienda. Solo pagarías si compras un dominio.
+Nada. Cloudflare Pages y Web3Forms (hasta 250 pedidos al mes) eran gratuitos cuando se creó esta tienda. Solo pagarías
+si compras un dominio o si recibes más pedidos que esos.
 
 **¿Puedo usar mi propia dirección, por ejemplo `www.mitienda.com`?**
 Sí. Compra el dominio y, en tu proyecto de Cloudflare, entra a **Custom domains → Set up a domain** y escribe la
 dirección con `www`. Cloudflare te dirá qué registro crear en la página donde compraste el dominio, en la sección DNS: uno
 de tipo **CNAME**, con nombre `www` y la dirección `.pages.dev` de tu tienda como valor. Puede tardar unas horas en
-funcionar. Al final, vuelve a activar los pedidos, como en el paso 2.
+funcionar. Al final, haz un pedido de prueba desde la dirección nueva.
 
 **¿Puedo publicarla en otro lugar?**
 Sí. Es una carpeta de archivos normales: funciona en cualquier servicio de páginas web (Netlify, Hostinger…). Sube
-todos los archivos tal como están y vuelve a activar los pedidos, como en el paso 2. GitHub también publica páginas y
-sirve para ver cómo queda la tienda, pero
-[sus normas](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) no permiten usarlo
-para vender.
+todos los archivos tal como están y haz un pedido de prueba. GitHub también publica páginas y sirve para ver cómo queda
+la tienda, pero [sus normas](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) no
+permiten usarlo para vender.
 
 **¿Dónde quedan los datos de mis clientes?**
 En tu correo. La tienda no tiene base de datos. El carrito y lo que el cliente escribe en el formulario se guardan
-solo en su propio teléfono o computadora. FormSubmit conserva una copia de los envíos durante un tiempo limitado.
+solo en su propio teléfono o computadora. Web3Forms recibe cada pedido para reenviártelo y guarda una copia por un
+tiempo.
 
 **¿Puedo cambiar el nombre, los colores o el ícono?**
 Sí:
@@ -243,7 +249,8 @@ pruebas/                   pruebas automáticas (no forman parte del sitio)
 ```
 
 - El sitio no hace ninguna petición a terceros al cargar. La única salida es el envío del pedido al confirmar
-  (FormSubmit, Web3Forms o una URL propia, según `configuracion.js`).
+  (Web3Forms, FormSubmit o una URL propia, según `configuracion.js`). A FormSubmit va como formulario y no como JSON: su
+  servidor suele rechazar la consulta previa de CORS.
 - Un servidor propio recibe `{ asunto, texto, pedido }` por POST (JSON enviado como `text/plain`) y debe contestar
   `{"ok": true}` con `Access-Control-Allow-Origin`. Con cualquier otra respuesta, el cliente ve que no se envió.
 - Estado en el navegador: en `localStorage`, el carrito (`kbal.carrito.v1`) y, durante un día, los números de los pedidos

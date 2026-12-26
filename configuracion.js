@@ -2,10 +2,10 @@
  * ============================================================================
  *  CONFIGURACIÓN DE TU TIENDA KBAL
  * ============================================================================
- *  Aquí están los datos generales de tu tienda: su nombre, a qué correo llegan
- *  los pedidos y tus datos de contacto.
+ *  Aquí están los datos generales de tu tienda: su nombre, cómo te llegan los
+ *  pedidos y tus datos de contacto.
  *
- *  LO PRIMERO, y lo único obligatorio: escribe tu correo en la sección
+ *  LO PRIMERO, y lo único obligatorio: activa los pedidos en la sección
  *  "PEDIDOS POR CORREO" (más abajo). Mientras no lo hagas, la tienda trabaja en
  *  MODO DEMOSTRACIÓN y no envía pedidos.
  *
@@ -43,48 +43,52 @@ window.KBAL_CONFIG = {
   //  se puede ver y probar, pero NO envía pedidos (lo dice una franja amarilla).
   //  Si algo queda mal escrito, la franja es roja y dice qué corregir.
   //
-  //  Hay tres opciones. Se elige una en "proveedor":
+  //  QUÉ HACER
+  //    1. Entra a https://web3forms.com, escribe el correo donde quieres recibir
+  //       los pedidos y crea tu clave de acceso ("Access Key"). Es gratis hasta
+  //       250 pedidos al mes.
+  //    2. Copia la clave que te mandan a ese correo y pégala abajo, entre las
+  //       comillas de "web3formsClave". Es como esta:
+  //       1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d
+  //       No es una contraseña: está hecha para ir en páginas web. Tu correo no
+  //       queda a la vista en ninguna parte.
+  //    3. Con la tienda ya publicada en internet, haz un pedido de prueba y
+  //       revisa que te llegue. Si no lo ves, búscalo en Spam o correo no deseado.
+  //    No compartas la tienda hasta ver ese correo de prueba.
   //
-  //  OPCIÓN 1: "formsubmit"  (la recomendada: es gratis y no hay que crear cuenta)
-  //    1. Escribe tu correo en "correo". Ejemplo:  correo: "tucorreo@ejemplo.com",
-  //       Lo mejor es uno creado solo para la tienda: aquí cualquiera puede verlo.
-  //    2. Con la tienda ya publicada en internet, haz un pedido de prueba.
+  //  SI ESE SERVICIO NO TE SIRVE, hay otras dos formas. Se eligen en "proveedor":
+  //
+  //  "formsubmit"  (gratis y sin clave, pero menos confiable: en 2026 varias
+  //  páginas web han tenido demoras y envíos bloqueados)
+  //    1. Cambia proveedor a "formsubmit" y escribe tu correo en "correo".
+  //       Cualquiera podrá verlo: lo mejor es uno creado solo para la tienda.
+  //    2. Con la tienda ya publicada, haz un pedido de prueba. La tienda avisará
+  //       que no se pudo enviar: es normal, solo sirve para activar el servicio.
   //    3. FormSubmit te manda un correo (en inglés) con un botón que dice
   //       "Activate Form". Haz clic en ese botón una sola vez.
-  //       Si no ves el correo, búscalo en Spam o correo no deseado.
-  //    4. Ese primer pedido solo sirve para activar el servicio: la tienda avisa
-  //       que no se pudo enviar (es normal). Repite el pedido de prueba: ese ya
-  //       te llega, igual que todos los pedidos de ahí en adelante.
-  //    5. Opcional: después de activar, FormSubmit te manda un código (una serie
-  //       de letras y números). Puedes escribirlo en "correo" en lugar de tu
-  //       dirección: tu correo deja de verse en la página, pero no en el
-  //       historial de cambios de GitHub. Si lo usas, pon también tu WhatsApp en
-  //       CONTACTO y haz otro pedido de prueba para confirmar que te llega.
-  //    Si más adelante cambias de correo o de dirección web, repite estos pasos.
+  //    4. Repite el pedido de prueba: ese ya te llega. Si cambias de correo o de
+  //       dirección web, repite estos pasos.
+  //    Opcional: después de activar, FormSubmit te manda un código (una serie de
+  //    letras y números). Puedes escribirlo en "correo" en lugar de tu dirección:
+  //    tu correo deja de verse en la página, pero no en el historial de cambios
+  //    de GitHub.
   //
-  //  OPCIÓN 2: "web3forms"  (otra alternativa gratis)
-  //    1. Entra a web3forms.com, escribe tu correo y crea tu clave de acceso
-  //       ("Access Key"). Te la mandan a tu correo.
-  //    2. Pega la clave en "web3formsClave" y cambia proveedor a "web3forms".
-  //       (Esa clave no es una contraseña: está hecha para ir en páginas web.)
-  //    3. Haz un pedido de prueba y revisa que te llegue.
-  //
-  //  OPCIÓN 3: "personalizado"  (avanzada: solo si tienes tu propio servidor)
+  //  "personalizado"  (avanzada: solo si tienes tu propio servidor)
   //    Escribe en "urlPersonalizada" la dirección que recibirá los pedidos (debe
   //    empezar con https://) y cambia proveedor a "personalizado". Tu servidor
   //    debe contestar {"ok": true} cuando reciba bien un pedido.
   // ==========================================================================
   pedidos: {
 
-    // Servicio que usas: "formsubmit", "web3forms" o "personalizado".
-    proveedor: "formsubmit",
+    // Servicio que usas: "web3forms", "formsubmit" o "personalizado".
+    proveedor: "web3forms",
+
+    // Con web3forms: tu clave de acceso ("Access Key").
+    web3formsClave: "",
 
     // Con formsubmit: tu correo, donde llegan los pedidos
     // (o el código que FormSubmit te manda después de activar).
     correo: "",
-
-    // Con web3forms: tu clave de acceso ("Access Key").
-    web3formsClave: "",
 
     // Con personalizado: la dirección de tu servidor (https://...).
     urlPersonalizada: "",

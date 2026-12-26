@@ -2,7 +2,7 @@
 /* Carrito: agregar, cantidades, totales, guardado en el dispositivo y sincronización entre pestañas. */
 const {
   N, assert, prueba, hasta, visible, oculto, textoEs, contiene, enfocado,
-  PRUEBA, CARRITO, ESCRITORIO, FORMSUBMIT, EXITO, producto,
+  PRUEBA, CARRITO, ESCRITORIO, WEB3FORMS, EXITO, producto,
   QUIETO, CELULARES, centro, dobleToque
 } = require('./ayudantes.js');
 
@@ -359,7 +359,7 @@ prueba('un carrito en el que todo sigue a la venta no muestra ningún aviso', { 
 });
 
 prueba('después de comprar, «atrás» lleva al catálogo y no al carrito vacío', {
-  config: { pedidos: FORMSUBMIT }, respuestas: EXITO, carrito: CARRITO
+  config: { pedidos: WEB3FORMS }, respuestas: EXITO, carrito: CARRITO
 }, async (t) => {
   await t.abrir('#/categoria/oficina');
   await t.abrirCarrito();

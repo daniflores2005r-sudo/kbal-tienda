@@ -37,9 +37,9 @@
       nombreTienda: texto(c.nombreTienda, 'Kbal'),
       lema: texto(c.lema, 'Todo lo que buscas, directo a tu puerta'),
       pedidos: {
-        proveedor: texto(pedidos.proveedor, 'formsubmit'),
-        correo: texto(pedidos.correo, ''),
+        proveedor: texto(pedidos.proveedor, 'web3forms'),
         web3formsClave: texto(pedidos.web3formsClave, ''),
+        correo: texto(pedidos.correo, ''),
         urlPersonalizada: texto(pedidos.urlPersonalizada, '')
       },
       prefijoPedido: texto(c.prefijoPedido, 'KB'),
@@ -302,6 +302,10 @@
     const estado = window.history.state;
     if (estado && typeof estado.kbal === 'number') { // la abrió «atrás» o «adelante»
       alVolver();
+      return;
+    }
+    if (!REVISAR && pideRevisar()) { // el dueño lo escribió con la tienda ya abierta
+      window.location.reload();
       return;
     }
     anotarPosicion();
@@ -1279,8 +1283,8 @@
   function esperaPorOtraPestana() {
     const nota = leerGuardado('localStorage', CLAVE_EN_DUDA);
     if (!esObjeto(nota) || !nota.enCamino || (pendiente && pendiente.pedido.numero === nota.enCamino)) return 0;
-    const falta = nota.hora + ESPERA_MAXIMA - Date.now();
-    return falta > 0 && falta <= ESPERA_MAXIMA ? falta : 0;
+    const pasaron = Date.now() - nota.hora;
+    return Math.abs(pasaron) < ESPERA_MAXIMA ? ESPERA_MAXIMA - pasaron : 0;
   }
 
   // La tienda solo entregará el pedido nuevo: el cliente debe saberlo antes de confirmarlo y al final
@@ -1417,7 +1421,7 @@
         return;
       }
       anotarPendiente(pedido, dudoso || resultado.motivo === 'sin-respuesta'); // con otra respuesta es seguro que no llegó
-      mostrarErrorEnvio(resultado.motivo);
+      mostrarErrorEnvio(resultado.motivo, resultado.mensaje);
     });
   }
 
@@ -1487,16 +1491,26 @@
     else reemplazarRuta('#/gracias');
   }
 
+  // Lo que tiene que arreglar el dueño, según el motivo
+  function avisoAlDueno(motivo, detalle) {
+    if (motivo === 'configuracion') return 'corrige configuracion.js: ' + detalle;
+    if (motivo === 'clave') return 'revisa la clave que pusiste en configuracion.js: Web3Forms no la reconoce.';
+    if (motivo === 'activacion') return 'revisa tu correo y activa el formulario de FormSubmit.';
+    if (motivo === 'rechazado' && detalle) return 'esto respondió el servicio de correo: «' + N.limpiarTexto(detalle, 160) + '».';
+    return '';
+  }
+
   // Llena el bloque de error con lo que pasó y con las otras formas de mandar el pedido. motivo: 'sin-respuesta',
-  // 'sin-conexion', 'configuracion' o los de interpretarRespuesta ('servidor', 'activacion', 'rechazado')
+  // 'sin-conexion', 'configuracion' o los de interpretarRespuesta ('servidor', 'rechazado', 'clave'…)
   function pintarErrorEnvio(motivo, detalle) {
     const pedido = pendiente.pedido;
     const texto = N.textoPedido(pedido);
-    const malConfigurada = motivo === 'configuracion';
+    const sinRemedio = motivo === 'configuracion' || motivo === 'clave'; // reintentar daría lo mismo
     let explicacion = 'Inténtalo de nuevo en un momento.';
-    if (malConfigurada) explicacion = 'La tienda tiene un problema para recibir pedidos en este momento.';
     if (motivo === 'sin-conexion') explicacion = 'Parece que no tienes conexión a internet. Revísala e inténtalo de nuevo.';
-    if (pendiente.dudoso) {
+    if (sinRemedio) {
+      explicacion = 'La tienda tiene un problema para recibir pedidos en este momento.';
+    } else if (pendiente.dudoso) {
       explicacion = 'Se cortó la conexión antes de que la tienda lo confirmara. Puedes reintentar: va con el mismo número y ' +
         'la tienda sabrá que es un solo pedido.';
     }
@@ -1505,14 +1519,12 @@
     $('error-envio-numero').hidden = !pendiente.dudoso;
     $('error-envio-numero').querySelector('strong').textContent = pedido.numero;
 
-    let aviso = '';
-    if (motivo === 'activacion') aviso = 'revisa tu correo y activa el formulario de FormSubmit.';
-    if (malConfigurada) aviso = 'corrige configuracion.js: ' + detalle;
+    const aviso = avisoAlDueno(motivo, detalle);
     ponerTexto($('error-envio-dueno'), aviso && 'Si eres el dueño de la tienda, ' + aviso);
 
     const whatsapp = contacto.whatsapp ? N.enlaceWhatsApp(contacto.whatsapp, texto) : '';
     const correo = N.enlaceCorreo(config.pedidos.correo, N.asuntoPedido(pedido), texto);
-    $('reintentar').hidden = malConfigurada; // otra vez daría lo mismo
+    $('reintentar').hidden = sinRemedio;
     ponerEnlace($('enviar-whatsapp'), whatsapp);
     ponerEnlace($('enviar-correo'), correo);
     $('error-envio-redes').hidden = Boolean(whatsapp || correo) || !$('error-envio-lista').children.length;
@@ -1823,8 +1835,11 @@
 
   /* ---------- Ayudas para el dueño: salen en la propia página, sin abrir la consola del navegador ---------- */
 
-  // La tienda se abrió con ?revisar al final de la dirección
-  const REVISAR = /[?&]revisar\b/.test(window.location.search + window.location.hash);
+  // ¿La dirección termina en ?revisar?
+  function pideRevisar() {
+    return /[?&]revisar\b/.test(window.location.search + window.location.hash);
+  }
+  const REVISAR = pideRevisar();
 
   // Muestra el error en lugar del catálogo. El archivo dañado se carga otra vez para saber en qué línea falla
   function mostrarErrorDeCarga(archivo) {
@@ -1906,7 +1921,8 @@
       };
       imagen.addEventListener('load', lista);
       imagen.addEventListener('error', function () {
-        fallidas.push('No se encontró la foto de «' + producto.nombre + '»: ' + producto.imagen);
+        fallidas.push('No se pudo abrir la foto de «' + producto.nombre + '»: ' + producto.imagen + '. Revisa que esté en ' +
+          'esa carpeta, con ese mismo nombre (las mayúsculas cuentan), y que sea .jpg o .webp.');
         lista();
       });
       imagen.src = producto.imagen;

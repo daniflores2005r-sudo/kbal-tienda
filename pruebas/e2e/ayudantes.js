@@ -88,10 +88,10 @@ function producto(id) {
 // ------------------------------------------------------------------------------------------------
 const CORREO_TIENDA = 'pedidos@tienda-kbal.com';
 const URL_PROPIA = 'https://pedidos.servidor-propio.com/recibir?tienda=kbal';
-const SIN_PEDIDOS = { proveedor: 'formsubmit', correo: '', web3formsClave: '', urlPersonalizada: '' };
-const FORMSUBMIT = { proveedor: 'formsubmit', correo: CORREO_TIENDA, web3formsClave: '', urlPersonalizada: '' };
-const WEB3FORMS = { proveedor: 'web3forms', correo: '', web3formsClave: 'clave-de-prueba-123', urlPersonalizada: '' };
-const PERSONALIZADO = { proveedor: 'personalizado', correo: '', web3formsClave: '', urlPersonalizada: URL_PROPIA };
+const SIN_PEDIDOS = { proveedor: 'web3forms', web3formsClave: '', correo: '', urlPersonalizada: '' };
+const WEB3FORMS = Object.assign({}, SIN_PEDIDOS, { web3formsClave: '4c1f2a6e-1b2c-4d5e-8f90-a1b2c3d4e5f6' });
+const FORMSUBMIT = Object.assign({}, SIN_PEDIDOS, { proveedor: 'formsubmit', correo: CORREO_TIENDA });
+const PERSONALIZADO = Object.assign({}, SIN_PEDIDOS, { proveedor: 'personalizado', urlPersonalizada: URL_PROPIA });
 
 function configuracion(cambios) {
   return Object.assign({
@@ -130,16 +130,19 @@ const CARRITO = [
 // ------------------------------------------------------------------------------------------------
 //  Respuestas de los servicios de pedidos
 // ------------------------------------------------------------------------------------------------
-const EXITO = { estado: 200, cuerpo: { success: 'true', message: 'The form was submitted successfully.' } };
-const EXITO_WEB3 = { estado: 200, cuerpo: { success: true, message: 'Email sent successfully!' } };
+const EXITO = { estado: 200, cuerpo: { success: true, message: 'Email sent successfully!' } };
+const EXITO_FORMSUBMIT = { estado: 200, cuerpo: { success: 'true', message: 'The form was submitted successfully.' } };
 const ACTIVACION = { estado: 200, cuerpo: { success: 'false', message: 'This form needs Activation. We\'ve sent you an email.' } };
 const ERROR_500 = { estado: 500, cuerpo: { message: 'Internal error' } };
 const NO_JSON = { estado: 200, cuerpo: '<html><body>Mantenimiento</body></html>' };
 const ABORTAR = 'abortar';     // la conexión se corta
 const RETENER = 'retener';     // no responde hasta llamar a servicio.liberar(respuesta)
 
+const SITIO_FORMSUBMIT = 'https://formsubmit.co/';
 const SERVICIOS = [/^https:\/\/formsubmit\.co\//, /^https:\/\/api\.web3forms\.com\//, /^https:\/\/pedidos\.servidor-propio\.com\//];
 const esServicio = (url) => SERVICIOS.some((r) => r.test(url));
+// Lo que un formulario común puede mandar a otra página sin que el navegador haga antes una consulta (CORS)
+const COMO_FORMULARIO = /^(application\/x-www-form-urlencoded|multipart\/form-data|text\/plain)(;|$)/i;
 
 class Servicio {
   constructor(respuestas) {
@@ -160,9 +163,20 @@ class Servicio {
       await ruta.fulfill({ status: 204, headers: CORS });
       return;
     }
+    const tipo = peticion.headers()['content-type'] || '';
+    if (peticion.url().startsWith(SITIO_FORMSUBMIT) && !COMO_FORMULARIO.test(tipo)) { // rechaza la consulta previa: el pedido no sale
+      this.inesperadas.push('FormSubmit con consulta previa (' + tipo + ')');
+      await ruta.abort();
+      return;
+    }
     const texto = peticion.postData() || '';
     let cuerpo = null;
-    try { cuerpo = JSON.parse(texto); } catch (error) { /* no era JSON */ }
+    if (/^application\/x-www-form-urlencoded/i.test(tipo)) {
+      cuerpo = {}; // los espacios fijos de los nombres se ven igual que los normales
+      new URLSearchParams(texto).forEach((valor, nombre) => { cuerpo[nombre.replace(/\u00a0/g, ' ')] = valor; });
+    } else {
+      try { cuerpo = JSON.parse(texto); } catch (error) { /* no era JSON */ }
+    }
     this.peticiones.push({
       url: peticion.url(), metodo: peticion.method(), cabeceras: peticion.headers(), texto: texto, cuerpo: cuerpo
     });
@@ -575,8 +589,8 @@ async function dobleToque(t, [x, y], cambia) {
 module.exports = {
   N, assert, prueba, hasta, limpio, visible, oculto, texto, textoEs, contiene, tieneFoco, enfocado,
   RAIZ, CONFIG_REAL, DEPARTAMENTOS, REAL, PRUEBA, PRODUCTOS, CATEGORIAS, SVG, producto,
-  configuracion, CORREO_TIENDA, URL_PROPIA, SIN_PEDIDOS, FORMSUBMIT, WEB3FORMS, PERSONALIZADO,
+  configuracion, CORREO_TIENDA, URL_PROPIA, SIN_PEDIDOS, WEB3FORMS, FORMSUBMIT, PERSONALIZADO,
   CLIENTE, CLIENTE_NORMALIZADO, CAMPOS, OBLIGATORIOS, CARRITO,
-  EXITO, EXITO_WEB3, ACTIVACION, ERROR_500, NO_JSON, ABORTAR, RETENER, MOVIL, ESCRITORIO,
+  EXITO, EXITO_FORMSUBMIT, ACTIVACION, ERROR_500, NO_JSON, ABORTAR, RETENER, MOVIL, ESCRITORIO,
   QUIETO, CELULARES, centro, dobleToque
 };

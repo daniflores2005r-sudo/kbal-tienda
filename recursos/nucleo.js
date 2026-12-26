@@ -221,6 +221,11 @@
     });
   }
 
+  // Una coma de más, como la que queda al borrar un producto, deja un hueco en la lista: no hace daño ni se cuenta.
+  function sinHuecos(lista) {
+    return lista.filter(function (dato) { return dato !== undefined; });
+  }
+
   // Categorías válidas { id, nombre }, sin repetidas.
   function prepararCategorias(crudas, avisos) {
     const categorias = [];
@@ -229,20 +234,19 @@
       return categorias;
     }
     const vistas = new Set();
-    for (let i = 0; i < crudas.length; i += 1) {
-      const id = limpiarTexto(leer(crudas[i], 'id'));
-      const nombre = limpiarTexto(leer(crudas[i], 'nombre'));
+    sinHuecos(crudas).forEach(function (cruda, i) {
+      const id = limpiarTexto(leer(cruda, 'id'));
+      const nombre = limpiarTexto(leer(cruda, 'nombre'));
+      avisarDesconocidos(cruda, ['id', 'nombre'], 'Categoría n.º ' + (i + 1), avisos);
       if (id === '' || nombre === '') {
         avisos.push('Categoría n.º ' + (i + 1) + ': le falta el id o el nombre; no se muestra.');
-        continue;
-      }
-      if (vistas.has(id)) {
+      } else if (vistas.has(id)) {
         avisos.push('Categoría "' + id + '": el id está repetido; solo se usa la primera.');
-        continue;
+      } else {
+        vistas.add(id);
+        categorias.push({ id: id, nombre: nombre });
       }
-      vistas.add(id);
-      categorias.push({ id: id, nombre: nombre });
-    }
+    });
     return categorias;
   }
 
@@ -299,19 +303,37 @@
     return opciones;
   }
 
+  // La dirección de la foto del producto. También se acepta entre corchetes, pero es una sola.
+  function prepararImagen(cruda, quien, avisos) {
+    const fotos = (Array.isArray(cruda) ? cruda : [cruda]).filter(escrito);
+    const imagen = typeof fotos[0] === 'string' ? fotos[0].trim() : '';
+    if (fotos.length > 1) {
+      avisos.push(quien + ': cada producto lleva una sola foto; solo se usa la primera.');
+    } else if (fotos.length && typeof fotos[0] !== 'string') {
+      avisos.push(quien + ': imagen debe ir entre comillas, por ejemplo "imagenes/productos/taza.jpg"; mientras tanto sale sin foto.');
+    }
+    if (/\.hei[cf]$/i.test(imagen)) {   // en un iPhone sí se ve, y el dueño no se enteraría
+      avisos.push(quien + ': su foto es ' + imagen.slice(-5).toLowerCase() + ', un formato de iPhone que muchos teléfonos no abren; ' +
+        'súbela como .jpg.');
+    }
+    return imagen;
+  }
+
   // Valida un producto crudo: devuelve su forma normalizada, o null (y deja un aviso).
   function prepararProducto(crudo, indice, nombresCategoria, vistos, avisos) {
-    const posicion = '#' + (indice + 1);
+    const escrita = limpiarTexto(leer(crudo, 'nombre'), 40);
+    const donde = 'Producto #' + (indice + 1) + (escrita ? ' (' + escrita + ')' : '');
     if (!esObjeto(crudo)) {
-      avisos.push('Producto ' + posicion + ': no es un producto válido (debe ir entre llaves); se omitió.');
+      avisos.push(donde + ': no es un producto válido (debe ir entre llaves); se omitió.');
       return null;
     }
     const id = leer(crudo, 'id');
     if (typeof id !== 'string' || !ID_VALIDO.test(id)) {
-      const corregido = normalizarTexto(id).replace(/[^a-z0-9]+/g, '-').slice(0, 40).replace(/^-|-$/g, '');
-      const comoEsta = typeof id === 'number' ? String(id) : JSON.stringify(aTexto(id).slice(0, 40));   // 123 va sin comillas
-      avisos.push('Producto ' + posicion + ': su id ' + comoEsta + ' no es válido: va entre comillas y solo puede llevar ' +
-        'minúsculas (sin tildes ni ñ), números y guiones. ' + (corregido ? 'Escríbelo así: ' : 'Por ejemplo: ') +
+      avisarDesconocidos(crudo, DATOS_PRODUCTO, donde, avisos);   // quizá lo escribió como «Id» o «ID»
+      const corregido = normalizarTexto(id).replace(/[^a-z0-9]+/g, '-').slice(0, 80).replace(/^-|-$/g, '');
+      const comoEsta = typeof id === 'number' ? String(id) : JSON.stringify(aTexto(id).slice(0, 80));   // 123 va sin comillas
+      avisos.push(donde + (escrito(id) ? ': su id ' + comoEsta + ' no es válido' : ': le falta el id') +
+        ': va entre comillas y solo puede llevar minúsculas (sin tildes ni ñ), números y guiones. ' + (corregido ? 'Escríbelo así: ' : 'Por ejemplo: ') +
         JSON.stringify(corregido || 'taza-roja-2') + '. El producto se omitió.');
       return null;
     }
@@ -357,7 +379,7 @@
     const categoriaNombre = nombresCategoria.get(categoria);
     const descripcion = limpiarTexto(leer(crudo, 'descripcion'));
     const detalles = limpiarLista(leer(crudo, 'detalles'));
-    const imagen = leer(crudo, 'imagen');
+    const imagen = prepararImagen(leer(crudo, 'imagen'), quien, avisos);
     const etiqueta = limpiarTexto(leer(crudo, 'etiqueta'));
     const opciones = prepararOpciones(leer(crudo, 'opciones'), quien, avisos);
     const valores = opciones.map(function (grupo) { return grupo.nombre + ' ' + grupo.valores.join(' '); });
@@ -371,7 +393,7 @@
       descuento: porcentajeDescuento(precio, precioAnterior),
       descripcion: descripcion,
       detalles: detalles,
-      imagen: typeof imagen === 'string' ? imagen.trim() : '',
+      imagen: imagen,
       etiqueta: etiqueta,
       opciones: opciones,
       disponible: disponible !== false,
@@ -392,10 +414,10 @@
     const nombresCategoria = new Map();
     categorias.forEach(function (categoria) { nombresCategoria.set(categoria.id, categoria.nombre); });
     const vistos = new Set();
-    for (let i = 0; i < crudos.length; i += 1) {
-      const producto = prepararProducto(crudos[i], i, nombresCategoria, vistos, avisos);
+    sinHuecos(crudos).forEach(function (crudo, i) {
+      const producto = prepararProducto(crudo, i, nombresCategoria, vistos, avisos);
       if (producto !== null) { productos.push(producto); }
-    }
+    });
     return productos;
   }
 
@@ -1057,8 +1079,13 @@
   // Aquí solo se arma la petición y se interpreta la respuesta; enviarla es tarea de la interfaz.
 
   const CODIGO_FORMSUBMIT = /^[a-z0-9]{6,}$/i;
-  const CLAVE_WEB3FORMS = /^[\w-]+$/;
+  const CLAVE_WEB3FORMS = /[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/gi;
   const URL_SEGURA = /^https:\/\/[^\s/:]+\.[^\s/]\S*$/i;
+
+  // Las claves de Web3Forms, sin repetir, en lo que escribió el dueño: quizá la pegó con algo más («Access Key: 1a2b…»).
+  function clavesWeb3Forms(texto) {
+    return Array.from(new Set(texto.match(CLAVE_WEB3FORMS)));
+  }
 
   // Lo que está mal en la configuración de pedidos, como [motivo, explicación]; null si todo está bien.
   function problemaDePedidos(proveedor, correo, clave, url) {
@@ -1071,17 +1098,26 @@
         : entreComillas(correo) + ' no es un correo (le falta la @) ni un código de FormSubmit (solo letras y números).'];
     }
     if (proveedor === 'web3forms') {
-      if (clave === '') { return ['falta-clave', 'falta tu clave de acceso en "web3formsClave".']; }
-      return CLAVE_WEB3FORMS.test(clave) ? null
-        : ['clave-invalida', 'la clave de "web3formsClave" está mal copiada; solo lleva letras, números y guiones.'];
+      if (clave === '') { return ['falta-clave', 'falta tu clave de Web3Forms en "web3formsClave" (paso 2 del README).']; }
+      if (/w3f_/i.test(clave)) {   // la "API key" de Web3Forms: con ella se pueden leer los pedidos
+        return ['clave-invalida', 'la clave que empieza con "w3f_" es secreta y este archivo es público: quítala, anúlala en ' +
+          'web3forms.com y pega en "web3formsClave" tu "Access Key".'];
+      }
+      const claves = clavesWeb3Forms(clave);
+      if (claves.length === 1) { return null; }
+      if (claves.length > 1) { return ['clave-invalida', 'hay más de una clave en "web3formsClave"; deja solo la más nueva.']; }
+      return ['clave-invalida', clave.indexOf('@') !== -1
+        ? entreComillas(clave) + ' es un correo; en "web3formsClave" va la clave que te da web3forms.com.'
+        : 'la clave de "web3formsClave" está mal copiada; debe ser como 1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d.'];
     }
     if (proveedor === 'personalizado') {
       if (url === '') { return ['falta-url', 'falta la dirección de tu servidor en "urlPersonalizada".']; }
       return URL_SEGURA.test(url) ? null
         : ['url-invalida', 'la dirección de "urlPersonalizada" está mal copiada; debe empezar con https:// y no llevar espacios.'];
     }
-    return ['proveedor-desconocido', 'el proveedor ' + entreComillas(proveedor) +
-      ' no existe; escribe "formsubmit", "web3forms" o "personalizado".'];
+    return ['proveedor-desconocido', clavesWeb3Forms(proveedor).length
+      ? 'tu clave va en "web3formsClave"; en "proveedor" escribe "web3forms".'
+      : 'el proveedor ' + entreComillas(proveedor) + ' no existe; escribe "web3forms", "formsubmit" o "personalizado".'];
   }
 
   /**
@@ -1095,8 +1131,10 @@
     const correo = dato('correo');
     const clave = dato('web3formsClave');
     const url = dato('urlPersonalizada');
-    if (correo + clave + url === '') { return { estado: 'demo', motivo: 'sin-configurar', mensaje: '' }; }
-    const problema = problemaDePedidos(dato('proveedor').toLowerCase() || 'formsubmit', correo, clave, url);
+    const problema = problemaDePedidos(dato('proveedor').toLowerCase() || 'web3forms', correo, clave, url);
+    if (correo + clave + url === '' && problema[0] !== 'proveedor-desconocido') {   // en "proveedor" sí escribió algo
+      return { estado: 'demo', motivo: 'sin-configurar', mensaje: '' };
+    }
     return problema === null ? { estado: 'lista', motivo: '', mensaje: '' }
       : { estado: 'error', motivo: problema[0], mensaje: problema[1] };
   }
@@ -1133,41 +1171,41 @@
     return campos;
   }
 
-  // Petición JSON: primero los campos propios del servicio y después los del pedido.
-  function peticionJson(proveedor, url, propios, pedido) {
-    const cuerpo = propios;
-    const campos = camposDelPedido(pedido);
-    Object.keys(campos).forEach(function (etiqueta) { cuerpo[etiqueta] = campos[etiqueta]; });
+  // Petición a un servicio de correo.
+  function peticion(proveedor, url, tipo, cuerpo) {
     return {
       modo: 'real',
       proveedor: proveedor,
       url: url,
-      opciones: {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-        body: JSON.stringify(cuerpo)
-      }
+      opciones: { method: 'POST', headers: { 'Content-Type': tipo, 'Accept': 'application/json' }, body: cuerpo }
     };
-  }
-
-  // FormSubmit (https://formsubmit.co): "destino" es el correo del dueño o el código que le entregan.
-  function envioFormSubmit(pedido, destino) {
-    return peticionJson('formsubmit', 'https://formsubmit.co/ajax/' + codificar(destino), {
-      _subject: asuntoPedido(pedido),
-      _template: 'table',
-      _captcha: 'false',
-      _replyto: aTexto(leer(leer(pedido, 'cliente'), 'correo'))
-    }, pedido);
   }
 
   // Web3Forms (https://web3forms.com): necesita la clave de acceso del dueño.
   function envioWeb3Forms(pedido, clave) {
-    return peticionJson('web3forms', 'https://api.web3forms.com/submit', {
+    const propios = {
       access_key: clave,
       subject: asuntoPedido(pedido),
       from_name: (aTexto(leer(pedido, 'tienda')) || 'Kbal') + PUNTO_MEDIO + 'Pedidos',
       replyto: aTexto(leer(leer(pedido, 'cliente'), 'correo'))
-    }, pedido);
+    };
+    return peticion('web3forms', 'https://api.web3forms.com/submit', 'application/json',
+      JSON.stringify(Object.assign(propios, camposDelPedido(pedido))));
+  }
+
+  // FormSubmit (https://formsubmit.co): "destino" es el correo del dueño o el código que le entregan. El pedido va como un
+  // formulario común: con JSON, el navegador hace antes una consulta (CORS) que este servicio suele rechazar. En los nombres
+  // de los campos, los espacios van fijos (U+00A0): los normales podrían llegar cambiados por guiones bajos.
+  function envioFormSubmit(pedido, destino) {
+    const campos = camposDelPedido(pedido);
+    const pares = [
+      ['_subject', asuntoPedido(pedido)],
+      ['_template', 'table'],
+      ['_captcha', 'false'],
+      ['_replyto', aTexto(leer(leer(pedido, 'cliente'), 'correo'))]
+    ].concat(Object.keys(campos).map(function (etiqueta) { return [etiqueta.replace(/ /g, '\u00a0'), campos[etiqueta]]; }));
+    return peticion('formsubmit', 'https://formsubmit.co/ajax/' + codificar(destino), 'application/x-www-form-urlencoded;charset=UTF-8',
+      pares.map(function (par) { return codificar(par[0]) + '=' + codificar(par[1]); }).join('&'));
   }
 
   // Servidor propio (por ejemplo Google Apps Script): recibe el pedido completo y debe contestar {"ok": true}.
@@ -1194,7 +1232,7 @@
 
   /**
    * Arma la petición que envía el pedido al correo del dueño, según el proveedor configurado.
-   * configPedidos = { proveedor, correo, web3formsClave, urlPersonalizada }.
+   * configPedidos = { proveedor, web3formsClave, correo, urlPersonalizada }.
    * Devuelve { modo: 'real', proveedor, url, opciones }, { modo: 'demo', motivo } si falta configurar
    * o { modo: 'error', motivo, mensaje } si está mal configurado (ver revisarPedidos).
    */
@@ -1202,12 +1240,11 @@
     const revision = revisarPedidos(configPedidos);
     if (revision.estado === 'demo') { return { modo: 'demo', motivo: revision.motivo }; }
     if (revision.estado === 'error') { return { modo: 'error', motivo: revision.motivo, mensaje: revision.mensaje }; }
-    const proveedor = limpiarTexto(leer(configPedidos, 'proveedor')).toLowerCase();
-    if (proveedor === 'web3forms') { return envioWeb3Forms(pedido, limpiarTexto(leer(configPedidos, 'web3formsClave'))); }
-    if (proveedor === 'personalizado') {
-      return envioPersonalizado(pedido, limpiarTexto(leer(configPedidos, 'urlPersonalizada')));
-    }
-    return envioFormSubmit(pedido, limpiarTexto(leer(configPedidos, 'correo')));
+    const dato = function (nombre) { return limpiarTexto(leer(configPedidos, nombre)); };
+    const proveedor = dato('proveedor').toLowerCase();
+    if (proveedor === 'formsubmit') { return envioFormSubmit(pedido, dato('correo')); }
+    if (proveedor === 'personalizado') { return envioPersonalizado(pedido, dato('urlPersonalizada')); }
+    return envioWeb3Forms(pedido, clavesWeb3Forms(dato('web3formsClave'))[0]);
   }
 
   /**
@@ -1220,7 +1257,8 @@
   /**
    * Decide si el servicio de correo aceptó el pedido.
    * "cuerpo" es el JSON de la respuesta (o null). Devuelve { ok, motivo, mensaje };
-   * motivo: '', 'activacion', 'servidor' o 'rechazado'.
+   * motivo: '', 'servidor', 'rechazado' o lo que el dueño tiene que arreglar: 'clave' (Web3Forms no la reconoce) o
+   * 'activacion' (falta activar FormSubmit).
    */
   function interpretarRespuesta(proveedor, estadoHttp, cuerpo) {
     // Un "sí" del servicio: true, o "true" como texto (así responde FormSubmit). Y lo mismo para un "no".
@@ -1243,6 +1281,7 @@
     let motivo = '';
     if (!ok) {
       if (servicio === 'formsubmit' && /activ/i.test(mensaje)) { motivo = 'activacion'; }
+      else if (servicio === 'web3forms' && /invalid.*(access key|form id)/i.test(mensaje)) { motivo = 'clave'; }
       else if (estado >= 500 || estado < 200) { motivo = 'servidor'; }
       else { motivo = 'rechazado'; }
     }
@@ -1281,7 +1320,7 @@
     const avisos = [];
     const quien = 'configuracion.js';
     avisarDesconocidos(config, ['nombreTienda', 'lema', 'pedidos', 'prefijoPedido', 'maximoPorProducto', 'contacto'], quien, avisos);
-    avisarDesconocidos(leer(config, 'pedidos'), ['proveedor', 'correo', 'web3formsClave', 'urlPersonalizada'], quien, avisos);
+    avisarDesconocidos(leer(config, 'pedidos'), ['proveedor', 'web3formsClave', 'correo', 'urlPersonalizada'], quien, avisos);
     avisarDesconocidos(leer(config, 'contacto'), ['whatsapp', 'instagram', 'facebook', 'tiktok'], quien, avisos);
     const maximo = leer(config, 'maximoPorProducto');
     if (escrito(maximo) && !(aNumero(maximo) >= 1)) {

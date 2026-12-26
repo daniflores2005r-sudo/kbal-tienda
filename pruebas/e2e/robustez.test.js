@@ -7,7 +7,7 @@ const { pathToFileURL } = require('node:url');
 const { setTimeout: esperar } = require('node:timers/promises');
 const {
   N, assert, prueba, hasta, limpio, visible, oculto, textoEs, contiene, enfocado,
-  RAIZ, CONFIG_REAL, REAL, PRUEBA, PRODUCTOS, CATEGORIAS, SVG, CARRITO, CORREO_TIENDA, SIN_PEDIDOS, FORMSUBMIT, WEB3FORMS, PERSONALIZADO, CLIENTE,
+  RAIZ, CONFIG_REAL, REAL, PRUEBA, PRODUCTOS, CATEGORIAS, SVG, CARRITO, CORREO_TIENDA, SIN_PEDIDOS, WEB3FORMS, FORMSUBMIT, PERSONALIZADO, CLIENTE,
   EXITO, ESCRITORIO, producto
 } = require('./ayudantes.js');
 
@@ -261,9 +261,13 @@ prueba('un KBAL_CONFIG vacío usa el nombre y el lema de siempre', { config: 'wi
 });
 
 [
-  ['el correo sin arroba', { correo: 'tienda.kbalgmail.com' }, /correo/],
-  ['el correo con un espacio', { correo: 'tienda.kbal @gmail.com' }, /correo/],
-  ['el correo con una coma', { correo: 'tienda.kbal@gmail,com' }, /correo/],
+  ['el correo y sin la clave', { correo: CORREO_TIENDA }, /falta tu clave/],
+  ['el correo en el lugar de la clave', { web3formsClave: CORREO_TIENDA }, /es un correo/],
+  ['la clave a medias', { web3formsClave: '4c1f2a6e-1b2c-4d5e' }, /mal copiada/],
+  ['la clave secreta de Web3Forms', { web3formsClave: 'w3f_live_a1b2c3d4e5f6' }, /es secreta/],
+  ['el correo sin arroba', { proveedor: 'formsubmit', correo: 'tienda.kbalgmail.com' }, /correo/],
+  ['el correo con un espacio', { proveedor: 'formsubmit', correo: 'tienda.kbal @gmail.com' }, /correo/],
+  ['el correo con una coma', { proveedor: 'formsubmit', correo: 'tienda.kbal@gmail,com' }, /correo/],
   ['el proveedor mal escrito', { proveedor: 'form submit', correo: CORREO_TIENDA }, /proveedor/],
   ['la clave en el lugar equivocado', Object.assign({}, WEB3FORMS, { proveedor: 'formsubmit' }), /correo/],
   ['una dirección propia sin https', Object.assign({}, PERSONALIZADO, { urlPersonalizada: 'http://mi-servidor.com/pedidos' }), /https/]
@@ -294,13 +298,14 @@ prueba('con el correo mal escrito un cliente nunca lee «¡Gracias!»: conserva 
   assert.equal(t.servicio.peticiones.length, 0);
 });
 
-prueba('una configuración con solo el correo completa lo demás y envía pedidos', {
-  config: 'window.KBAL_CONFIG = { pedidos: { correo: "yo@tienda.com" } };', carrito: CARRITO, respuestas: EXITO
+prueba('una configuración con solo la clave completa lo demás y envía pedidos, aunque la clave se pegue con algo más', {
+  config: 'window.KBAL_CONFIG = { pedidos: { web3formsClave: "Access Key:  ' + WEB3FORMS.web3formsClave + ' " } };', carrito: CARRITO, respuestas: EXITO
 }, async (t) => {
   await t.pedir();
   await t.muestraGracias();
   const p = await t.servicio.llegaron(1);
-  assert.equal(p.url, 'https://formsubmit.co/ajax/yo%40tienda.com');
+  assert.equal(p.url, 'https://api.web3forms.com/submit');
+  assert.equal(p.cuerpo.access_key, WEB3FORMS.web3formsClave);
   assert.match(p.cuerpo.Pedido, /^KB-/);
 });
 
@@ -365,7 +370,7 @@ prueba('en demostración el dueño ve en la página qué productos escribió mal
 });
 
 prueba('con ?revisar el dueño sabe qué dato escribió con otro nombre en configuracion.js', {
-  config: { nombretienda: 'Mi tienda', pedidos: Object.assign({ Correo: 'yo@tienda.com' }, FORMSUBMIT), contacto: { whatsap: '71234567' }, maximoPorProducto: 'muchos' }
+  config: { nombretienda: 'Mi tienda', pedidos: Object.assign({ Correo: 'yo@tienda.com' }, WEB3FORMS), contacto: { whatsap: '71234567' }, maximoPorProducto: 'muchos' }
 }, async (t) => {
   await t.abrir('?revisar');
   await revisionDice(t, [/configuracion\.js.*"nombretienda"/, /configuracion\.js.*"Correo"/, /configuracion\.js.*"whatsap"/, /configuracion\.js: maximoPorProducto.*número/]);
@@ -391,7 +396,7 @@ prueba('en demostración, con todo bien escrito, no sale la revisión', async (t
 });
 
 prueba('en una tienda que ya vende, los clientes no ven los avisos del dueño; con ?revisar sí salen', {
-  config: { pedidos: FORMSUBMIT, contacto: { whatsapp: '5037123456', instagram: 'instagram' } }, catalogo: CON_ERRORES, carrito: [{ id: 'una', opciones: {}, cantidad: 1 }]
+  config: { pedidos: WEB3FORMS, contacto: { whatsapp: '5037123456', instagram: 'instagram' } }, catalogo: CON_ERRORES, carrito: [{ id: 'una', opciones: {}, cantidad: 1 }]
 }, async (t) => {
   await t.abrir();
   await visible(t.ficha('una'));
@@ -407,20 +412,34 @@ prueba('en una tienda que ya vende, los clientes no ven los avisos del dueño; c
 
 ['?revisar', '#/?revisar'].forEach((direccion) => {
   prueba('con ' + direccion + ' el dueño sabe qué foto no abre', {
-    config: { pedidos: FORMSUBMIT }, tolerar: [/fotos?\//],
+    config: { pedidos: WEB3FORMS }, tolerar: [/fotos?\//],
     catalogo: PRODUCTOS.slice(0, 2).concat(
       { id: 'sin-foto', nombre: 'Sin foto', categoria: 'hogar', precio: 5, imagen: '' },
       { id: 'mal-foto', nombre: 'Taza grande', categoria: 'hogar', precio: 5, imagen: 'imagenes/productos/Taza Grande.JPG' })
   }, async (t) => {
     await t.contexto.route(/Taza%20Grande/, (r) => r.fulfill({ status: 200, contentType: 'image/jpeg', body: 'no es una foto' }));
     await t.abrir(direccion);
-    await revisionDice(t, [/No se encontró la foto de «Taza grande»: imagenes\/productos\/Taza Grande\.JPG/]);
+    await revisionDice(t, [/No se pudo abrir la foto de «Taza grande»: imagenes\/productos\/Taza Grande\.JPG\. Revisa que esté en esa carpeta/]);
     await visible(t.ficha('sin-foto'));
   });
 });
 
+// La barra ya termina en «#/»: agregar «/?revisar» solo cambia lo que va después del «#» y el navegador no recarga
+['', '#/categoria/hogar', '#/producto/mouse'].forEach((ruta) => {
+  prueba('la revisión sale aunque el dueño escriba /?revisar con la tienda ya abierta' + (ruta && ' en ' + ruta), {
+    config: { pedidos: WEB3FORMS }, catalogo: PRODUCTOS.concat({ id: 'sin-precio', nombre: 'Sin precio', categoria: 'hogar' })
+  }, async (t) => {
+    await t.abrir(ruta);
+    await visible(t.fichas.first());
+    await oculto(t.el('revision'));
+    await t.pagina.evaluate(() => { window.location.href = window.location.href + '/?revisar'; });
+    await revisionDice(t, [/sin-precio.*precio/]);
+    await visible(t.el('revision'));
+  });
+});
+
 prueba('con ?revisar el dueño ve enseguida lo que ya se sabe; las fotos, cuando terminan de probarse', {
-  config: { pedidos: FORMSUBMIT, contacto: { whatsapp: '5037123456' } }, tolerar: [/lenta/],
+  config: { pedidos: WEB3FORMS, contacto: { whatsapp: '5037123456' } }, tolerar: [/lenta/],
   catalogo: PRODUCTOS.slice(0, 2).concat({ id: 'pesada', nombre: 'Foto pesada', categoria: 'hogar', precio: 5, imagen: 'imagenes/lenta.jpg' })
 }, async (t) => {
   let soltar;
@@ -542,7 +561,7 @@ prueba('las fotos cubren la ficha, las ilustraciones se ven completas y sin imag
 
 prueba('un producto que cambió de precio se cobra al precio actual del catálogo', {
   catalogo: PRODUCTOS.map((p) => (p.id === 'mouse' ? Object.assign({}, p, { precio: 15.25 }) : p)), carrito: [{ id: 'mouse', opciones: {}, cantidad: 2, precio: 1 }],
-  config: { pedidos: FORMSUBMIT }, respuestas: EXITO
+  config: { pedidos: WEB3FORMS }, respuestas: EXITO
 }, async (t) => {
   await t.pedir();
   await t.muestraGracias();
@@ -574,7 +593,7 @@ prueba('#/gracias sin pedido (o con uno dañado) lleva al catálogo', async (t) 
   }
 });
 
-prueba('sin permiso para guardar en el dispositivo se puede comprar igual', { config: { pedidos: FORMSUBMIT }, respuestas: EXITO }, async (t) => {
+prueba('sin permiso para guardar en el dispositivo se puede comprar igual', { config: { pedidos: WEB3FORMS }, respuestas: EXITO }, async (t) => {
   await t.contexto.addInitScript(() => {
     ['localStorage', 'sessionStorage'].forEach((nombre) => Object.defineProperty(window, nombre, {
       configurable: true, get() { throw new DOMException('bloqueado', 'SecurityError'); }
