@@ -141,6 +141,10 @@ Sí. Compra el dominio y escríbelo en **Settings → Pages → Custom domain**.
 la nueva en las líneas `og:url` y `og:image` de `index.html` (son las que usan WhatsApp y Facebook para mostrar la
 vista previa del enlace) y vuelve a activar los pedidos, como en el paso 2.
 
+**¿Puedo publicarla en otro lugar que no sea GitHub?**
+Sí. Es una carpeta de archivos normales: funciona en cualquier servicio de páginas web (Netlify, Cloudflare Pages,
+Hostinger…). Sube todos los archivos tal como están y vuelve a activar los pedidos, como en el paso 2.
+
 **¿Dónde quedan los datos de mis clientes?**
 En tu correo. La tienda no tiene base de datos. El carrito y lo que el cliente escribe en el formulario se guardan
 solo en su propio teléfono o computadora. FormSubmit conserva una copia de los envíos durante un tiempo limitado.

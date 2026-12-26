@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="es-SV">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https:; font-src 'self'; connect-src 'self' https:; form-action 'self'; base-uri 'self'; object-src 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kbal — Tienda en línea</title>
+  <meta name="description" content="Tienda en línea en El Salvador. Tecnología, hogar, cuidado personal y más, con envío gratis a los 14 departamentos y pago contra entrega.">
+  <meta name="theme-color" content="#26329A">
+  <meta name="color-scheme" content="light">
+
+  <!-- Así se ve el enlace al compartirlo en WhatsApp, Facebook, etc. (aquí las direcciones van completas) -->
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="es_SV">
+  <meta property="og:site_name" content="Kbal">
+  <meta property="og:title" content="Kbal — Todo lo que buscas, directo a tu puerta">
+  <meta property="og:description" content="Envío gratis a los 14 departamentos de El Salvador y pagas cuando recibes tu pedido.">
+  <meta property="og:url" content="https://daniflores2005r-sudo.github.io/kbal-tienda/">
+  <meta property="og:image" content="https://daniflores2005r-sudo.github.io/kbal-tienda/imagenes/marca/compartir.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Kbal, tienda en línea en El Salvador">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <link rel="icon" href="imagenes/marca/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="icon" href="imagenes/marca/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="imagenes/marca/apple-touch-icon.png">
+
+  <link rel="preload" href="recursos/fuentes/figtree-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="recursos/estilos.css">
+
+  <!-- El orden importa: primero lo que edita el dueño y al final la interfaz -->
+  <script src="configuracion.js" defer></script>
+  <script src="productos.js" defer></script>
+  <script src="recursos/departamentos.js" defer></script>
+  <script src="recursos/nucleo.js" defer></script>
+  <script src="recursos/app.js" defer></script>
+</head>
+<body>
+  <!-- Hoja de íconos: se usan con <use href="#i-nombre"> -->
+  <svg class="iconos" aria-hidden="true" focusable="false" width="0" height="0">
+    <defs>
+      <symbol id="i-buscar" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
+      <symbol id="i-carrito" viewBox="0 0 24 24"><path d="M2.5 4h2.7l2.3 10.5h9.8l2.2-7.5H6.1"/><circle cx="9" cy="18.6" r="1.4"/><circle cx="16.3" cy="18.6" r="1.4"/></symbol>
+      <symbol id="i-cerrar" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+      <symbol id="i-mas" viewBox="0 0 24 24"><path d="M12 5.5v13M5.5 12h13"/></symbol>
+      <symbol id="i-menos" viewBox="0 0 24 24"><path d="M5.5 12h13"/></symbol>
+      <symbol id="i-abajo" viewBox="0 0 24 24"><path d="m6 9.5 6 6 6-6"/></symbol>
+      <symbol id="i-izquierda" viewBox="0 0 24 24"><path d="M19 12H5m6-6-6 6 6 6"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+      <symbol id="i-exito" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m8.2 12.3 2.6 2.6 5-5.4"/></symbol>
+      <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.2M12 7.8v.01"/></symbol>
+      <symbol id="i-alerta" viewBox="0 0 24 24"><path d="M12 4.5 21 19.5H3z"/><path d="M12 10.5v4M12 17v.01"/></symbol>
+      <symbol id="i-error" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.8v5M12 16.2v.01"/></symbol>
+      <symbol id="i-reintentar" viewBox="0 0 24 24"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3l2.2 2.2"/><path d="M19.5 4.5v4.4h-4.4"/></symbol>
+      <symbol id="i-copiar" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M5.5 15.5h-.3a1.7 1.7 0 0 1-1.7-1.7V5.2a1.7 1.7 0 0 1 1.7-1.7h8.6a1.7 1.7 0 0 1 1.7 1.7v.3"/></symbol>
+      <symbol id="i-correo" viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2.2"/><path d="m3.8 7.5 8.2 6 8.2-6"/></symbol>
+      <symbol id="i-chat" viewBox="0 0 24 24"><path d="M6.5 4h11A2.5 2.5 0 0 1 20 6.5v6a2.5 2.5 0 0 1-2.5 2.5H11l-4.5 4v-4A2.5 2.5 0 0 1 4 12.5v-6A2.5 2.5 0 0 1 6.5 4z"/></symbol>
+      <symbol id="i-escudo" viewBox="0 0 24 24"><path d="m12 3.5 7 2.5v5.5c0 4.3-2.9 7.6-7 9-4.1-1.4-7-4.7-7-9V6z"/><path d="m9 12 2.2 2.2 3.9-4.2"/></symbol>
+      <symbol id="i-camion" viewBox="0 0 24 24"><path d="M5 16H2.5V6.5h11V16H9"/><path d="M13.5 9.5h4l3 3.5V16H19m-4 0h-1.5"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></symbol>
+      <symbol id="i-efectivo" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2.2"/><circle cx="12" cy="12" r="2.6"/><path d="M6.2 12h.01M17.8 12h.01"/></symbol>
+      <symbol id="i-sin-registro" viewBox="0 0 24 24"><circle cx="10" cy="8" r="3.6"/><path d="M3.5 19.5c.5-3.6 3.1-5.8 6.5-5.8 1.2 0 2.4.3 3.4.8"/><path d="m14.6 17.6 2.3 2.3 4.1-4.6"/></symbol>
+      <symbol id="i-todos" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><path d="m16.75 12.8 3.95 3.95-3.95 3.95-3.95-3.95z"/></symbol>
+      <symbol id="i-tecnologia" viewBox="0 0 24 24"><path d="M4.5 14.5V12a7.5 7.5 0 0 1 15 0v2.5"/><rect x="3" y="13.5" width="4.5" height="6.5" rx="2"/><rect x="16.5" y="13.5" width="4.5" height="6.5" rx="2"/></symbol>
+      <symbol id="i-hogar" viewBox="0 0 24 24"><path d="M8.6 4h6.8l3.1 8h-13z"/><path d="M12 12v7.5M8 19.5h8"/></symbol>
+      <symbol id="i-ecologicos" viewBox="0 0 24 24"><path d="M19.5 4.5c-8.6 0-14 4-14 10 0 1.6.4 3 1 4 7.4.6 13-4.4 13-14z"/><path d="M4.5 20c2.2-5 5.6-8.4 10-10.5"/></symbol>
+      <symbol id="i-cuidado-personal" viewBox="0 0 24 24"><rect x="7" y="10.5" width="10" height="10" rx="2.2"/><path d="M10.5 10.5V7.8h3v2.7M12 7.8V4.5h4.2v1.6M9.8 15.5h4.4"/></symbol>
+      <symbol id="i-ropa-accesorios" viewBox="0 0 24 24"><path d="M8.6 4 4 6.2l-1.4 4 3.4 1.1V20h12v-8.7l3.4-1.1-1.4-4L15.4 4a3.4 3.4 0 0 1-6.8 0z"/></symbol>
+      <symbol id="i-oficina" viewBox="0 0 24 24"><path d="m4.5 19.5 1.1-4.6L16.2 4.3a2.3 2.3 0 0 1 3.3 3.3L8.9 18.2z"/><path d="m14.2 6.3 3.3 3.3"/></symbol>
+      <symbol id="i-deportes-gym" viewBox="0 0 24 24"><path d="M9 12h6"/><rect x="5.5" y="7" width="3.5" height="10" rx="1.4"/><rect x="15" y="7" width="3.5" height="10" rx="1.4"/><path d="M3 10v4M21 10v4"/></symbol>
+      <symbol id="i-categoria" viewBox="0 0 24 24"><path d="M4 11.2V5.5A1.5 1.5 0 0 1 5.5 4h5.7a2 2 0 0 1 1.4.6l6.8 6.8a2 2 0 0 1 0 2.8l-5.2 5.2a2 2 0 0 1-2.8 0l-6.8-6.8a2 2 0 0 1-.6-1.4z"/><path d="M8.3 8.3h.01"/></symbol>
+    </defs>
+  </svg>
+
+  <a class="saltar" id="saltar" href="#contenido">Saltar al contenido</a>
+
+  <noscript>
+    <p class="sin-javascript">Para ver los productos y hacer tu pedido necesitas activar JavaScript en tu navegador. Actívalo y recarga la página.</p>
+  </noscript>
+
+  <!-- Solo se ve mientras no haya un correo de pedidos en configuracion.js -->
+  <div class="franja-demo" id="franja-demo" data-prueba="franja-demo" hidden>
+    <p class="franja-demo__caja contenedor"><svg class="icono icono--s" aria-hidden="true" focusable="false"><use href="#i-alerta"/></svg><span><strong>Modo demostración:</strong> esta tienda todavía no envía pedidos. Falta configurar el correo en <code>configuracion.js</code>.</span></p>
+  </div>
+
+  <div class="anuncio sobre-anil" data-prueba="anuncio">
+    <p class="anuncio__texto contenedor">Envío <strong class="anuncio__realce">GRATIS</strong> a los 14 departamentos · Pagas al recibir</p>
+  </div>
+
+  <header class="cabecera sobre-anil">
+    <div class="cabecera__barra contenedor" id="cabecera-barra">
+      <a class="marca" id="marca" href="#/" aria-label="Kbal, ir al inicio"><span class="marca__nombre" data-nombre-tienda>Kbal</span><svg class="marca__rombo" viewBox="0 0 10 10" aria-hidden="true" focusable="false"><path d="M5 0l5 5-5 5-5-5z"/></svg></a>
+      <form class="buscador" id="buscador" role="search">
+        <label class="visualmente-oculto" for="buscar">Buscar productos</label>
+        <svg class="icono buscador__icono" aria-hidden="true" focusable="false"><use href="#i-buscar"/></svg>
+        <input class="buscador__entrada" id="buscar" name="buscar" type="search" placeholder="Buscar productos" autocomplete="off" enterkeyhint="search" maxlength="80" data-prueba="buscador">
+        <button class="boton-icono buscador__borrar" id="borrar-busqueda" type="button" aria-label="Borrar búsqueda" data-prueba="borrar-busqueda" hidden><svg class="icono icono--s" aria-hidden="true" focusable="false"><use href="#i-cerrar"/></svg></button>
+      </form>
+      <a class="boton-carrito" id="boton-carrito" href="#/carrito" aria-label="Carrito: 0 productos" data-prueba="boton-carrito">
+        <svg class="icono" aria-hidden="true" focusable="false"><use href="#i-carrito"/></svg>
+        <span class="boton-carrito__texto">Carrito</span>
+        <span class="boton-carrito__contador" id="contador-carrito" data-prueba="contador-carrito" hidden>0</span>
+      </a>
+    </div>
+  </header>
+
+  <main id="contenido" tabindex="-1">
+
+    <!-- ===================== Catálogo ===================== -->
+    <div id="vista-catalogo" data-prueba="vista-catalogo">
+      <section class="presentacion sobre-anil" aria-labelledby="lema">
+        <div class="presentacion__caja contenedor">
+          <h1 class="presentacion__lema" id="lema" tabindex="-1">Todo lo que buscas, <span class="presentacion__realce">directo a tu puerta</span></h1>
+          <p class="presentacion__texto">Tecnología, hogar, cuidado personal y más. Envío gratis a todo El Salvador y pagas cuando recibes tu pedido.</p>
+          <ul class="garantias" role="list">
+            <li class="garantias__item"><svg class="icono" aria-hidden="true" focusable="false"><use href="#i-camion"/></svg>Envío gratis · 14 departamentos</li>
+            <li class="garantias__item"><svg class="icono" aria-hidden="true" focusable="false"><use href="#i-efectivo"/></svg>Pago contra entrega</li>
+            <li class="garantias__item"><svg class="icono" aria-hidden="true" focusable="false"><use href="#i-sin-registro"/></svg>Compra sin registrarte</li>
+          </ul>
+        </div>
+      </section>
+      <div class="cenefa" aria-hidden="true"></div>
+
+      <!-- Se muestra en lugar del catálogo si productos.js tiene un error -->
+      <div class="contenedor catalogo-error" id="catalogo-error" hidden>
+        <div class="alerta alerta--error" role="alert">
+          <svg class="icono" aria-hidden="true" focusable="false"><use href="#i-error"/></svg>
+          <div class="alerta__cuerpo">
+            <h2 class="alerta__titulo">No pudimos cargar los productos.</h2>
+            <p>Si eres el dueño de la tienda, revisa el archivo productos.js: suele faltar una coma o una comilla.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="catalogo catalogo--cargando contenedor" id="catalogo">
+        <nav class="categorias" aria-labelledby="titulo-categorias">
+          <h2 class="categorias__titulo" id="titulo-categorias">Categorías</h2>
+          <ul class="categorias__lista" id="lista-categorias" role="list" data-prueba="categorias"></ul>
+        </nav>
+
+        <section aria-labelledby="titulo-productos">
+          <h2 class="visualmente-oculto" id="titulo-productos">Productos</h2>
+          <div class="resultados" id="resultados">
+            <p class="resultados__conteo" id="contador-resultados" role="status" aria-live="polite" data-prueba="contador-resultados"></p>
+            <div class="ordenar">
+              <label class="ordenar__etiqueta" for="ordenar">Ordenar por</label>
+              <select class="ordenar__lista" id="ordenar" name="ordenar" autocomplete="off" data-prueba="orden">
+                <option value="destacados" selected>Destacados</option>
+                <option value="precio-asc">Precio: menor a mayor</option>
+                <option value="precio-desc">Precio: mayor a menor</option>
+                <option value="nombre">Nombre (A–Z)</option>
+              </select>
+              <svg class="icono icono--s ordenar__flecha" aria-hidden="true" focusable="false"><use href="#i-abajo"/></svg>
+            </div>
+          </div>
+          <ul class="cuadricula" id="cuadricula" role="list" data-prueba="cuadricula"></ul>
+          <div class="vacio" id="sin-resultados" data-prueba="sin-resultados" hidden>
+            <span class="vacio__icono" aria-hidden="true"><svg class="icono icono--l" aria-hidden="true" focusable="false"><use href="#i-buscar"/></svg></span>
+            <p class="vacio__titulo" id="sin-resultados-titulo"></p>
+            <p class="vacio__texto" id="sin-resultados-texto"></p>
+            <button class="boton boton--primario" id="ver-todos" type="button" data-prueba="ver-todos">Ver todos los productos</button>
+          </div>
+        </section>
+      </div>
+
+      <section class="como-comprar" aria-labelledby="titulo-como-comprar">
+        <div class="cenefa cenefa--clara" aria-hidden="true"></div>
+        <div class="como-comprar__caja contenedor">
+          <h2 class="titulo-seccion" id="titulo-como-comprar">Cómo comprar</h2>
+          <ol class="pasos" role="list">
+            <li class="pasos__paso">
+              <span class="pasos__numero" aria-hidden="true">1</span>
+              <p class="pasos__texto"><span class="visualmente-oculto">Paso 1: </span>Elige tus productos y agrégalos al carrito.</p>
+            </li>
+            <li class="pasos__paso">
+              <span class="pasos__numero" aria-hidden="true">2</span>
+              <p class="pasos__texto"><span class="visualmente-oculto">Paso 2: </span>Completa tus datos de entrega.</p>
+            </li>
+            <li class="pasos__paso">
+              <span class="pasos__numero" aria-hidden="true">3</span>
+              <p class="pasos__texto"><span class="visualmente-oculto">Paso 3: </span>Recibe tu pedido y paga en efectivo al recibirlo.</p>
+            </li>
+          </ol>
+        </div>
+      </section>
+    </div>
+
+    <!-- ===================== Pago ===================== -->
+    <div class="vista contenedor" id="vista-pagar" data-prueba="vista-pagar" hidden>
+      <a class="enlace enlace--suelto vista__volver" id="pagar-volver" href="#/"><svg class="icono icono--s" aria-hidden="true" focusable="false"><use href="#i-izquierda"/></svg>Seguir comprando</a>
+      <h1 class="vista__titulo" id="titulo-pagar" tabindex="-1">Finalizar pedido</h1>
+
+      <div class="pagar__rejilla">
+        <section class="resumen" id="resumen" aria-labelledby="resumen-titulo" data-prueba="resumen-pedido">
+          <h2 class="resumen__titulo" id="resumen-titulo">Resumen del pedido</h2>
+          <button class="resumen__alternar" id="resumen-alternar" type="button" aria-expanded="false" aria-controls="resumen-contenido">
+            <svg class="icono" aria-hidden="true" focusable="false"><use href="#i-carrito"/></svg>
+            <span class="resumen__alternar-texto" id="resumen-alternar-texto">Ver resumen del pedido</span>
+            <svg class="icono icono--s" aria-hidden="true" focusable="false"><use href="#i-abajo"/></svg>
+            <span class="resumen__alternar-total" id="resumen-alternar-total"></span>
+          </button>
+          <div class="resumen__contenido" id="resumen-contenido">
+            <ul class="resumen__lineas" id="resumen-lineas" role="list"></ul>
+            <dl class="totales">
+              <div class="totales__fila">
+                <dt>Subtotal</dt>
+                <dd id="resumen-subtotal"></dd>
+              </div>
+              <div class="totales__fila">
+                <dt>Envío</dt>
+                <dd><span class="sello sello--gratis">Gratis</span></dd>
+              </div>
+              <div class="totales__fila totales__fila--total">
+                <dt>Total a pagar al recibir</dt>
+                <dd id="resumen-total" data-prueba="resumen-total"></dd>
+              </div>
+            </dl>
+            <a class="enlace enlace--suelto resumen__editar" href="#/carrito">Editar carrito</a>
+          </div>
+        </section>
+
+        <form class="formulario" id="formulario-pedido" novalidate data-prueba="formulario-pedido">
+          <div class="alerta alerta--error" id="resumen-errores" role="alert" data-prueba="resumen-errores" hidden>
+            <svg class="icono" aria-hidden="true" focusable="false"><use href="#i-error"/></svg>
+            <div class="alerta__cuerpo">
+              <h2 class="alerta__titulo" id="resumen-errores-titulo"></h2>
+              <ul class="alerta__lista" id="resumen-errores-lista" role="list"></ul>
+            </div>
+          </div>
+
+          <fieldset class="formulario__grupo">
+            <legend class="formulario__titulo"><span class="formulario__numero" aria-hidden="true">1</span>Tus datos</legend>
+            <div class="formulario__fila">
+              <div class="campo" data-campo="nombre">
+                <label class="campo__etiqueta" for="nombre">Nombre</label>
+                <div class="campo__control">
+                  <input class="campo__entrada" type="text" id="nombre" name="nombre" autocomplete="given-name" maxlength="60" enterkeyhint="next" required>
+                </div>
+                <p class="campo__error" id="error-nombre" hidden><svg class="icono icono--s" aria-hidden="true" focusable="false"><use href="#i-error"/></svg><span class="campo__error-texto"></span></p>
+              </div>
+              <div class="campo" data-campo="apellido">
+                <label class="campo__etiqueta" for="apellido">Apellido</label>
+                <div class="campo__control">
+                  <input class="campo__entrada" type="text" id="apellido" name="apellido" autocomplete="family-name" maxlength="60" enterkeyhint="next" required>
+                </div>
+                <p class="campo__error" id="error-apellido" hidden><svg class="icono icono--s" aria-hidden="true" focusable="false"><use href="#i-error"/></svg><span class="campo__error-texto"></span></p>
+              </div>
+            </div>
+            <div class="campo" data-campo="correo">
+              <label class="campo__etiqueta" for="correo">Correo electrónico</label>
+              <div class="campo__control">
+                <input class="campo__entrada" type="email" id="correo" name="correo" autocomplete="email" maxlength="120" inputmode="email" enterkeyhint="next" autocapitalize="none" spellcheck="false" required>
+              </div>
+              <p class="campo__error" id="error-correo" hidden><svg class="icono icono--s" aria-hidden="true" focusable="false"><use href="#i-error"/></svg><span class="campo__error-texto"></span></p>
+            </div>
+            <div class="campo" data-campo="telefono">
+              <label class="campo__etiqueta" for="telefono">Número de teléfono</label>
+              <div class="campo__control">
+                <span class="campo__prefijo" aria-hidden="true">+503</span>
+                <input class="campo__entrada" type="tel" id="telefono" name="telefono" autocomplete="tel-national" maxlength="20" inputmode="tel" enterkeyhint="next" aria-describedby="ayuda-telefono" required>
+              </div>
+              <p class="campo__ayuda" id="ayuda-telefono">8 dígitos, por ejemplo 7123-4567</p>
+              <p class="campo__error" id="error-telefono" hidden><svg class="icono icono--s" aria-hidden="true" focusable="false"><use href="#i-error"/></svg><span class="campo__error-texto"></span></p>
+            </div>
+          </fieldset>
+
+          <fieldset class="formulario__grupo">
+            <legend class="formulario__titulo"><span class="formulario__numero" aria-hidden="true">2</span>Dirección de entrega</legend>
+            <div class="formulario__fila formulario__fila--apilada">
+              <div class="campo" data-campo="departamento">
+                <label class="campo__etiqueta" for="departamento">Departamento</label>
+                <div class="campo__control">
+                  <select class="campo__entrada campo__entrada--lista" id="departamento" name="departamento" autocomplete="address-level1" required><option value="">Selecciona tu departamento</option></select>
+                  <svg class="icono icono--s campo__flecha" aria-hidden="true" focusable="false"><use href="#i-abajo"/></svg>
+                </div>
+                <p class="campo__error" id="error-departamento" hidden><svg class="icono icono--s" aria-hidden="true" focusable="false"><use href="#i-error"/></svg><span class="campo__error-texto"></span></p>
+              </div>
+              <div class="campo" data-campo="ciudad">
+                <label class="campo__etiqueta" for="ciudad">Ciudad</label>
+                <div class="campo__control">
+                  <select class="campo__entrada campo__entrada--lista" id="ciudad" name="ciudad" autocomplete="address-level2" required disabled><option value="">Elige primero el departamento</option></select>
+                  <svg class="icono icono--s campo__flecha" aria-hidden="true" focusable="false"><use href="#i-abajo"/></svg>
+                </div>
+                <p class="campo__error" id="error-ciudad" hidden><svg class="icono icono--s" aria-hidden="true" focusable="false"><use href="#i-error"/></svg><span class="campo__error-texto"></span></p>
+              </div>
+            </div>
+            <div class="campo" data-campo="direccion">
+              <label class="campo__etiqueta" for="direccion">Dirección</label>
+              <div class="campo__control">
+                <input class="campo__entrada" type="text" id="direccion" name="direccion" autocomplete="street-address" maxlength="200" enterkeyhint="next" aria-describedby="ayuda-direccion" required>
+              </div>
+              <p class="campo__ayuda" id="ayuda-direccion">Colonia, calle o pasaje y número de casa</p>
+              <p class="campo__error" id="error-direccion" hidden><svg class="icono icono--s" aria-hidden="true" focusable="false"><use href="#i-error"/></svg><span class="campo__error-texto"></span></p>
+            </div>
+            <div class="campo" data-campo="referencia">
+              <label class="campo__etiqueta" for="referencia">Punto de referencia</label>
+              <div class="campo__control">
+                <input class="campo__entrada" type="text" id="referencia" name="referencia" autocomplete="off" maxlength="200" enterkeyhint="next" aria-describedby="ayuda-referencia" required>
+              </div>
+              <p class="campo__ayuda" id="ayuda-referencia">Por ejemplo: frente a la farmacia, portón negro</p>
+              <p class="campo__error" id="error-referencia" hidden><svg class="icono icono--s" aria-hidden="true" focusable="false"><use href="#i-error"/></svg><span class="campo__error-texto"></span></p>
+            </div>
+            <div class="campo" data-campo="indicaciones">
+              <label class="campo__etiqueta" for="indicaciones">Indicaciones para la entrega <span class="campo__opcional">(opcional)</span></label>
+              <div class="campo__control">
+                <textarea class="campo__entrada campo__entrada--area" id="indicaciones" name="indicaciones" autocomplete="off" maxlength="300" rows="3" aria-describedby="ayuda-indicaciones"></textarea>
+              </div>
+              <p class="campo__ayuda" id="ayuda-indicaciones">Por ejemplo: llamar al llegar, entregar después de las 2&nbsp;p.&nbsp;m.</p>
+              <p class="campo__error" id="error-indicaciones" hidden><svg class="icono icono--s" aria-hidden="true" focusable="false"><use href="#i-error"/></svg><span class="campo__error-texto"></span></p>
+            </div>
+          </fieldset>
+
+          <fieldset class="formulario__grupo">
+            <legend class="formulario__titulo"><span class="formulario__numero" aria-hidden="true">3</span>Forma de pago</legend>
+            <label class="opcion-pago">
+              <input class="opcion-pago__entrada" type="radio" name="pago" value="contra-entrega" checked>
+              <span class="opcion-pago__marca" aria-hidden="true"></span>
+              <span>
+                <span class="opcion-pago__nombre">Pago contra entrega</span>
+                <span class="opcion-pago__detalle">Pagas en efectivo cuando recibes tu pedido</span>
+              </span>
+              <svg class="icono icono--l" aria-hidden="true" focusable="false"><use href="#i-efectivo"/></svg>
+            </label>
+          </fieldset>
+
+          <!-- Trampa para robots: las personas no la ven; si llega llena, el pedido no se envía -->
+          <div class="trampa" aria-hidden="true">
+            <label for="sitio_web">No llenes este campo</label>
+            <input type="text" name="sitio_web" id="sitio_web" tabindex="-1" autocomplete="off">
+          </div>
+
+          <div class="formulario__cierre">
+            <div class="alerta alerta--error" id="error-envio" role="alert" tabindex="-1" data-prueba="error-envio" hidden>
+              <svg class="icono" aria-hidden="true" focusable="false"><use href="#i-error"/></svg>
+              <div class="alerta__cuerpo">
+                <p class="alerta__titulo">No pudimos enviar tu pedido. Revisa tu conexión e inténtalo de nuevo.</p>
+                <p id="error-envio-conexion" hidden>Parece que no tienes conexión a internet.</p>
+                <p>Tu carrito y tus datos siguen aquí.</p>
+                <p class="alerta__nota" id="error-envio-dueno" hidden>Si eres el dueño de la tienda: revisa tu correo y activa el formulario de FormSubmit.</p>
+                <div class="alerta__acciones">
+                  <button class="boton boton--primario boton--compacto" id="reintentar" type="button" data-prueba="reintentar"><svg class="icono icono--s" aria-hidden="true" focusable="false"><use href="#i-reintentar"/></svg>Reintentar</button>
+                  <a class="boton boton--secundario boton--compacto" id="enviar-whatsapp" target="_blank" rel="noopener noreferrer" data-prueba="enviar-whatsapp" hidden><svg class="icono icono--s" aria-hidden="true" focusable="false"><use href="#i-chat"/></svg>Enviar por WhatsApp</a>
+                  <a class="boton boton--secundario boton--compacto" id="enviar-correo" rel="noopener noreferrer" data-prueba="enviar-correo" hidden><svg class="icono icono--s" aria-hidden="true" focusable="false"><use href="#i-correo"/></svg>Enviar por correo</a>
+                  <button class="boton boton--secundario boton--compacto" id="copiar-pedido" type="button" data-prueba="copiar-pedido"><svg class="icono icono--s" aria-hidden="true" focusable="false"><use href="#i-copiar"/></svg>Copiar pedido</button>
+                </div>
+              </div>
+            </div>
+            <button class="boton boton--primario boton--grande boton--bloque" id="confirmar-pedido" type="submit" data-prueba="confirmar-pedido"><span class="boton__giro" id="confirmar-giro" aria-hidden="true" hidden></span><span id="confirmar-texto">Confirmar pedido</span></button>
+            <p class="formulario__privacidad"><svg class="icono icono--s" aria-hidden="true" focusable="false"><use href="#i-escudo"/></svg><span>Al confirmar aceptas que usemos tus datos solo para preparar y entregar tu pedido.</span></p>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- ===================== Confirmación ===================== -->
+    <div class="vista contenedor" id="vista-gracias" data-prueba="vista-gracias" hidden>
+      <div class="gracias__rejilla">
+        <div class="gracias__mensaje">
+          <span class="gracias__marca" aria-hidden="true"><svg class="icono icono--l" aria-hidden="true" focusable="false"><use href="#i-check"/></svg></span>
+          <h1 class="vista__titulo" id="titulo-gracias" tabindex="-1">Recibimos tu pedido</h1>
+
+          <div class="alerta alerta--aviso" id="gracias-demo" role="status" data-prueba="gracias-demo" hidden>
+            <svg class="icono" aria-hidden="true" focusable="false"><use href="#i-alerta"/></svg>
+            <div class="alerta__cuerpo">
+              <p class="alerta__titulo">Pedido de prueba: no se envió a la tienda</p>
+              <p>La tienda está en modo demostración. Para recibir pedidos falta configurar el correo.</p>
+            </div>
+          </div>
+
+          <div class="comprobante">
+            <div class="cenefa" aria-hidden="true"></div>
+            <div class="comprobante__cuerpo">
+              <p class="comprobante__rotulo">Número de pedido</p>
+              <p class="comprobante__numero" id="gracias-numero" data-prueba="gracias-numero"></p>
+            </div>
+          </div>
+
+          <ul class="gracias__notas" role="list">
+            <li class="gracias__nota"><svg class="icono" aria-hidden="true" focusable="false"><use href="#i-chat"/></svg><span>Te contactaremos por teléfono o WhatsApp para confirmar la entrega.</span></li>
+            <li class="gracias__nota"><svg class="icono" aria-hidden="true" focusable="false"><use href="#i-efectivo"/></svg><span>Pagas <strong id="gracias-total" data-prueba="gracias-total"></strong> en efectivo al recibir.</span></li>
+          </ul>
+
+          <div class="gracias__acciones">
+            <a class="boton boton--primario boton--grande" href="#/" data-prueba="seguir-comprando">Seguir comprando</a>
+            <a class="boton boton--secundario boton--grande" id="gracias-whatsapp" target="_blank" rel="noopener noreferrer" hidden><svg class="icono icono--s" aria-hidden="true" focusable="false"><use href="#i-chat"/></svg>Escribirnos por WhatsApp</a>
+          </div>
+        </div>
+
+        <section class="gracias__bloque gracias__pedido" aria-labelledby="titulo-productos-pedido">
+          <h2 class="gracias__subtitulo" id="titulo-productos-pedido">Tu pedido en <span id="gracias-tienda">Kbal</span></h2>
+          <ul class="resumen__lineas" id="gracias-lineas" role="list"></ul>
+          <dl class="totales">
+            <div class="totales__fila">
+              <dt>Subtotal</dt>
+              <dd id="gracias-subtotal"></dd>
+            </div>
+            <div class="totales__fila">
+              <dt>Envío</dt>
+              <dd><span class="sello sello--gratis">Gratis</span></dd>
+            </div>
+            <div class="totales__fila totales__fila--total">
+              <dt>Total a pagar al recibir</dt>
+              <dd id="gracias-total-resumen"></dd>
+            </div>
+          </dl>
+        </section>
+
+        <section class="gracias__bloque gracias__entrega" aria-labelledby="titulo-entrega">
+          <h2 class="gracias__subtitulo" id="titulo-entrega">Datos de entrega</h2>
+          <dl class="datos-entrega" id="gracias-datos"></dl>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="pie sobre-anil">
+    <div class="cenefa" aria-hidden="true"></div>
+    <div class="pie__caja contenedor">
+      <div>
+        <p class="pie__marca"><span data-nombre-tienda>Kbal</span><svg class="marca__rombo" viewBox="0 0 10 10" aria-hidden="true" focusable="false"><path d="M5 0l5 5-5 5-5-5z"/></svg></p>
+        <p class="pie__lema">Tienda en línea en El Salvador</p>
+      </div>
+      <div>
+        <h2 class="pie__titulo">Entrega y pago</h2>
+        <ul class="pie__lista" role="list">
+          <li><svg class="icono" aria-hidden="true" focusable="false"><use href="#i-camion"/></svg>Envío gratis a los 14 departamentos</li>
+          <li><svg class="icono" aria-hidden="true" focusable="false"><use href="#i-efectivo"/></svg>Pago contra entrega</li>
+        </ul>
+      </div>
+      <nav id="pie-contacto" aria-labelledby="titulo-contacto" hidden>
+        <h2 class="pie__titulo" id="titulo-contacto">Contacto</h2>
+        <ul class="pie__contacto" id="lista-contacto" role="list"></ul>
+      </nav>
+      <p class="pie__legal">© <span id="pie-anio">2026</span> <span data-nombre-tienda>Kbal</span></p>
+    </div>
+  </footer>
+
+  <!-- ===================== Ventana del producto ===================== -->
+  <dialog class="ventana ventana-producto" id="ventana-producto" aria-labelledby="producto-titulo" data-prueba="ventana-producto">
+    <button class="boton-icono ventana__cerrar" type="button" aria-label="Cerrar" data-cerrar data-prueba="producto-cerrar"><svg class="icono" aria-hidden="true" focusable="false"><use href="#i-cerrar"/></svg></button>
+    <div class="ventana-producto__cuerpo" id="producto-cuerpo">
+      <div class="ventana-producto__imagen" id="producto-imagen"></div>
+      <div class="ventana-producto__contenido" id="producto-contenido">
+        <p class="ventana-producto__categoria" id="producto-categoria"></p>
+        <h2 class="ventana-producto__nombre" id="producto-titulo" tabindex="-1" data-prueba="producto-nombre"></h2>
+        <p class="ventana-producto__precios">
+          <span class="visualmente-oculto">Precio: </span><span class="precio precio--grande" id="producto-precio" data-prueba="producto-precio"></span>
+          <span id="producto-oferta" hidden><span class="visualmente-oculto">Antes: </span><s class="precio-anterior" id="producto-precio-anterior"></s></span>
+          <span class="sello sello--oferta" id="producto-descuento" hidden></span>
+          <span class="sello" id="producto-etiqueta" hidden></span>
+          <span class="sello sello--agotado" id="producto-agotado" hidden>Agotado</span>
+        </p>
+        <p class="ventana-producto__descripcion" id="producto-descripcion"></p>
+        <ul class="ventana-producto__detalles" id="producto-detalles" role="list"></ul>
+        <div class="ventana-producto__opciones" id="producto-opciones"></div>
+        <p class="opciones__error" id="producto-error-opciones" role="alert" data-prueba="producto-error-opciones" hidden><svg class="icono icono--s" aria-hidden="true" focusable="false"><use href="#i-error"/></svg><span id="producto-error-texto"></span></p>
+      </div>
+    </div>
+    <div class="ventana-producto__pie">
+      <div class="cantidad cantidad--grande" id="producto-cantidad" role="group" aria-label="Cantidad">
+        <button class="cantidad__boton" id="cantidad-menos" type="button" aria-label="Quitar una unidad" data-prueba="cantidad-menos"><svg class="icono icono--s" aria-hidden="true" focusable="false"><use href="#i-menos"/></svg></button>
+        <output class="cantidad__valor" id="cantidad-valor" aria-live="polite" data-prueba="cantidad-valor">1</output>
+        <button class="cantidad__boton" id="cantidad-mas" type="button" aria-label="Agregar una unidad" data-prueba="cantidad-mas"><svg class="icono icono--s" aria-hidden="true" focusable="false"><use href="#i-mas"/></svg></button>
+      </div>
+      <button class="boton boton--primario boton--grande" id="producto-agregar" type="button" data-prueba="producto-agregar">Agregar al carrito</button>
+      <p class="ventana-producto__nota"><svg class="icono icono--s" aria-hidden="true" focusable="false"><use href="#i-camion"/></svg>Envío gratis · Pago contra entrega</p>
+    </div>
+  </dialog>
+
+  <!-- ===================== Carrito ===================== -->
+  <dialog class="ventana carrito" id="panel-carrito" aria-labelledby="carrito-titulo" data-prueba="panel-carrito">
+    <header class="carrito__cabecera sobre-anil">
+      <h2 class="carrito__titulo" id="carrito-titulo" tabindex="-1">Tu carrito</h2>
+      <p class="carrito__conteo" id="carrito-conteo"></p>
+      <button class="boton-icono carrito__cerrar" type="button" aria-label="Cerrar carrito" data-cerrar data-prueba="carrito-cerrar"><svg class="icono" aria-hidden="true" focusable="false"><use href="#i-cerrar"/></svg></button>
+    </header>
+    <ul class="carrito__lineas" id="carrito-lineas" role="list"></ul>
+    <div class="vacio carrito__vacio" id="carrito-vacio" data-prueba="carrito-vacio" hidden>
+      <span class="vacio__icono" aria-hidden="true"><svg class="icono icono--l" aria-hidden="true" focusable="false"><use href="#i-carrito"/></svg></span>
+      <p class="vacio__titulo">Tu carrito está vacío</p>
+      <p class="vacio__texto">Agrega productos y aquí los verás.</p>
+      <button class="boton boton--primario" id="carrito-ver-productos" type="button">Ver productos</button>
+    </div>
+    <footer class="carrito__pie" id="carrito-pie">
+      <dl class="totales">
+        <div class="totales__fila">
+          <dt>Subtotal</dt>
+          <dd id="carrito-subtotal" data-prueba="carrito-subtotal"></dd>
+        </div>
+        <div class="totales__fila">
+          <dt>Envío</dt>
+          <dd><span class="sello sello--gratis">Gratis</span></dd>
+        </div>
+        <div class="totales__fila totales__fila--total">
+          <dt>Total</dt>
+          <dd id="carrito-total" data-prueba="carrito-total"></dd>
+        </div>
+      </dl>
+      <div class="carrito__acciones">
+        <a class="boton boton--primario boton--grande boton--bloque" id="carrito-finalizar" href="#/pagar" data-prueba="carrito-finalizar">Finalizar pedido</a>
+        <button class="boton boton--discreto boton--bloque" id="carrito-seguir" type="button" data-prueba="carrito-seguir">Seguir comprando</button>
+      </div>
+    </footer>
+  </dialog>
+
+  <!-- Avisos breves: app.js los mete aquí (y mueve esta caja dentro de la ventana que esté abierta) -->
+  <div class="avisos" id="avisos" role="status" aria-live="polite"></div>
+
+  <!-- Texto que solo oyen los lectores de pantalla (contador del carrito, estado del envío) -->
+  <p class="visualmente-oculto" id="voz" role="status" aria-live="polite"></p>
+
+  <!-- ===================== Plantillas: app.js las copia y las llena ===================== -->
+  <template id="plantilla-categoria">
+    <li class="categorias__item">
+      <a class="categorias__enlace">
+        <svg class="icono icono--l" aria-hidden="true" focusable="false"><use href="#i-categoria"/></svg>
+        <span class="categorias__nombre"></span>
+      </a>
+    </li>
+  </template>
+
+  <template id="plantilla-ficha">
+    <li>
+      <article class="ficha-producto">
+        <a class="ficha-producto__enlace" data-prueba="enlace-producto">
+          <span class="ficha-producto__imagen">
+            <span class="ficha-producto__sellos">
+              <span class="sello" data-parte="etiqueta"></span>
+              <span class="sello sello--oferta" data-parte="descuento"></span>
+              <span class="sello sello--agotado" data-parte="agotado">Agotado</span>
+            </span>
+          </span>
+          <h3 class="ficha-producto__nombre"></h3>
+        </a>
+        <p class="ficha-producto__precios">
+          <span class="visualmente-oculto">Precio: </span><span class="precio" data-prueba="precio"></span>
+          <span data-parte="oferta"><span class="visualmente-oculto">Antes: </span><s class="precio-anterior"></s></span>
+        </p>
+        <div class="ficha-producto__accion">
+          <button class="boton boton--primario boton--compacto boton--bloque" type="button" data-prueba="agregar"><svg class="icono icono--s" aria-hidden="true" focusable="false"><use href="#i-mas"/></svg><span data-parte="accion">Agregar</span></button>
+        </div>
+      </article>
+    </li>
+  </template>
+
+  <!-- Recuadro neutro para productos sin foto (o con la foto dañada) -->
+  <template id="plantilla-marcador">
+    <span class="marcador">
+      <svg class="icono" aria-hidden="true" focusable="false"><use href="#i-categoria"/></svg>
+      <span class="marcador__texto"></span>
+    </span>
+  </template>
+
+  <template id="plantilla-opciones">
+    <fieldset class="opciones">
+      <legend class="opciones__titulo"><span data-parte="grupo"></span><span class="opciones__elegido"></span></legend>
+      <div class="opciones__lista"></div>
+    </fieldset>
+  </template>
+
+  <template id="plantilla-pildora">
+    <label class="pildora">
+      <input class="pildora__entrada" type="radio" autocomplete="off">
+      <span class="pildora__texto"></span>
+      <span class="pildora__visto" aria-hidden="true"><svg class="icono" aria-hidden="true" focusable="false"><use href="#i-check"/></svg></span>
+    </label>
+  </template>
+
+  <template id="plantilla-linea-carrito">
+    <li class="carrito__linea" data-prueba="carrito-linea">
+      <span class="carrito__miniatura"></span>
+      <div class="carrito__datos">
+        <h3 class="carrito__nombre"></h3>
+        <p class="carrito__opciones"></p>
+        <p class="carrito__unitario"><span data-parte="unitario"></span> <abbr title="cada uno">c/u</abbr></p>
+      </div>
+      <p class="carrito__subtotal"><span class="visualmente-oculto">Subtotal: </span><span data-prueba="linea-subtotal"></span></p>
+      <div class="carrito__controles">
+        <div class="cantidad" role="group">
+          <button class="cantidad__boton" type="button" aria-label="Quitar una unidad" data-accion="menos" data-prueba="linea-menos"><svg class="icono icono--s" aria-hidden="true" focusable="false"><use href="#i-menos"/></svg></button>
+          <output class="cantidad__valor" aria-live="polite" data-prueba="linea-cantidad"></output>
+          <button class="cantidad__boton" type="button" aria-label="Agregar una unidad" data-accion="mas" data-prueba="linea-mas"><svg class="icono icono--s" aria-hidden="true" focusable="false"><use href="#i-mas"/></svg></button>
+        </div>
+        <button class="boton boton--peligro" type="button" data-accion="quitar" data-prueba="linea-quitar">Quitar</button>
+      </div>
+    </li>
+  </template>
+
+  <template id="plantilla-linea-resumen">
+    <li class="resumen__linea">
+      <span class="resumen__miniatura"></span>
+      <div>
+        <p class="resumen__nombre"></p>
+        <p class="resumen__detalle" data-parte="opciones"></p>
+        <p class="resumen__detalle" data-parte="cantidad"></p>
+      </div>
+      <p class="resumen__importe"></p>
+    </li>
+  </template>
+
+  <template id="plantilla-aviso">
+    <div class="aviso" data-prueba="aviso">
+      <svg class="icono" aria-hidden="true" focusable="false"><use href="#i-info"/></svg>
+      <span class="aviso__texto"></span>
+      <a class="aviso__accion" hidden></a>
+    </div>
+  </template>
+</body>
+</html>
