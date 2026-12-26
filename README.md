@@ -167,7 +167,8 @@ Dos casos especiales, cuando al cliente se le corta la conexión justo al confir
 
 - **Dos correos con el mismo número** son un solo pedido: lo envió otra vez para asegurarse.
 - **Un correo que dice «Reemplaza al pedido»** y otro número: el cliente volvió a hacer su pedido, quizá con cambios.
-  Entrega solo el nuevo: la tienda ya se lo dijo al confirmar. Si algo no te cuadra, pregúntale cuando lo contactes.
+  Entrega solo ese, aunque el otro te llegue después: la tienda ya se lo dijo al confirmar. Si algo no te cuadra,
+  pregúntale cuando lo contactes.
 
 La tienda no lleva inventario ni cobra en línea: es tu vitrina y tu libreta de pedidos. Si un producto se te acaba,
 márcalo como agotado en `productos.js`.

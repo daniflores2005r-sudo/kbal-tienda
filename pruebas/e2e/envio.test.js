@@ -689,6 +689,10 @@ prueba('la nota del reemplazo se va cuando el pedido anterior ya no cuenta, aunq
   await muestraFallo(t, DUDA);
   await t.campo('direccion').fill('Colonia Médica, casa 9');
   await visible(t.el('aviso-reemplazo'));
+  const numero = t.el('aviso-reemplazo').locator('strong');
+  await numero.selectText();
+  await t.pagina.clock.runFor(60000);
+  assert.equal(await t.pagina.evaluate(() => String(window.getSelection())), await numero.innerText(), 'se puede copiar con calma');
   await t.pagina.clock.fastForward(25 * 3600 * 1000);
   await oculto(t.el('aviso-reemplazo'));
   await t.confirmar();

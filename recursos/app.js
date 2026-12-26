@@ -1294,16 +1294,20 @@
 
   // La tienda solo entregará el pedido nuevo: el cliente debe saberlo antes de confirmarlo y al final
   function escribirReemplazo(id, numeros, resto) {
-    const texto = $(id + '-texto');
-    vaciar(texto);
+    const nuevo = document.createDocumentFragment();
     numeros.forEach(function (numero, i) {
       const reemplazado = document.createElement('strong');
       reemplazado.className = 'numero-pedido';
       reemplazado.textContent = numero;
-      texto.appendChild(document.createTextNode(i ? ' y al ' : 'Este pedido reemplaza al '));
-      texto.appendChild(reemplazado);
+      nuevo.appendChild(document.createTextNode(i ? ' y al ' : 'Este pedido reemplaza al '));
+      nuevo.appendChild(reemplazado);
     });
-    if (numeros.length) texto.appendChild(document.createTextNode(resto));
+    if (numeros.length) nuevo.appendChild(document.createTextNode(resto));
+    const texto = $(id + '-texto');
+    if (texto.textContent !== nuevo.textContent) { // si dice lo mismo no se toca: el cliente podría estar copiando un número
+      vaciar(texto);
+      texto.appendChild(nuevo);
+    }
     $(id).hidden = !numeros.length;
   }
 
