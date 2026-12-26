@@ -1959,8 +1959,8 @@
     window.addEventListener('pageshow', function (evento) {
       if (!evento.persisted) return; // solo si la página volvió de la memoria del navegador
       sincronizarCarrito();
-      ponerBusqueda(busqueda); // Safari vacía el buscador
       window.scrollTo(0, posiciones[indice] || 0); // Safari la deja arriba
+      window.setTimeout(function () { ponerBusqueda(busqueda); }, 0); // y enseguida vacía el buscador
     });
   }
 

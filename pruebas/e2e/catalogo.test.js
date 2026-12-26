@@ -622,10 +622,10 @@ prueba('en Safari, volver desde otra página conserva lo buscado, aunque el nave
   await t.abrir();
   await t.buscar('yoga');
   await t.muestraProductos([producto('mat')]);
-  await t.pagina.evaluate(() => {
+  await t.pagina.evaluate(() => { // Safari lo vacía justo después de avisar que la página volvió
     window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
-    document.getElementById('buscar').value = '';
     window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+    document.getElementById('buscar').value = '';
   });
   await terminoEs(t, 'yoga');
   await t.muestraProductos([producto('mat')]);
