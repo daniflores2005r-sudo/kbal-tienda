@@ -164,7 +164,7 @@ Dos casos especiales, cuando al cliente se le corta la conexión justo al confir
 
 - **Dos correos con el mismo número** son un solo pedido: lo envió otra vez para asegurarse.
 - **Un correo que dice «Reemplaza al pedido»** y otro número: el cliente volvió a hacer su pedido, quizá con cambios.
-  Entrega solo el nuevo.
+  Entrega solo el nuevo: la tienda ya se lo dijo al confirmar.
 
 La tienda no lleva inventario ni cobra en línea: es tu vitrina y tu libreta de pedidos. Si un producto se te acaba,
 márcalo como agotado en `productos.js`.
@@ -211,9 +211,10 @@ Sí:
   privado, la vista previa queda sin imagen.
 - **Ícono de la pestaña:** `favicon.svg`, `favicon-32.png` y `apple-touch-icon.png`, en `imagenes/marca/`.
 - **Colores:** al inicio de `recursos/estilos.css`, y `theme-color` en `index.html`.
-- **Página de «no encontrado»:** `404.html` lleva su propio nombre y sus propios colores.
+- **Página de «no encontrado»:** en `404.html`, cambia «Kbal» las dos veces que aparece. Sus colores también están ahí.
 
-`logo.svg` y `logo-blanco.svg`, en `imagenes/marca/`, son para tus redes sociales: la tienda no los usa.
+`logo.svg` y `logo-blanco.svg`, en `imagenes/marca/`, son el nombre Kbal dibujado, para redes sociales o impresos. La
+tienda no los usa.
 
 **¿Puedo probar la tienda sin publicarla?**
 Sí: en la página principal de este repositorio, presiona **Code → Download ZIP**, descomprime el archivo y abre
@@ -244,8 +245,9 @@ pruebas/                   pruebas automáticas (no forman parte del sitio)
   (FormSubmit, Web3Forms o una URL propia, según `configuracion.js`).
 - Un servidor propio recibe `{ asunto, texto, pedido }` por POST (JSON enviado como `text/plain`) y debe contestar
   `{"ok": true}` con `Access-Control-Allow-Origin`. Con cualquier otra respuesta, el cliente ve que no se envió.
-- Estado en el navegador: el carrito en `localStorage` (`kbal.carrito.v1`); en `sessionStorage`, el borrador del
-  formulario, el último pedido, el pedido que no se sabe si llegó y la posición en cada página.
+- Estado en el navegador: en `localStorage`, el carrito (`kbal.carrito.v1`) y, durante un día, los números de los pedidos
+  que no se sabe si llegaron (`kbal.pedidoEnDuda.v1`); en `sessionStorage`, el borrador del formulario, el último pedido,
+  el que falta confirmar y la posición en cada página.
 - Política de seguridad de contenido (CSP) en `index.html`: sin scripts ni estilos en línea.
 
 Pruebas (Node 18 o superior):

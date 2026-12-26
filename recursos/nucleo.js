@@ -187,6 +187,8 @@
   // ════════════════════════════════════════════════════════════════════════
 
   const ID_VALIDO = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+  const DATOS_PRODUCTO = ['id', 'nombre', 'categoria', 'precio', 'precioAnterior', 'descripcion', 'detalles', 'imagen',
+    'etiqueta', 'opciones', 'destacado', 'disponible'];
 
   // Sí o no escrito por el dueño: true, false, "sí", "no"… Cualquier otra cosa → "respaldo".
   function siONo(valor, respaldo) {
@@ -200,6 +202,16 @@
   // ¿El dueño escribió algo en este dato?
   function escrito(valor) {
     return valor !== undefined && valor !== null && valor !== '';
+  }
+
+  // Un dato con el nombre mal escrito («disponble») no hace nada: sin un aviso, el dueño creería que sí.
+  function avisarDesconocidos(objeto, conocidos, quien, avisos) {
+    if (!esObjeto(objeto)) { return; }
+    Object.keys(objeto).forEach(function (nombre) {
+      if (conocidos.indexOf(nombre) !== -1) { return; }
+      avisos.push(quien + ': la tienda no conoce el dato ' + JSON.stringify(limpiarTexto(nombre, 40)) +
+        ' y no lo usa. Revisa cómo se escribe: las mayúsculas también cuentan.');
+    });
   }
 
   // Categorías válidas { id, nombre }, sin repetidas.
@@ -299,6 +311,7 @@
       return null;
     }
     vistos.add(id);
+    avisarDesconocidos(crudo, DATOS_PRODUCTO, quien, avisos);
     const nombre = limpiarTexto(leer(crudo, 'nombre'));
     if (nombre === '') {
       avisos.push(quien + ': le falta el nombre; se omitió.');
@@ -1241,8 +1254,26 @@
   }
 
   // ════════════════════════════════════════════════════════════════════════
-  // 8. Contacto de la tienda
+  // 8. Datos de la tienda
   // ════════════════════════════════════════════════════════════════════════
+
+  /**
+   * Avisos sobre configuracion.js: datos con el nombre mal escrito y un máximo por producto que no es un número.
+   * (Los pedidos y el contacto tienen sus propias revisiones: revisarPedidos y revisarContacto.)
+   */
+  function revisarConfiguracion(config) {
+    const avisos = [];
+    const quien = 'configuracion.js';
+    avisarDesconocidos(config, ['nombreTienda', 'lema', 'pedidos', 'prefijoPedido', 'maximoPorProducto', 'contacto'], quien, avisos);
+    avisarDesconocidos(leer(config, 'pedidos'), ['proveedor', 'correo', 'web3formsClave', 'urlPersonalizada'], quien, avisos);
+    avisarDesconocidos(leer(config, 'contacto'), ['whatsapp', 'instagram', 'facebook', 'tiktok'], quien, avisos);
+    const maximo = leer(config, 'maximoPorProducto');
+    if (escrito(maximo) && !(aNumero(maximo) >= 1)) {
+      avisos.push(quien + ': maximoPorProducto debe ser un número de 1 en adelante, por ejemplo 20; mientras tanto vale ' +
+        MAXIMO_POR_PRODUCTO + '.');
+    }
+    return avisos;
+  }
 
   const REDES = [
     ['instagram', 'Instagram', 'https://www.instagram.com/'],
@@ -1336,7 +1367,8 @@
     interpretarRespuesta: interpretarRespuesta,
     enlaceWhatsApp: enlaceWhatsApp,
     enlaceCorreo: enlaceCorreo,
-    // 8. Contacto de la tienda
+    // 8. Datos de la tienda
+    revisarConfiguracion: revisarConfiguracion,
     revisarContacto: revisarContacto
   };
 

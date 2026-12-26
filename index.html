@@ -5,7 +5,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https:; font-src 'self'; connect-src 'self' https:; form-action 'self'; base-uri 'self'; object-src 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Kbal — Tienda en línea</title>
-  <meta name="description" content="Tienda en línea en El Salvador. Tecnología, hogar, cuidado personal y más, con envío gratis a los 14 departamentos y pago contra entrega.">
+  <meta name="description" content="Tienda en línea en El Salvador, con envío gratis a los 14 departamentos y pago contra entrega.">
   <meta name="theme-color" content="#26329A">
   <meta name="color-scheme" content="light">
   <meta name="format-detection" content="telephone=no">
@@ -125,7 +125,7 @@
       <section class="presentacion sobre-anil" aria-labelledby="lema">
         <div class="presentacion__caja contenedor">
           <h1 class="presentacion__lema" id="lema" tabindex="-1">Todo lo que buscas, <span class="presentacion__realce">directo a tu puerta</span></h1>
-          <p class="presentacion__texto">Tecnología, hogar, cuidado personal y más. Envío gratis a todo El Salvador y pagas cuando recibes tu pedido.</p>
+          <p class="presentacion__texto">Elige lo que te guste, dinos dónde entregarlo y paga cuando lo recibas.</p>
           <ul class="garantias" role="list">
             <li class="garantias__item"><svg class="icono" aria-hidden="true" focusable="false"><use href="#i-camion"/></svg>Envío gratis · 14 departamentos</li>
             <li class="garantias__item"><svg class="icono" aria-hidden="true" focusable="false"><use href="#i-efectivo"/></svg>Pago contra entrega</li>
@@ -311,7 +311,7 @@
             <div class="campo" data-campo="referencia">
               <label class="campo__etiqueta" for="referencia">Punto de referencia</label>
               <div class="campo__control">
-                <input class="campo__entrada" type="text" id="referencia" name="referencia" autocomplete="off" maxlength="200" enterkeyhint="next" aria-describedby="ayuda-referencia" aria-required="true">
+                <input class="campo__entrada" type="text" id="referencia" name="referencia" maxlength="200" enterkeyhint="next" aria-describedby="ayuda-referencia" aria-required="true">
               </div>
               <p class="campo__ayuda" id="ayuda-referencia">Por ejemplo: frente a la farmacia, portón negro</p>
               <p class="campo__error" id="error-referencia" hidden><svg class="icono icono--s" aria-hidden="true" focusable="false"><use href="#i-error"/></svg><span class="campo__error-texto"></span></p>
@@ -345,7 +345,7 @@
               <div class="alerta__cuerpo">
                 <p class="alerta__titulo" id="error-envio-titulo"></p>
                 <p id="error-envio-texto"></p>
-                <p id="error-envio-numero" hidden>Número de pedido: <strong class="alerta__numero"></strong></p>
+                <p id="error-envio-numero" hidden>Número de pedido: <strong class="numero-pedido"></strong></p>
                 <p>Tu carrito y tus datos siguen aquí.</p>
                 <p class="alerta__nota" id="error-envio-dueno" data-prueba="error-envio-dueno" hidden></p>
                 <div class="alerta__acciones">
@@ -360,7 +360,11 @@
                 </div>
               </div>
             </div>
-            <button class="boton boton--primario boton--grande boton--bloque" id="confirmar-pedido" type="submit" data-prueba="confirmar-pedido"><span class="boton__giro" id="confirmar-giro" aria-hidden="true" hidden></span><span id="confirmar-texto">Confirmar pedido</span></button>
+            <div class="alerta alerta--aviso" id="aviso-reemplazo" data-prueba="aviso-reemplazo" hidden>
+              <svg class="icono" aria-hidden="true" focusable="false"><use href="#i-info"/></svg>
+              <p id="aviso-reemplazo-texto"></p>
+            </div>
+            <button class="boton boton--primario boton--grande boton--bloque" id="confirmar-pedido" type="submit" aria-describedby="aviso-reemplazo-texto" data-prueba="confirmar-pedido"><span class="boton__giro" id="confirmar-giro" aria-hidden="true" hidden></span><span id="confirmar-texto">Confirmar pedido</span></button>
             <p class="formulario__privacidad"><svg class="icono icono--s" aria-hidden="true" focusable="false"><use href="#i-escudo"/></svg><span>Al confirmar aceptas que usemos tus datos solo para preparar y entregar tu pedido.</span></p>
           </div>
         </form>
@@ -391,6 +395,7 @@
           </div>
 
           <ul class="gracias__notas" role="list">
+            <li class="gracias__nota" id="gracias-reemplazo" data-prueba="gracias-reemplazo" hidden><svg class="icono" aria-hidden="true" focusable="false"><use href="#i-info"/></svg><span id="gracias-reemplazo-texto"></span></li>
             <li class="gracias__nota"><svg class="icono" aria-hidden="true" focusable="false"><use href="#i-chat"/></svg><span>Te contactaremos por teléfono o WhatsApp para confirmar la entrega.</span></li>
             <li class="gracias__nota"><svg class="icono" aria-hidden="true" focusable="false"><use href="#i-efectivo"/></svg><span>Pagas <strong id="gracias-total" data-prueba="gracias-total"></strong> en efectivo al recibir.</span></li>
           </ul>

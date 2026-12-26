@@ -112,7 +112,8 @@
 
   let intentoEnvio = false;       // ya se pulsó «Confirmar pedido»: los campos se revisan al salir de ellos
   let enviando = false;
-  let pendiente = null;           // { pedido, dudoso }: el que aún no se confirma. dudoso = quizá sí llegó a la tienda
+  let pendiente = null;           // { pedido, dudoso, hora }: el que aún no se confirma. dudoso = quizá sí llegó a la tienda
+  let dudasSinGuardar = null;     // los pedidos en duda, si el navegador no los deja guardar
   let ultimoPedido = null;        // { pedido, demo } de la confirmación
 
   /* ==========================================================================
@@ -271,9 +272,10 @@
     aplicarRuta('reemplazo');
   }
 
-  function marcarEntrada() {
+  // deBusqueda: la entrada nació al empezar una búsqueda
+  function marcarEntrada(deBusqueda) {
     try {
-      window.history.replaceState({ kbal: indice, previa: vistaPrevia, buscar: busqueda }, '');
+      window.history.replaceState({ kbal: indice, previa: vistaPrevia, buscar: busqueda, deBusqueda: Boolean(deBusqueda) }, '');
     } catch (error) { /* sin historial, las ventanas se cierran hacia el catálogo */ }
   }
 
@@ -381,7 +383,7 @@
 
     if (producto && (dialogoActivo !== deseado || seleccion.producto !== producto)) prepararProducto(producto);
     if (deseado && dialogoActivo !== deseado) abrirDialogo(deseado, origen);
-    medirVentana();
+    medir();
     ponerTitulo(ruta.tipo, producto);
     if (nueva === 'pagar' && errorSinVer) {
       errorSinVer = false;
@@ -441,8 +443,11 @@
     enfocar(dialogo.querySelector('h2'));
   }
 
-  // Anota el alto de la ventana abierta: con él la centra la hoja de estilos en pantallas grandes
-  function medirVentana() {
+  // Lo que la hoja de estilos no puede saber: si el resumen del pedido tiene más productos de los que se ven (lo dice
+  // una sombra) y el alto de la ventana abierta (con él la centra en pantallas grandes)
+  function medir() {
+    const resumen = $('resumen');
+    resumen.classList.toggle('resumen--largo', resumen.scrollHeight > resumen.clientHeight + 1);
     if (!dialogoActivo) return;
     dialogoActivo.style.removeProperty('--alto');
     dialogoActivo.style.setProperty('--alto', dialogoActivo.offsetHeight + 'px');
@@ -641,28 +646,26 @@
     $('buscador').classList.toggle('buscador--lleno', Boolean(termino));
   }
 
-  function buscar(termino) {
+  // enOtraEntrada: «atrás» vuelve a lo que se buscaba antes
+  function buscar(termino, enOtraEntrada) {
     const cambio = termino !== busqueda;
-    const empieza = Boolean(termino.trim()) && !busqueda.trim();
+    // Quien borra y busca otra cosa sigue en la misma entrada: si no, «atrás» no haría nada una vez por cada búsqueda
+    const deBusqueda = Boolean(window.history.state && window.history.state.deBusqueda);
+    const empieza = Boolean(termino.trim()) && !busqueda.trim() && !deBusqueda;
     ponerBusqueda(termino);
     if (!cambio || vista !== 'catalogo') return;
-    if (dialogoActivo) { // se abrió una ventana antes de que pasaran los 150 ms: no se cierra
-      marcarEntrada();
-      if (termino.trim()) categoriaActiva = 'todos';
-      pintarCatalogo();
-      return;
-    }
     // Se busca en toda la tienda: la categoría vuelve a «Todos». Es una entrada nueva: «atrás» quita la búsqueda
-    if (empieza) {
+    if (empieza || enOtraEntrada) {
       posiciones[indice] = window.pageYOffset;
       indice += 1;
       vistaPrevia = vista;
       try {
-        window.history.pushState({ kbal: indice, previa: vistaPrevia, buscar: busqueda }, '', '#/');
+        window.history.pushState(null, '', '#/');
+        marcarEntrada(empieza);
       } catch (error) { indice -= 1; }
       aplicarRuta('reemplazo');
     } else {
-      marcarEntrada();
+      marcarEntrada(deBusqueda);
       if (termino.trim() && categoriaActiva !== 'todos') reemplazarRuta('#/');
       else pintarCatalogo();
     }
@@ -671,9 +674,14 @@
     mostrarResultados(Boolean(termino.trim()) && lejos);
   }
 
-  function borrarBusqueda() {
-    $('buscar').value = '';
-    buscar('');
+  // Toda la tienda, sin búsqueda ni categoría. Es una entrada nueva: «atrás» vuelve a lo que el cliente veía
+  function verTodo() {
+    if (window.location.hash === '#/') {
+      buscar('', true);
+      return;
+    }
+    ponerBusqueda('');
+    navegar('#/');
   }
 
   function prepararCatalogo() {
@@ -703,7 +711,7 @@
     });
     $('borrar-busqueda').addEventListener('click', function () {
       window.clearTimeout(reloj);
-      borrarBusqueda();
+      buscar('');
       entrada.focus();
     });
 
@@ -715,9 +723,7 @@
 
     $('ver-todos').addEventListener('click', function () {
       window.clearTimeout(reloj);
-      const habiaCategoria = categoriaActiva !== 'todos';
-      borrarBusqueda();
-      if (habiaCategoria) navegar('#/');
+      verTodo();
       enfocar($('lema'));
     });
 
@@ -733,11 +739,11 @@
     // El logotipo vuelve al inicio: toda la tienda, sin búsqueda y desde arriba
     $('marca').addEventListener('click', function (evento) {
       if (esClicEspecial(evento)) return;
+      evento.preventDefault();
       window.clearTimeout(reloj);
-      const cambiaRuta = window.location.hash !== '#/';
-      irArriba = cambiaRuta;
-      if (vista === 'catalogo') window.scrollTo(0, 0);
-      if (catalogoListo) borrarBusqueda();
+      irArriba = window.location.hash !== '#/' || Boolean(busqueda);
+      if (irArriba) verTodo();
+      else window.scrollTo(0, 0);
     });
   }
 
@@ -959,7 +965,7 @@
     ponerTexto($('carrito-conteo'), vacio ? '' : plural(resumen.unidades, 'unidad', 'unidades'));
 
     const lista = $('carrito-lineas');
-    const existentes = {};
+    const existentes = Object.create(null); // sin nombres propios: un id puede ser «constructor»
     Array.prototype.slice.call(lista.children).forEach(function (item) {
       const clave = item.getAttribute('data-clave');
       if (resumen.lineas.some(function (l) { return l.clave === clave; })) existentes[clave] = item;
@@ -1038,6 +1044,10 @@
 
     window.addEventListener('storage', function (evento) {
       if (evento.key === null || evento.key === CLAVE_CARRITO) sincronizarCarrito();
+      if (evento.key === null || evento.key === CLAVE_EN_DUDA) {
+        ocultarErrorSiCambio();
+        pintarReemplazo();
+      }
     });
   }
 
@@ -1068,6 +1078,7 @@
   };
   const NOMBRES_CAMPOS = Object.keys(CAMPOS);
   const ESPERA_MAXIMA = 20000;    // milisegundos antes de dar el envío por fallido
+  const UN_DIA = 24 * 3600 * 1000; // después, un pedido que no se confirmó se olvida
   const departamentos = Array.isArray(window.KBAL_DEPARTAMENTOS) ? window.KBAL_DEPARTAMENTOS : [];
 
   let erroresVisibles = {};       // { campo: mensaje } que se muestran ahora
@@ -1085,6 +1096,8 @@
     $('resumen-subtotal').textContent = N.formatearPrecio(resumen.subtotal);
     $('resumen-total').textContent = total;
     $('resumen-alternar-total').textContent = total;
+    medir();
+    pintarReemplazo();
   }
 
   function leerFormulario() {
@@ -1195,7 +1208,12 @@
   function enfocarCampo(campo) {
     // La ciudad no se puede tocar hasta elegir el departamento
     const entrada = $(campo).disabled ? $('departamento') : $(campo);
+    const grupo = entrada.closest('.campo');
+    const caja = grupo.getBoundingClientRect();
+    const aLaVista = caja.top >= $('cabecera-barra').getBoundingClientRect().height && caja.bottom <= window.innerHeight;
     entrada.focus();
+    // Arriba y con su etiqueta: el teclado del celular tapa la parte de abajo y Safari dejaba la etiqueta bajo la cabecera
+    if (!aLaVista) grupo.scrollIntoView({ block: 'start' });
   }
 
   // Revisa un campo después del primer intento de envío; soloLimpiar no muestra errores nuevos
@@ -1232,34 +1250,73 @@
       carrito: carrito,
       productos: productos,
       nombreTienda: config.nombreTienda,
-      reemplaza: pedidosEnDuda()
+      reemplaza: pedidosEnDuda().join(', ')
     });
   }
 
-  // Números de los pedidos que quizá sí llegaron: la tienda sabrá que el siguiente los reemplaza. Si el cliente
-  // cerró la pestaña, quedan un día en su dispositivo (solo los números, ningún dato personal)
+  // Números de los pedidos que quizá sí llegaron, del más viejo al más nuevo: la tienda sabrá que el siguiente los
+  // reemplaza. Quedan un día en el dispositivo (solo los números, ningún dato personal) y los comparten todas las
+  // pestañas: cuando una confirma la compra, ya no hay dudas en ninguna
   function pedidosEnDuda() {
-    if (pendiente) {
-      return [pendiente.pedido.reemplaza, pendiente.dudoso && pendiente.pedido.numero].filter(Boolean).join(', ');
-    }
-    const anotado = leerGuardado('localStorage', CLAVE_EN_DUDA);
-    const vale = esObjeto(anotado) && typeof anotado.numeros === 'string' && Date.now() - anotado.hora < 24 * 3600 * 1000;
-    return vale ? anotado.numeros : '';
+    const nota = dudasSinGuardar || leerGuardado('localStorage', CLAVE_EN_DUDA);
+    const vale = esObjeto(nota) && Array.isArray(nota.numeros) && Date.now() - nota.hora < UN_DIA;
+    return vale ? nota.numeros : [];
+  }
+
+  function otrosEnDuda(numero) {
+    return pedidosEnDuda().filter(function (otro) { return otro !== numero; });
+  }
+
+  function anotarDudas(numeros) {
+    const nota = { numeros: numeros, hora: Date.now() };
+    if (!numeros.length) borrarGuardado('localStorage', CLAVE_EN_DUDA);
+    dudasSinGuardar = !numeros.length || guardar('localStorage', CLAVE_EN_DUDA, nota) ? null : nota;
+  }
+
+  // La tienda solo entregará el pedido nuevo: el cliente debe saberlo antes de confirmarlo y al final
+  function escribirReemplazo(id, numeros, resto) {
+    const texto = $(id + '-texto');
+    vaciar(texto);
+    numeros.forEach(function (numero, i) {
+      const reemplazado = document.createElement('strong');
+      reemplazado.className = 'numero-pedido';
+      reemplazado.textContent = numero;
+      texto.appendChild(document.createTextNode(i ? ' y al ' : 'Este pedido reemplaza al '));
+      texto.appendChild(reemplazado);
+    });
+    if (numeros.length) texto.appendChild(document.createTextNode(resto));
+    $(id).hidden = !numeros.length;
+  }
+
+  // El bloque de error habla del pedido en duda; si no está a la vista, el que se va a confirmar es otro
+  function pintarReemplazo() {
+    const numeros = enviando || !$('error-envio').hidden ? [] : pedidosEnDuda();
+    escribirReemplazo('aviso-reemplazo', numeros,
+      ', que quizá ya nos ' + (numeros.length > 1 ? 'llegaron' : 'llegó') + '. Te entregaremos solo el nuevo.');
   }
 
   // Al abrir la tienda con un pedido en duda, un aviso lo dice si no está a la vista el bloque que lo explica
   function recordarDuda() {
-    if (enviando || !carrito.length || !pedidosEnDuda() || (vista === 'pagar' && !$('error-envio').hidden)) return;
+    if (enviando || !carrito.length || !pedidosEnDuda().length || (vista === 'pagar' && !$('error-envio').hidden)) return;
     avisar('No sabemos si tu último pedido llegó a la tienda',
       { icono: 'error', accion: vista === 'pagar' ? '' : 'Revisar pedido', ruta: '#/pagar', duracion: 12000 });
   }
 
   function anotarPendiente(pedido, dudoso) {
-    pendiente = { pedido: pedido, dudoso: dudoso };
+    pendiente = { pedido: pedido, dudoso: dudoso, hora: Date.now() };
     guardar('sessionStorage', CLAVE_PENDIENTE, pendiente);
-    const numeros = pedidosEnDuda();
-    if (numeros) guardar('localStorage', CLAVE_EN_DUDA, { numeros: numeros, hora: Date.now() });
-    else borrarGuardado('localStorage', CLAVE_EN_DUDA);
+    anotarDudas(otrosEnDuda(pedido.numero).concat(dudoso ? pedido.numero : []));
+  }
+
+  // ¿Es el pedido que aún no se confirma, con el mismo carrito y los mismos datos? Entonces conserva su número. Ya no
+  // lo es si otra pestaña confirmó la compra o mandó otro pedido, ni si pasó un día
+  function esElPendiente(pedido) {
+    if (!pendiente || !(Date.now() - pendiente.hora < UN_DIA) || huellaPedido(pedido) !== huellaPedido(pendiente.pedido)) {
+      return false;
+    }
+    const numero = pendiente.pedido.numero;
+    return otrosEnDuda(numero).join(', ') === (pendiente.pedido.reemplaza || '') &&
+      (!pendiente.dudoso || pedidosEnDuda().indexOf(numero) !== -1);
   }
 
   function esPedido(valor) {
@@ -1272,7 +1329,9 @@
   function ocultarErrorSiCambio() {
     if ($('error-envio').hidden) return;
     const datos = N.validarDatosCliente(leerFormulario(), departamentos).datos;
-    if (huellaPedido(armarPedido(datos)) !== huellaPedido(pendiente.pedido)) $('error-envio').hidden = true;
+    if (esElPendiente(armarPedido(datos))) return;
+    $('error-envio').hidden = true;
+    pintarReemplazo();
   }
 
   function pintarEnviando(activo) {
@@ -1289,6 +1348,7 @@
       grupo.inert = activo; // los datos que ya van en camino no se pueden cambiar
     });
     $('voz').textContent = activo ? 'Enviando pedido…' : '';
+    pintarReemplazo();
   }
 
   function enviarPedido() {
@@ -1299,6 +1359,7 @@
     NOMBRES_CAMPOS.forEach(function (campo) { pintarErrorCampo(campo, revision.errores[campo] || ''); });
     pintarResumenErrores();
     $('error-envio').hidden = true;
+    pintarReemplazo();
     if (!revision.valido) {
       enfocarCampo(NOMBRES_CAMPOS.find(function (campo) { return revision.errores[campo]; }));
       return;
@@ -1310,8 +1371,7 @@
       avisar('Tu carrito está vacío', { icono: 'info' });
       return;
     }
-    // Mismo carrito y mismos datos que el intento anterior → mismo pedido, con su mismo número
-    const repetido = Boolean(pendiente) && huellaPedido(pedido) === huellaPedido(pendiente.pedido);
+    const repetido = esElPendiente(pedido);
     if (repetido) pedido = pendiente.pedido;
     const dudoso = repetido && pendiente.dudoso;
     const enviado = carrito;
@@ -1338,7 +1398,7 @@
         confirmarPedido(pedido, false, enviado);
         return;
       }
-      anotarPendiente(pedido, dudoso || resultado.motivo === 'sin-respuesta');
+      if (!dudoso && resultado.motivo !== 'sin-respuesta') anotarPendiente(pedido, false); // es seguro que no llegó
       mostrarErrorEnvio(resultado.motivo);
     });
   }
@@ -1380,7 +1440,7 @@
     guardar('sessionStorage', CLAVE_ULTIMO, ultimoPedido);
     pendiente = null;
     borrarGuardado('sessionStorage', CLAVE_PENDIENTE);
-    borrarGuardado('localStorage', CLAVE_EN_DUDA);
+    anotarDudas([]);
 
     // Se quita del carrito lo que iba en el pedido; lo agregado mientras se enviaba se conserva
     const restante = enviado.reduce(function (actual, linea) {
@@ -1438,6 +1498,7 @@
     ponerEnlace($('enviar-correo'), correo);
     $('error-envio-redes').hidden = Boolean(whatsapp || correo) || !$('error-envio-lista').children.length;
     $('error-envio').hidden = false;
+    pintarReemplazo();
   }
 
   function mostrarErrorEnvio(motivo, detalle) {
@@ -1495,7 +1556,7 @@
     // La página se cerró o se recargó antes de saber si el pedido llegó
     const guardado = leerGuardado('sessionStorage', CLAVE_PENDIENTE);
     if (esObjeto(guardado) && esPedido(guardado.pedido)) {
-      pendiente = { pedido: guardado.pedido, dudoso: guardado.dudoso === true };
+      pendiente = { pedido: guardado.pedido, dudoso: guardado.dudoso === true, hora: guardado.hora };
       if (pendiente.dudoso) {
         pintarErrorEnvio('sin-respuesta');
         ocultarErrorSiCambio();
@@ -1591,6 +1652,8 @@
       : '¡Gracias, ' + cliente.nombre + '! Recibimos tu pedido';
     $('gracias-demo').hidden = !ultimoPedido.demo;
     $('gracias-numero').textContent = pedido.numero;
+    escribirReemplazo('gracias-reemplazo', pedido.reemplaza ? pedido.reemplaza.split(', ') : [],
+      ': te entregaremos solo este. Si también querías lo anterior, dínoslo cuando te contactemos.');
     $('gracias-total').textContent = total;
     $('gracias-total-resumen').textContent = total;
     $('gracias-subtotal').textContent = N.formatearPrecio(pedido.subtotal);
@@ -1654,6 +1717,7 @@
     ponerIcono(aviso.querySelector('svg'), opciones.icono);
     aviso.classList.toggle('aviso--error', opciones.icono === 'error');
     aviso.querySelector('.aviso__texto').textContent = texto;
+    aviso.classList.toggle('aviso--largo', texto.length > 40);
     if (opciones.accion) {
       accion.textContent = opciones.accion;
       accion.href = opciones.ruta;
@@ -1690,7 +1754,7 @@
       elemento.textContent = config.nombreTienda;
     });
     $('marca').setAttribute('aria-label', config.nombreTienda + ', ir al inicio');
-    $('marca').querySelector('.marca__nombre').classList.toggle('marca__nombre--larga', config.nombreTienda.length > 8);
+    $('marca').querySelector('.marca__nombre').classList.toggle('marca__nombre--larga', config.nombreTienda.length > 6);
     $('pie-anio').textContent = String(new Date().getFullYear());
 
     // La parte del lema que va después de la primera coma se pinta en maíz
@@ -1857,6 +1921,8 @@
         return;
       }
       if (evento.detail > 0) ultimo = { control: control, momento: evento.timeStamp, x: evento.clientX, y: evento.clientY };
+      // Un enlace a la ruta actual no lleva a ninguna parte, y Firefox borraría lo anotado en esa entrada del historial
+      if (control && control.hash && control.hash === window.location.hash && !esClicEspecial(evento)) evento.preventDefault();
       ultimoActivador = control && /^(A|BUTTON)$/.test(control.tagName) ? control : null;
     }, true);
     // Si el cliente desplazó la página, ya es otro toque (que el dedo tiemble un poco no la desplaza)
@@ -1878,8 +1944,8 @@
       }
     });
 
-    window.addEventListener('resize', medirVentana);
-    if (document.fonts) document.fonts.addEventListener('loadingdone', medirVentana); // con otra letra, otro alto
+    window.addEventListener('resize', medir);
+    if (document.fonts) document.fonts.addEventListener('loadingdone', medir); // con otra letra, otro alto
 
     // Se guarda el desplazamiento para recuperarlo al recargar o al volver desde otra página
     const anotar = function () {
@@ -1893,6 +1959,7 @@
     window.addEventListener('pageshow', function (evento) {
       if (!evento.persisted) return; // solo si la página volvió de la memoria del navegador
       sincronizarCarrito();
+      ponerBusqueda(busqueda); // Safari vacía el buscador
       window.scrollTo(0, posiciones[indice] || 0); // Safari la deja arriba
     });
   }
@@ -1934,7 +2001,7 @@
     prepararCarrito();
     prepararPago();
     pintarCarrito();
-    revisarTienda(avisos.concat(contacto.avisos), pedidos);
+    revisarTienda(N.revisarConfiguracion(window.KBAL_CONFIG).concat(contacto.avisos, avisos), pedidos);
 
     // Las posiciones las maneja la tienda: el navegador no sabe qué vista estaba abierta
     if ('scrollRestoration' in window.history) window.history.scrollRestoration = 'manual';

@@ -23,7 +23,8 @@
  */
 window.KBAL_CONFIG = {
 
-  // Nombre de tu tienda. Aparece en la tienda y en el correo de cada pedido.
+  // Nombre de tu tienda. Aparece en la tienda y en los mensajes de WhatsApp de
+  // tus clientes.
   nombreTienda: "Kbal",
 
   // Lema: la frase corta que acompaña al nombre en la portada de la tienda.

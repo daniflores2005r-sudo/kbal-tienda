@@ -198,7 +198,7 @@ prueba('la portada tiene anuncio, lema, garantías, cómo comprar y pie con el a
   await contiene(t.el('anuncio'), /Pagas al recibir/);
   const vista = t.el('vista-catalogo');
   await contiene(vista, 'Un lema escrito por el dueño');
-  await contiene(vista, 'Envío gratis a todo El Salvador y pagas cuando recibes tu pedido.');
+  await contiene(vista, 'Elige lo que te guste, dinos dónde entregarlo y paga cuando lo recibas.');
   await contiene(vista, /Envío gratis/);
   await contiene(vista, /Pago contra entrega/);
   await contiene(vista, /Compra sin registrarte/);
@@ -448,6 +448,60 @@ prueba('en la primera visita, tocar «Todos» o el logotipo no gasta un «atrás
   assert.match(t.pagina.url(), new RegExp(OTRA_PAGINA));
 });
 
+prueba('buscar y borrar varias veces gasta un solo «atrás»', async (t) => {
+  await t.pagina.goto(t.base + OTRA_PAGINA);
+  await t.abrir('');
+  for (const [termino, id] of [['yoga', 'mat'], ['lampara', 'lampara'], ['mouse', 'mouse']]) {
+    await t.buscar(termino);
+    await t.muestraProductos([producto(id)]);
+    await t.el('borrar-busqueda').click();
+    await t.muestraProductos(filtrar({}));
+  }
+  await t.pagina.goBack();
+  await t.rutaEs('#/');
+  await t.muestraProductos(filtrar({}));
+  await t.pagina.goBack();
+  assert.match(t.pagina.url(), new RegExp(OTRA_PAGINA));
+});
+
+[
+  ['el logotipo', 'yoga', ['mat'], (t) => t.pagina.locator('#marca').click()],
+  ['«Ver todos los productos»', 'zzzz', [], (t) => t.el('ver-todos').click()]
+].forEach(([caso, termino, ids, tocar]) => {
+  prueba('después de buscar, ' + caso + ' muestra toda la tienda y «atrás» vuelve a los resultados', async (t) => {
+    await t.abrir();
+    await t.buscar(termino);
+    await t.muestraProductos(ids.map(producto));
+    await tocar(t);
+    await t.muestraProductos(filtrar({}));
+    await t.rutaEs('#/');
+    await terminoEs(t, '');
+    await t.pagina.goBack();
+    await t.muestraProductos(ids.map(producto));
+    await terminoEs(t, termino);
+    await t.pagina.goBack();
+    await t.muestraProductos(filtrar({}));
+    await terminoEs(t, '');
+  });
+});
+
+prueba('tocar un enlace a donde ya está el cliente no borra lo que esa entrada del historial recuerda', async (t) => {
+  await t.abrir('#/categoria/oficina');
+  await t.muestraProductos(filtrar({ categoria: 'oficina' }));
+  const recuerdo = () => t.pagina.evaluate(() => history.state);
+  const antes = await recuerdo();
+  // Firefox le quitaría el recuerdo a la entrada: la tienda debe detener el enlace antes
+  const detenido = await t.el('categoria-oficina').evaluate((enlace) => {
+    let detuvo;
+    window.addEventListener('click', (evento) => { detuvo = evento.defaultPrevented; }, { once: true });
+    enlace.click();
+    return detuvo;
+  });
+  assert.equal(detenido, true);
+  assert.deepEqual(await recuerdo(), antes);
+  await t.muestraProductos(filtrar({ categoria: 'oficina' }));
+});
+
 prueba('si toca el carrito apenas termina de escribir, se abre y al cerrarlo la búsqueda sigue puesta', { reloj: true }, async (t) => {
   await t.abrir('#/categoria/oficina');
   await t.muestraProductos(filtrar({ categoria: 'oficina' }));
@@ -562,6 +616,19 @@ prueba('en Safari, volver desde otra página (de la memoria del navegador) deja 
     window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
   });
   await alturaEs(t, 1500);
+});
+
+prueba('en Safari, volver desde otra página conserva lo buscado, aunque el navegador vacíe el buscador', async (t) => {
+  await t.abrir();
+  await t.buscar('yoga');
+  await t.muestraProductos([producto('mat')]);
+  await t.pagina.evaluate(() => {
+    window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
+    document.getElementById('buscar').value = '';
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+  });
+  await terminoEs(t, 'yoga');
+  await t.muestraProductos([producto('mat')]);
 });
 
 // ------------------------------------------------------------------------------------------------

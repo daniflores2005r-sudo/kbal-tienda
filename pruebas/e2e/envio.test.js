@@ -592,7 +592,7 @@ prueba('si cierra la pestaña mientras se envía y abre la tienda en otra, se lo
 
 prueba('la duda sobre un pedido dura un día en el dispositivo', con(FORMSUBMIT, EXITO), async (t) => {
   const anotar = (horas) => t.pagina.evaluate((h) => localStorage.setItem('kbal.pedidoEnDuda.v1',
-    JSON.stringify({ numeros: 'KB-261225-ABCD', hora: Date.now() - h * 3600 * 1000 })), horas);
+    JSON.stringify({ numeros: ['KB-261225-ABCD'], hora: Date.now() - h * 3600 * 1000 })), horas);
   const aviso = t.aviso('No sabemos si tu último pedido llegó a la tienda');
   await t.abrir();
   await anotar(23);
@@ -605,6 +605,49 @@ prueba('la duda sobre un pedido dura un día en el dispositivo', con(FORMSUBMIT,
   await t.pedir();
   await t.muestraGracias();
   assert.equal('Reemplaza al pedido' in (await t.servicio.llegaron(1)).cuerpo, false);
+});
+
+[['quedó en duda', ABORTAR, DUDA], ['no llegó', ERROR_500, FALLO]].forEach(([caso, respuesta, titulo]) => {
+  prueba('un pedido que ' + caso + ' se olvida al día siguiente: el mismo carrito ya es otro pedido, con su número y su fecha', con(FORMSUBMIT, [respuesta, EXITO], { reloj: true }), async (t) => {
+    await t.pedir();
+    await muestraFallo(t, titulo);
+    const ayer = (await t.servicio.llegaron(1)).cuerpo;
+    await t.pagina.clock.fastForward(25 * 3600 * 1000); // la pestaña se quedó abierta
+    await t.confirmar();
+    await t.muestraGracias();
+    const hoy = (await t.servicio.llegaron(2)).cuerpo;
+    assert.notEqual(hoy.Pedido, ayer.Pedido);
+    assert.notEqual(hoy.Fecha.slice(0, 10), ayer.Fecha.slice(0, 10));
+    assert.ok(!('Reemplaza al pedido' in hoy));
+  });
+});
+
+prueba('el cliente sabe que el pedido nuevo reemplaza al que quizá llegó, antes de confirmarlo y al final', con(FORMSUBMIT, [ABORTAR, RETENER]), async (t) => {
+  const aviso = t.el('aviso-reemplazo');
+  await t.pedir();
+  await muestraFallo(t, DUDA);
+  const primero = (await t.servicio.llegaron(1)).cuerpo.Pedido;
+  await oculto(aviso); // el bloque de error ya lo explica
+  await sumarUnMouse(t);
+  await textoEs(aviso, 'Este pedido reemplaza al ' + primero + ', que quizá ya nos llegó. Te entregaremos solo el nuevo.');
+  const boton = t.el('confirmar-pedido');
+  assert.equal(await boton.getAttribute('aria-describedby'), await aviso.locator('p').getAttribute('id'), 'el lector de pantalla lo dice con el botón');
+  await t.confirmar();
+  await t.servicio.llegaron(2);
+  await oculto(aviso);
+  t.servicio.liberar(EXITO);
+  await t.muestraGracias();
+  await contiene(t.el('gracias-reemplazo'), 'Este pedido reemplaza al ' + primero + ': te entregaremos solo este.');
+  await t.el('seguir-comprando', t.el('vista-gracias')).click();
+  await t.agregar('crema');
+  await t.ir('#/pagar');
+  await t.llenarFormulario();
+  await oculto(aviso);
+  await t.confirmar();
+  await t.servicio.llegaron(3);
+  t.servicio.liberar(EXITO);
+  await t.muestraGracias();
+  await oculto(t.el('gracias-reemplazo'));
 });
 
 prueba('un pedido en duda y el carrito ya es otro: al recargar en el pago, un aviso lo recuerda', con(FORMSUBMIT, ABORTAR), async (t) => {
@@ -698,6 +741,7 @@ prueba('con dos pedidos en duda seguidos, el tercero reemplaza a los dos y la si
   await t.muestraGracias();
   await t.servicio.llegaron(4);
   const [a, b, c, d] = t.servicio.peticiones.map((p) => p.cuerpo);
+  await contiene(t.el('gracias-reemplazo'), 'Este pedido reemplaza al ' + a.Pedido + ' y al ' + b.Pedido + ':');
   assert.equal(b['Reemplaza al pedido'], a.Pedido);
   assert.equal(c['Reemplaza al pedido'], a.Pedido + ', ' + b.Pedido);
   assert.equal(d['Reemplaza al pedido'], a.Pedido + ', ' + b.Pedido);
@@ -709,6 +753,87 @@ prueba('con dos pedidos en duda seguidos, el tercero reemplaza a los dos y la si
   await t.confirmar();
   await t.muestraGracias();
   assert.ok(!('Reemplaza al pedido' in (await t.servicio.llegaron(5)).cuerpo));
+});
+
+// ------------------------------------------------------------------------------------ Varias pestañas a la vez
+/** Compra una crema y devuelve lo que recibe el dueño, que ya tenía n pedidos. */
+async function comprarCrema(t, n) {
+  await t.agregar('crema');
+  await t.ir('#/pagar');
+  await t.llenarFormulario();
+  await t.confirmar();
+  await t.muestraGracias();
+  return (await t.servicio.llegaron(n + 1)).cuerpo;
+}
+/** Como «Duplicar pestaña»: la copia empieza con lo que tenía guardado la original. */
+async function duplicar(t) {
+  const guardado = await t.pagina.evaluate(() => Object.assign({}, sessionStorage));
+  const copia = await t.otraPestana('configuracion.js');
+  await copia.pagina.evaluate((datos) => { Object.assign(sessionStorage, datos); }, guardado);
+  await copia.abrir(await t.hash());
+  return copia;
+}
+
+prueba('si dos pestañas confirman a la vez y solo una falla, la compra siguiente no reemplaza a la que sí se recibió', con(FORMSUBMIT, RETENER), async (t) => {
+  const otra = await t.otraPestana('#/pagar');
+  await otra.llenarFormulario();
+  await t.pedir();
+  await t.servicio.llegaron(1);
+  await otra.confirmar();
+  await t.servicio.llegaron(2);
+  t.servicio.liberar(EXITO);
+  await t.muestraGracias();
+  t.servicio.liberar(ERROR_500);
+  await visible(otra.el('vista-catalogo')); // la primera ya vació el carrito
+  t.servicio.responder(EXITO);
+  assert.ok(!('Reemplaza al pedido' in await comprarCrema(otra, 2)));
+});
+
+[
+  ['lo reintenta en una copia de la pestaña', async (t) => {
+    const copia = await duplicar(t);
+    await muestraFallo(copia, DUDA);
+    await copia.el('reintentar').click();
+    return copia;
+  }],
+  ['repite el pedido en otra pestaña', async (t) => {
+    const otra = await t.otraPestana('#/pagar');
+    await otra.llenarFormulario();
+    await otra.confirmar();
+    return otra;
+  }]
+].forEach(([caso, repetir]) => {
+  prueba('si un pedido queda en duda y el cliente ' + caso + ', al recibirse ya no hay dudas en ninguna', con(FORMSUBMIT, [ABORTAR, EXITO]), async (t) => {
+    await t.pedir();
+    await muestraFallo(t, DUDA);
+    await (await repetir(t)).muestraGracias();
+    await visible(t.el('vista-catalogo'));
+    await t.agregar('mouse');
+    await t.contadorEs(1);
+    await t.pagina.reload();
+    await t.contadorEs(1);
+    await oculto(t.aviso('No sabemos si tu último pedido llegó'));
+    assert.ok(!('Reemplaza al pedido' in await comprarCrema(t, 2)));
+  });
+});
+
+prueba('si una pestaña falló y otra quedó en duda, el pedido de la primera reemplaza al de la segunda y el cliente lo sabe', con(FORMSUBMIT, [ERROR_500, ABORTAR, EXITO]), async (t) => {
+  await t.pedir();
+  await muestraFallo(t, FALLO);
+  const otra = await t.otraPestana('#/pagar');
+  await otra.llenarFormulario();
+  await otra.confirmar();
+  await muestraFallo(otra, DUDA);
+  await oculto(t.el('error-envio')); // sus enlaces llevan un pedido que no menciona al otro
+  await contiene(t.el('aviso-reemplazo'), 'Este pedido reemplaza al KB-');
+  await t.confirmar();
+  await t.muestraGracias();
+  await t.servicio.llegaron(3);
+  const [primero, enDuda, ultimo] = t.servicio.peticiones.map((p) => p.cuerpo);
+  assert.equal(ultimo['Reemplaza al pedido'], enDuda.Pedido);
+  assert.notEqual(ultimo.Pedido, primero.Pedido, 'dice otra cosa: lleva otro número');
+  await contiene(t.el('gracias-reemplazo'), enDuda.Pedido);
+  await oculto(otra.el('aviso-reemplazo'));
 });
 
 prueba('lo que el cliente agrega mientras se envía el pedido se queda en el carrito', con(FORMSUBMIT, RETENER), async (t) => {

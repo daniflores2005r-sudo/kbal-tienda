@@ -87,6 +87,8 @@ prueba('una dirección que no existe muestra la página 404 con un enlace a la p
     const destinos = await t.pagina.locator('a[href]').evaluateAll((a) => a.map((e) => e.href.replace(/(index\.html)?(#\/?)?$/, '')));
     assert.ok(destinos.includes(portada), direccion + ' → ' + destinos);
   }
+  await textoEs(t.pagina.locator('header'), 'Kbal');
+  assert.equal(fs.readFileSync(path.join(RAIZ, '404.html'), 'utf8').match(/Kbal/g).length, 2, 'el dueño cambia el nombre en dos lugares: título y cabecera');
 });
 
 // Al abrir el archivo sin servidor, Chromium se queja de la precarga de la fuente aunque después la usa: no afecta a la tienda.
@@ -339,11 +341,12 @@ const CON_ERRORES = {
     { id: 'oferta-menor', nombre: 'Oferta menor', categoria: 'hogar', precio: 5, precioAnterior: 4 },
     { id: 'oferta-texto', nombre: 'Oferta con coma', categoria: 'hogar', precio: 5, precioAnterior: '11,99' },
     { id: 'sin-valores', nombre: 'Sin valores', categoria: 'hogar', precio: 5, opciones: 'Talla' },
-    { id: 'quizas', nombre: 'Quizás', categoria: 'hogar', precio: 5, disponible: 'quizás' }
+    { id: 'quizas', nombre: 'Quizás', categoria: 'hogar', precio: 5, disponible: 'quizás' },
+    { id: 'mal-dato', nombre: 'Mal dato', categoria: 'hogar', precio: 5, disponble: false }
   ]
 };
 const ERRORES = [/con-coma.*precio/, /con-dolar.*precio/, /Gorra Negra.*id/, /con-tilde.*tecnología/, /una.*repetido/, /oferta-menor.*precioAnterior/,
-  /oferta-texto.*precioAnterior/, /sin-valores.*opciones/, /quizas.*disponible/, /[Cc]ategoría.*id o el nombre/];
+  /oferta-texto.*precioAnterior/, /sin-valores.*opciones/, /quizas.*disponible/, /mal-dato.*"disponble"/, /[Cc]ategoría.*id o el nombre/];
 
 /** La sección «Revisa N detalles de tu tienda» tiene un renglón por cada expresión y ninguno más. */
 async function revisionDice(t, esperados) {
@@ -357,8 +360,27 @@ async function revisionDice(t, esperados) {
 prueba('en demostración el dueño ve en la página qué productos escribió mal y qué corregir', { catalogo: CON_ERRORES }, async (t) => {
   await t.abrir();
   await revisionDice(t, ERRORES);
-  await contiene(t.el('revision'), '5 productos en 7 categorías. Los pedidos todavía no se envían.');
-  assert.deepEqual((await t.idsVisibles()).sort(), ['oferta-menor', 'oferta-texto', 'quizas', 'sin-valores', 'una']);
+  await contiene(t.el('revision'), '6 productos en 7 categorías. Los pedidos todavía no se envían.');
+  assert.deepEqual((await t.idsVisibles()).sort(), ['mal-dato', 'oferta-menor', 'oferta-texto', 'quizas', 'sin-valores', 'una']);
+});
+
+prueba('con ?revisar el dueño sabe qué dato escribió con otro nombre en configuracion.js', {
+  config: { nombretienda: 'Mi tienda', pedidos: Object.assign({ Correo: 'yo@tienda.com' }, FORMSUBMIT), contacto: { whatsap: '71234567' }, maximoPorProducto: 'muchos' }
+}, async (t) => {
+  await t.abrir('?revisar');
+  await revisionDice(t, [/configuracion\.js.*"nombretienda"/, /configuracion\.js.*"Correo"/, /configuracion\.js.*"whatsap"/, /configuracion\.js: maximoPorProducto.*número/]);
+});
+
+prueba('un producto puede llevar cualquier nombre corto, hasta «constructor»', {
+  catalogo: PRODUCTOS.concat({ id: 'constructor', nombre: 'Juego de construcción', categoria: 'hogar', precio: 5, imagen: SVG }), carrito: CARRITO
+}, async (t) => {
+  await t.abrir();
+  await t.contadorEs(3);
+  await t.agregar('constructor');
+  await t.contadorEs(4);
+  await t.pagina.reload();
+  await t.contadorEs(4);
+  assert.equal(await t.fichas.count(), PRODUCTOS.length + 1);
 });
 
 prueba('en demostración, con todo bien escrito, no sale la revisión', async (t) => {
@@ -567,10 +589,27 @@ prueba('con el almacenamiento lleno la tienda sigue funcionando', async (t) => {
   assert.equal(await t.lineas.count(), 2);
 });
 
-prueba('en un navegador sin showModal las ventanas abren y cierran con ✕', { carrito: CARRITO }, async (t) => {
+// Los iPhone sin actualizar desde principios de 2021 no conocen showModal() ni estas propiedades de CSS
+const CSS_NUEVO = /(^|[;{\s])(?:inset|(?:margin|padding)-(?:inline|block))\s*:[^;}]*;?/g;
+
+prueba('la hoja de estilos coloca todo con propiedades que los celulares viejos entienden', async (t) => {
+  await t.abrir();
+  const css = fs.readFileSync(path.join(RAIZ, 'recursos', 'estilos.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.deepEqual(css.match(CSS_NUEVO) || [], []);
+});
+
+prueba('en un navegador viejo, sin showModal, las ventanas abren dentro de la pantalla y cierran con ✕', { carrito: CARRITO }, async (t) => {
   await t.contexto.addInitScript(() => { delete HTMLDialogElement.prototype.showModal; });
+  await t.contexto.route(/\/recursos\/estilos\.css/, (r) => r.fulfill({
+    contentType: 'text/css', body: fs.readFileSync(path.join(RAIZ, 'recursos', 'estilos.css'), 'utf8').replace(CSS_NUEVO, '$1')
+  }));
+  const dentro = (ventana) => hasta(async () => assert.deepEqual(await ventana.evaluate((v) => {
+    const c = v.getBoundingClientRect();
+    return [c.left >= 0, c.top >= 0, c.right <= window.innerWidth, c.bottom <= window.innerHeight, c.height > 200];
+  }), [true, true, true, true, true]));
   await t.abrir();
   await t.abrirProducto('lampara');
+  await dentro(t.ventana);
   await textoEs(t.enVentana('producto-nombre'), producto('lampara').nombre);
   assert.ok(await t.enVentana('producto-agregar').evaluate((b) => {
     const c = b.getBoundingClientRect();
@@ -580,6 +619,7 @@ prueba('en un navegador sin showModal las ventanas abren y cierran con ✕', { c
   await oculto(t.ventana);
   await t.rutaEs('#/');
   await t.abrirCarrito();
+  await dentro(t.panel);
   await t.enPanel('carrito-cerrar').click();
   await oculto(t.panel);
 });

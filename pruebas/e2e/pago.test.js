@@ -176,6 +176,31 @@ prueba('los enlaces del resumen de errores llevan a su campo sin salir del formu
   assert.equal(await t.campo('nombre').inputValue(), CLIENTE.nombre);
 });
 
+prueba('al señalar un error se ven la etiqueta, el campo y su mensaje, arriba del teclado del celular', Object.assign({ pantalla: { width: 390, height: 664 } }, CON_CARRITO), async (t) => {
+  const seVeEntero = async (id, caso) => hasta(async () => {
+    const [arriba, abajo, mitad] = await t.campo(id).evaluate((campo) => {
+      const etiqueta = document.querySelector('label[for="' + campo.id + '"]').getBoundingClientRect();
+      const mensaje = document.getElementById('error-' + campo.id).getBoundingClientRect();
+      return [etiqueta.top - document.getElementById('cabecera-barra').getBoundingClientRect().bottom, mensaje.bottom, window.innerHeight * 0.55];
+    });
+    assert.ok(arriba >= 0, caso + ': la etiqueta queda ' + Math.round(-arriba) + ' px bajo la cabecera');
+    assert.ok(abajo <= mitad, caso + ': el mensaje termina a ' + Math.round(abajo) + ' px, donde está el teclado');
+  });
+  await t.abrir('#/pagar');
+  for (const id of ['telefono', 'ciudad', 'referencia']) {
+    await t.llenarFormulario({ [id]: '' });
+    if (id === 'ciudad') await t.campo('departamento').selectOption({ label: 'Santa Ana' }); // al cambiarlo, la ciudad se vacía
+    await t.pagina.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await t.confirmar();
+    await conError(t, id);
+    await enfocado(t.campo(id));
+    await seVeEntero(id, id + ' al confirmar');
+    await t.pagina.evaluate(() => window.scrollTo(0, 0));
+    await t.el('resumen-errores').locator('a').click(); // el campo ya tenía el foco
+    await seVeEntero(id, id + ' desde la lista de errores');
+  }
+});
+
 prueba('al corregir los errores, el lector de pantalla oye cuántos faltan y no la lista entera otra vez', CON_CARRITO, async (t) => {
   const voz = t.pagina.locator('#voz');
   await t.abrir('#/pagar');

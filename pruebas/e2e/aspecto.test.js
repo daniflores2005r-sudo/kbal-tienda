@@ -3,7 +3,7 @@
 const { setTimeout: esperar } = require('node:timers/promises');
 const {
   assert, prueba, hasta, texto, visible, oculto, textoEs, contiene, tieneFoco,
-  PRODUCTOS, CATEGORIAS, REAL, SVG, CARRITO, FORMSUBMIT, EXITO, MOVIL, ESCRITORIO
+  PRODUCTOS, CATEGORIAS, REAL, SVG, CARRITO, FORMSUBMIT, EXITO, ERROR_500, MOVIL, ESCRITORIO
 } = require('./ayudantes.js');
 
 const LAPTOP = { width: 1366, height: 768 };
@@ -91,7 +91,7 @@ prueba('un producto agotado solo se anuncia como «Agotado», sin la oferta que 
 });
 
 // ------------------------------------------------------------------------------ Textos completos
-['Tienda Kbal', 'Kbal El Salvador', 'Variedades Kbal'].forEach((nombre) => {
+['La Moda', 'KbalShop', 'Tienda Kbal', 'Kbal El Salvador', 'Variedades Kbal'].forEach((nombre) => {
   prueba('el nombre de tienda «' + nombre + '» sale completo en la cabecera', { config: { nombreTienda: nombre } }, async (t) => {
     await t.abrir();
     const marca = t.pagina.locator('#marca [data-nombre-tienda]');
@@ -198,6 +198,18 @@ prueba('una tienda todavía sin productos lo dice y no ofrece ver los demás', {
     assert.ok(await aLaVista(editar), '«Editar carrito» queda al alcance');
     assert.ok(await aLaVista(total));
   });
+});
+
+prueba('una sombra sobre el total dice que el resumen tiene más productos, solo si no caben todos', {
+  catalogo: 'real', carrito: variosProductos(4), pantalla: LAPTOP
+}, async (t) => {
+  const sombraEs = (hay, mensaje) => hasta(async () => assert.equal(
+    await t.el('resumen-pedido').locator('.totales').evaluate((e) => getComputedStyle(e).boxShadow !== 'none'), hay, mensaje));
+  await t.abrir('#/pagar');
+  await visible(t.el('resumen-total'));
+  await sombraEs(false, 'caben los cuatro');
+  await tamano(t, 1366, 560);
+  await sombraEs(true, 'en una pantalla baja no caben');
 });
 
 prueba('la confirmación de un pedido grande no deja un hueco antes de «Datos de entrega»', {
@@ -374,6 +386,51 @@ prueba('los avisos de tienda dañada y de pedido no enviado tampoco se deslizan 
   await t.abrir('?a=1');
   await visible(t.el('catalogo-error'));
   assert.equal(await sobra(), 0, 'tienda dañada');
+});
+
+prueba('en un celular angosto el texto de un aviso largo no queda en una columna, y su enlace va debajo', { carrito: CARRITO }, async (t) => {
+  await t.contexto.addInitScript(() => localStorage.setItem('kbal.pedidoEnDuda.v1', JSON.stringify({ numeros: ['KB-261226-ABCD'], hora: Date.now() - 60000 })));
+  await tamano(t, 320, 568);
+  await t.abrir();
+  const aviso = t.aviso('No sabemos si tu último pedido llegó a la tienda');
+  await visible(aviso);
+  const texto = await caja(aviso.locator('.aviso__texto'));
+  const enlace = await caja(aviso.getByText('Revisar pedido'));
+  assert.ok(texto.ancho >= 200, 'el texto mide ' + texto.ancho + ' px');
+  assert.ok(enlace.arriba >= texto.abajo - 1, 'el enlace queda debajo');
+});
+
+prueba('los enlaces de los avisos se pueden tocar con el dedo sin tocar el de al lado', {
+  config: { pedidos: { proveedor: 'web3forms', web3formsClave: 'clave-de-prueba-123' }, contacto: { instagram: '@kbal', facebook: 'kbal', tiktok: '@kbal' } },
+  carrito: CARRITO, respuestas: ERROR_500
+}, async (t) => {
+  /** Altura en la que un toque en el centro del enlace cae en ese enlace. */
+  const seTocan = async (enlaces, cuantos, donde) => {
+    const altos = await enlaces.evaluateAll((lista) => lista.map((e) => {
+      e.scrollIntoView({ block: 'center', behavior: 'instant' });
+      const c = e.getClientRects()[0];
+      const x = c.left + c.width / 2;
+      const es = (y) => { const tocado = document.elementFromPoint(x, y); return Boolean(tocado) && e.contains(tocado); };
+      let arriba = c.top + c.height / 2;
+      let abajo = arriba;
+      while (es(arriba - 1)) arriba -= 1;
+      while (es(abajo + 1)) abajo += 1;
+      return Math.round(abajo - arriba);
+    }));
+    assert.equal(altos.length, cuantos, donde);
+    altos.forEach((alto) => assert.ok(alto >= 28, donde + ': se tocan ' + altos + ' px de alto'));
+  };
+  await t.abrir('#/pagar');
+  await t.confirmar();
+  await seTocan(t.el('resumen-errores').locator('a'), 8, 'lista de errores');
+  await t.llenarFormulario();
+  await t.confirmar();
+  await visible(t.el('error-envio'));
+  await seTocan(t.el('error-envio-redes').locator('a'), 3, 'redes');
+  await t.contexto.route((url) => url.pathname.endsWith('/productos.js'), (r) => r.fulfill({ contentType: 'text/javascript', body: '' }));
+  await t.abrir('?a=1');
+  await visible(t.el('catalogo-error'));
+  await seTocan(t.el('catalogo-error').locator('a'), 1, 'tienda dañada');
 });
 
 // ------------------------------------------------------------------------------ Foco y contraste alto

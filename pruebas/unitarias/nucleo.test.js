@@ -8,7 +8,7 @@
  * no cambiar la prueba.
  *
  * Cómo ejecutarlas (Node 18 o superior; no hay que instalar nada):
- *     node --test pruebas/unitarias/
+ *     node --test pruebas/unitarias/nucleo.test.js
  */
 
 const { describe, it, before } = require('node:test');
@@ -161,6 +161,7 @@ const FUNCIONES = [
   'fechaElSalvador', 'formatearFecha', 'generarNumeroPedido', 'crearPedido',
   'textoProductos', 'asuntoPedido', 'textoPedido',
   'revisarPedidos', 'construirEnvio', 'pedidosConfigurados', 'interpretarRespuesta', 'enlaceWhatsApp', 'enlaceCorreo',
+  'revisarConfiguracion',
   'revisarContacto',
 ];
 
@@ -4664,10 +4665,53 @@ describe('7. Envío del pedido por correo (proveedores)', () => {
 });
 
 // ===========================================================================
-// 8. Contacto de la tienda
+// 8. Datos de la tienda
 // ===========================================================================
 
-describe('8. Contacto de la tienda', () => {
+describe('8. Datos de la tienda', () => {
+  describe('revisarConfiguracion', () => {
+    const COMPLETA = {
+      nombreTienda: 'Kbal', lema: 'Todo a tu puerta', prefijoPedido: 'KB', maximoPorProducto: 20,
+      pedidos: { proveedor: 'formsubmit', correo: '', web3formsClave: '', urlPersonalizada: '' },
+      contacto: { whatsapp: '', instagram: '', facebook: '', tiktok: '' },
+    };
+
+    for (const config of [COMPLETA, {}, { pedidos: {}, contacto: null }, { maximoPorProducto: 1 }, { maximoPorProducto: '12' }, { maximoPorProducto: '' }]) {
+      it(`${mostrar(config)} → ningún aviso`, () => igual(N.revisarConfiguracion(config), []));
+    }
+
+    for (const [nombre, config] of [
+      ['nombretienda', { nombretienda: 'Mi tienda' }],
+      ['Lema', Object.assign({}, COMPLETA, { Lema: 'Hola' })],
+      ['Correo', { pedidos: { Correo: 'yo@tienda.com' } }],
+      ['whatsap', { contacto: { whatsap: '71234567' } }],
+    ]) {
+      it(`un dato con otro nombre (${nombre}) → un aviso que lo nombra`, () => {
+        const avisos = N.revisarConfiguracion(config);
+        assert.equal(avisos.length, 1, mostrar(avisos));
+        comprobarMensaje(avisos[0], 'aviso');
+        assert.ok(avisos[0].includes('configuracion.js') && avisos[0].includes(`"${nombre}"`), avisos[0]);
+      });
+    }
+
+    for (const maximoPorProducto of [0, -3, 'muchos', '0', false, {}]) {
+      it(`maximoPorProducto: ${mostrar(maximoPorProducto)} → un aviso que dice cuánto vale mientras tanto`, () => {
+        const avisos = N.revisarConfiguracion({ maximoPorProducto });
+        assert.equal(avisos.length, 1, mostrar(avisos));
+        assert.ok(avisos[0].includes('maximoPorProducto') && avisos[0].includes('20'), avisos[0]);
+      });
+    }
+
+    it('nunca lanza y no modifica lo que recibe', () => {
+      for (const valor of BASURA) {
+        for (const config of [valor, { pedidos: valor, contacto: valor, maximoPorProducto: valor, nombreTienda: valor }]) {
+          assert.ok(Array.isArray(sinLanzar('revisarConfiguracion', [config])));
+        }
+      }
+      comprobarQueNoMuta('revisarConfiguracion', () => [Object.assign({ Lema: 'Hola' }, COMPLETA)]);
+    });
+  });
+
   describe('revisarContacto', () => {
     const VACIO = { whatsapp: '', instagram: '', facebook: '', tiktok: '', avisos: [] };
 
