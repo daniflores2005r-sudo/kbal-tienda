@@ -1,7 +1,7 @@
 'use strict';
 /* Envío del pedido: lo que recibe el dueño, confirmación, fallos, reintentos y modo demostración. */
 const {
-  N, assert, prueba, hasta, limpio, visible, oculto, texto, textoEs, contiene, enfocado, PRUEBA, SVG,
+  N, assert, prueba, hasta, limpio, visible, oculto, texto, textoEs, contiene, enfocado, comoScript, PRUEBA, PRODUCTOS, CATEGORIAS, SVG,
   CORREO_TIENDA, URL_PROPIA, WEB3FORMS, FORMSUBMIT, PERSONALIZADO, CLIENTE, CLIENTE_NORMALIZADO, CAMPOS, CARRITO,
   EXITO, EXITO_FORMSUBMIT, ACTIVACION, ERROR_500, NO_JSON, ABORTAR, SIN_CONSULTA, RETENER, ESCRITORIO
 } = require('./ayudantes.js');
@@ -146,6 +146,25 @@ prueba('sin indicaciones y con un solo producto, el pedido llega bien igual', {
   assert.equal(cuerpo.Nombre, 'Ana María');
   assert.equal(cuerpo.Productos, '1 × Mouse ergonómico — $12.99');
   assert.match(cuerpo.Pedido, /^TIENDA-\d{6}-.{4}$/);
+});
+
+prueba('el código del proveedor le llega al dueño con cada producto y el cliente no lo ve en la tienda', {
+  config: { pedidos: WEB3FORMS }, respuestas: EXITO,
+  catalogo: PRODUCTOS.map((p) => (p.id === 'camiseta' ? Object.assign({}, p, { codigo: 'ID-7K2QX' }) : p)), carrito: CARRITO
+}, async (t) => {
+  const noSeVe = async (donde) => assert.doesNotMatch(await t.pagina.locator('body').evaluate((e) => e.innerText), /7K2QX/, donde);
+  await t.abrir();
+  await noSeVe('catálogo');
+  await t.abrirProducto('camiseta');
+  await noSeVe('ventana del producto');
+  await t.ir('#/carrito');
+  await visible(t.enPanel('carrito-total'));
+  await noSeVe('carrito');
+  await t.pedir();
+  await t.muestraGracias();
+  await noSeVe('confirmación');
+  const cuerpo = (await t.servicio.llegaron(1)).cuerpo;
+  assert.equal(cuerpo.Productos, '• 2 × Camiseta básica de algodón (Talla: M · Color: Negro) [ID-7K2QX] — $19.98\n• 1 × Mouse ergonómico — $12.99');
 });
 
 prueba('compra completa desde el catálogo: elegir, carrito, formulario y confirmación', { config: { pedidos: WEB3FORMS }, respuestas: EXITO }, async (t) => {
@@ -716,6 +735,22 @@ prueba('un pedido que quizá llegó sigue en duda aunque el reintento falle con 
     await t.muestraGracias();
     await oculto(t.aviso('No sabemos si tu último pedido llegó'));
   });
+});
+
+prueba('si el dueño le pone el código a un producto mientras hay un pedido en duda, el pedido sigue siendo el mismo', con(WEB3FORMS, [ABORTAR, EXITO]), async (t) => {
+  await t.pedir();
+  await muestraFallo(t, DUDA);
+  const numero = (await t.servicio.llegaron(1)).cuerpo.Pedido;
+  await t.contexto.route((url) => url.pathname.endsWith('/productos.js'), (r) => r.fulfill({ contentType: 'text/javascript', body: comoScript({
+    KBAL_CATEGORIAS: CATEGORIAS, KBAL_PRODUCTOS: PRODUCTOS.map((p) => Object.assign({}, p, { codigo: 'ID-7K2QX' }))
+  }) }));
+  await t.pagina.reload();
+  await muestraFallo(t, DUDA);
+  await t.el('reintentar').click();
+  await t.muestraGracias();
+  const { cuerpo } = await t.servicio.llegaron(2);
+  assert.equal(cuerpo.Pedido, numero);
+  assert.equal(cuerpo['Reemplaza al pedido'], undefined);
 });
 
 prueba('si cierra la pestaña mientras se envía y abre la tienda en otra, se lo dice y el pedido nuevo reemplaza al anterior', con(WEB3FORMS, [RETENER, EXITO], { reloj: true }), async (t) => {

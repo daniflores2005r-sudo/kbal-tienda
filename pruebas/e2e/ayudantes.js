@@ -35,6 +35,8 @@ const CONFIG_REAL = leerDatos('configuracion.js').KBAL_CONFIG;
 const DEPARTAMENTOS = leerDatos('recursos/departamentos.js').KBAL_DEPARTAMENTOS;
 const datosProductos = leerDatos('productos.js');
 const REAL = N.prepararCatalogo(datosProductos.KBAL_PRODUCTOS, datosProductos.KBAL_CATEGORIAS);
+// Las categorías que ve el cliente: las que tienen algún producto
+const VISIBLES = REAL.categorias.filter((c) => REAL.productos.some((p) => p.categoria === c.id));
 
 // ------------------------------------------------------------------------------------------------
 //  Catálogo fijo de prueba: así las pruebas del carrito y del pedido no dependen de lo que venda el dueño
@@ -624,8 +626,8 @@ async function dobleToque(t, [x, y], cambia) {
 
 module.exports = {
   N, assert, prueba, hasta, limpio, visible, oculto, texto, textoEs, contiene, tieneFoco, enfocado,
-  RAIZ, CONFIG_REAL, DEPARTAMENTOS, REAL, PRUEBA, PRODUCTOS, CATEGORIAS, SVG, producto,
-  configuracion, CORREO_TIENDA, URL_PROPIA, SIN_PEDIDOS, WEB3FORMS, FORMSUBMIT, PERSONALIZADO,
+  RAIZ, CONFIG_REAL, DEPARTAMENTOS, REAL, VISIBLES, PRUEBA, PRODUCTOS, CATEGORIAS, SVG, producto,
+  configuracion, comoScript, CORREO_TIENDA, URL_PROPIA, SIN_PEDIDOS, WEB3FORMS, FORMSUBMIT, PERSONALIZADO,
   CLIENTE, CLIENTE_NORMALIZADO, CAMPOS, OBLIGATORIOS, CARRITO,
   EXITO, EXITO_FORMSUBMIT, ACTIVACION, ERROR_500, NO_JSON, ABORTAR, SIN_CONSULTA, RETENER, MOVIL, ESCRITORIO,
   QUIETO, CELULARES, centro, dobleToque

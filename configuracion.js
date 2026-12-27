@@ -17,8 +17,9 @@
  *    - Las líneas que empiezan con // son explicaciones: la tienda no las lee.
  *    - Lo que no uses, déjalo vacío, así: ""
  *    - No escribas contraseñas aquí: lo que pongas en este archivo es público.
- *    - Guarda el archivo, espera unos minutos y abre tu tienda con /?revisar al
- *      final de la dirección: te dice si algo quedó mal escrito.
+ *    - Guarda el archivo y publica el cambio (el README dice cómo). Luego abre tu
+ *      tienda con /?revisar al final de la dirección: te dice si algo quedó mal
+ *      escrito.
  * ============================================================================
  */
 window.KBAL_CONFIG = {

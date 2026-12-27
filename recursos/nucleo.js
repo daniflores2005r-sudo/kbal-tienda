@@ -189,7 +189,7 @@
   // ════════════════════════════════════════════════════════════════════════
 
   const ID_VALIDO = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-  const DATOS_PRODUCTO = ['id', 'nombre', 'categoria', 'precio', 'precioAnterior', 'descripcion', 'detalles', 'imagen',
+  const DATOS_PRODUCTO = ['id', 'codigo', 'nombre', 'categoria', 'precio', 'precioAnterior', 'descripcion', 'detalles', 'imagen',
     'etiqueta', 'opciones', 'destacado', 'disponible'];
 
   // Sí o no escrito por el dueño: true, false, "sí", "no"… Cualquier otra cosa → "respaldo".
@@ -321,6 +321,13 @@
     return imagen;
   }
 
+  // El código con que el proveedor conoce el producto pasa de aquí al carrito y al pedido, solo si el dueño lo escribió.
+  function conCodigo(datos, origen) {
+    const codigo = limpiarTexto(leer(origen, 'codigo'));
+    if (codigo !== '') { datos.codigo = codigo; }
+    return datos;
+  }
+
   // Valida un producto crudo: devuelve su forma normalizada, o null (y deja un aviso).
   function prepararProducto(crudo, indice, nombresCategoria, vistos, avisos) {
     const escrita = limpiarTexto(leer(crudo, 'nombre'), 40);
@@ -385,7 +392,7 @@
     const etiqueta = limpiarTexto(leer(crudo, 'etiqueta'));
     const opciones = prepararOpciones(leer(crudo, 'opciones'), quien, avisos);
     const valores = opciones.map(function (grupo) { return grupo.nombre + ' ' + grupo.valores.join(' '); });
-    return {
+    return conCodigo({
       id: id,
       nombre: nombre,
       categoria: categoria,
@@ -403,7 +410,7 @@
       orden: indice,
       busqueda: normalizarTexto([nombre, descripcion, etiqueta, categoriaNombre].concat(detalles, valores).join(' '))
         .replace(COMA_DE_MILES, '$1')
-    };
+    }, crudo);
   }
 
   // Productos válidos, en el orden en que se escribieron.
@@ -763,7 +770,7 @@
     const cantidad = cantidadEntera(leer(linea, 'cantidad'));
     if (!Number.isFinite(precio) || precio < 0 || cantidad === 0) { return null; }
     const opciones = copiar(leer(linea, 'opciones'));
-    return {
+    return conCodigo({
       clave: claveLinea(id, opciones),
       id: id,
       nombre: aTexto(leer(producto, 'nombre')),
@@ -773,7 +780,7 @@
       cantidad: cantidad,
       precioUnitario: precio,
       subtotal: precio * cantidad
-    };
+    }, producto);
   }
 
   /**
@@ -991,14 +998,14 @@
       tienda: aTexto(leer(parametros, 'nombreTienda')) || 'Kbal',
       cliente: copiarCliente(leer(parametros, 'cliente')),
       lineas: resumen.lineas.map(function (linea) {
-        return {
+        return conCodigo({
           id: linea.id,
           nombre: linea.nombre,
           opcionesTexto: linea.opcionesTexto,
           cantidad: linea.cantidad,
           precioUnitario: linea.precioUnitario,
           subtotal: linea.subtotal
-        };
+        }, linea);
       }),
       unidades: resumen.unidades,
       subtotal: resumen.subtotal,
@@ -1021,12 +1028,15 @@
   /**
    * Los productos del pedido como texto, uno por renglón:
    * '2 × Camiseta básica de algodón (Talla: M · Color: Negro) — $19.98'
+   * Si el producto tiene el código del proveedor, va entre corchetes: '1 × Afilador de cuchillos [ID-910UC] — $9.75'
    */
   function textoProductos(pedido) {
     return lineasDe(pedido).map(function (linea) {
       const opciones = aTexto(leer(linea, 'opcionesTexto'));
+      const codigo = aTexto(leer(linea, 'codigo'));
       return aTexto(leer(linea, 'cantidad')) + SIGNO_POR + aTexto(leer(linea, 'nombre')) +
         (opciones === '' ? '' : ' (' + opciones + ')') +
+        (codigo === '' ? '' : ' [' + codigo + ']') +
         ' ' + RAYA + ' ' + formatearPrecio(leer(linea, 'subtotal'));
     }).join('\n');
   }

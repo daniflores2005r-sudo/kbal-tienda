@@ -311,7 +311,7 @@ prueba('la ventana del producto se abre centrada y cabe en la pantalla, con el b
 
 prueba('al entrar por el enlace de un producto la ventana queda centrada aunque las letras lleguen después', { catalogo: 'real', pantalla: ESCRITORIO }, async (t) => {
   await t.contexto.route(/\.woff2/, async (r) => { await esperar(400); await r.fallback(); });
-  const p = REAL.productos.find((x) => x.disponible && x.opciones.length > 1);
+  const p = REAL.productos.filter((x) => x.disponible).reduce((a, x) => (x.opciones.length > a.opciones.length ? x : a));
   await t.abrir('#/producto/' + p.id);
   await visible(t.ventana);
   await t.pagina.evaluate(() => document.fonts.ready);
@@ -323,8 +323,12 @@ prueba('al entrar por el enlace de un producto la ventana queda centrada aunque 
 
 // Con menos movimiento ninguna transición debe retrasar la medida
 prueba('al pasar de un producto a otro sin cerrar la ventana sigue centrada, y no cambia de tamaño cuando llega una foto vertical', {
-  catalogo: REAL.productos.map((p) => Object.assign({}, p, { precio: p.precio / 100, precioAnterior: undefined }))
-    .concat({ id: 'foto', nombre: 'Cuadro alto', categoria: 'hogar', precio: 5, imagen: 'imagenes/productos/foto.jpg' }),
+  catalogo: [
+    { id: 'foto', nombre: 'Cuadro alto', categoria: 'hogar', precio: 5, imagen: 'imagenes/productos/foto.jpg' },
+    { id: 'completo', nombre: 'Camiseta con todos sus datos', categoria: 'ropa-accesorios', precio: 9.99, imagen: SVG,
+      descripcion: 'Suave y fresca para todos los días. '.repeat(4), detalles: ['100 % algodón', 'Cuello redondo', 'Se lava en frío'],
+      opciones: [{ nombre: 'Talla', valores: ['S', 'M', 'L', 'XL'] }, { nombre: 'Color', valores: ['Blanco', 'Negro', 'Gris'] }] }
+  ],
   pantalla: ESCRITORIO, contexto: { reducedMotion: 'reduce' }
 }, async (t) => {
   let llegar;
@@ -338,7 +342,6 @@ prueba('al pasar de un producto a otro sin cerrar la ventana sigue centrada, y n
     cerca(v.arriba, ESCRITORIO.viewport.height - v.abajo, 2, donde);
     return v;
   };
-  const conMasOpciones = REAL.productos.reduce((a, p) => (p.opciones.length > a.opciones.length ? p : a));
   await t.abrir('#/producto/foto');
   await visible(t.ventana);
   await t.pagina.evaluate(() => document.fonts.ready);
@@ -346,9 +349,9 @@ prueba('al pasar de un producto a otro sin cerrar la ventana sigue centrada, y n
   llegar();
   await hasta(async () => assert.equal(await t.ventana.locator('img').evaluate((i) => i.naturalHeight), 1200));
   assert.deepEqual(await centrada('con la foto'), antes);
-  await t.ir('#/producto/' + conMasOpciones.id);
-  await textoEs(t.enVentana('producto-nombre'), conMasOpciones.nombre);
-  assert.ok((await centrada(conMasOpciones.id)).alto > antes.alto + 40, 'la segunda ventana es más alta');
+  await t.ir('#/producto/completo');
+  await textoEs(t.enVentana('producto-nombre'), 'Camiseta con todos sus datos');
+  assert.ok((await centrada('completo')).alto > antes.alto + 40, 'la segunda ventana es más alta');
 });
 
 // ------------------------------------------------------------------------------ Sin desplazamiento lateral

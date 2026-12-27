@@ -2,7 +2,7 @@
 /* Catálogo: productos, categorías, orden, búsqueda y contenido fijo de la portada. */
 const {
   N, assert, prueba, hasta, limpio, visible, oculto, texto, textoEs, contiene, tieneFoco, enfocado,
-  REAL, PRUEBA, PRODUCTOS, CATEGORIAS, WEB3FORMS, ESCRITORIO, producto
+  REAL, VISIBLES, PRUEBA, PRODUCTOS, CATEGORIAS, WEB3FORMS, ESCRITORIO, producto
 } = require('./ayudantes.js');
 
 const plural = (n) => n + (n === 1 ? ' producto' : ' productos');
@@ -62,14 +62,14 @@ prueba('las categorías aparecen en orden, con «Todos» al principio y activo',
   await t.abrir();
   const fichas = await t.el('categorias').locator('[data-prueba^="categoria-"]').evaluateAll(
     (lista) => lista.map((e) => [e.getAttribute('data-prueba'), e.textContent.replace(/\s+/g, ' ').trim()]));
-  assert.deepEqual(fichas.map((f) => f[0]), ['categoria-todos'].concat(REAL.categorias.map((c) => 'categoria-' + c.id)));
-  fichas.forEach((f, i) => assert.ok(f[1].includes(i ? REAL.categorias[i - 1].nombre : 'Todos'), f.join(': ')));
+  assert.deepEqual(fichas.map((f) => f[0]), ['categoria-todos'].concat(VISIBLES.map((c) => 'categoria-' + c.id)));
+  fichas.forEach((f, i) => assert.ok(f[1].includes(i ? VISIBLES[i - 1].nombre : 'Todos'), f.join(': ')));
   await t.categoriaActiva('todos');
 });
 
 prueba('cada categoría filtra sus productos, cambia la ruta, el título y el contador', { catalogo: 'real' }, async (t) => {
   await t.abrir();
-  for (const c of REAL.categorias) {
+  for (const c of VISIBLES) {
     await t.el('categoria-' + c.id).click();
     await t.rutaEs('#/categoria/' + c.id);
     const esperados = filtrar({ categoria: c.id }, REAL);
@@ -101,7 +101,7 @@ prueba('un enlace directo a una categoría la abre ya filtrada y «atrás» reco
     if (orden === 'destacados') await t.ordenar('Nombre (A–Z)');
     await t.ordenar(etiqueta);
     await t.muestraProductos(filtrar({ orden: orden }, REAL));
-    const categoria = REAL.categorias[0].id;
+    const categoria = VISIBLES[0].id;
     await t.el('categoria-' + categoria).click();
     await t.muestraProductos(filtrar({ orden: orden, categoria: categoria }, REAL));
   });
@@ -245,8 +245,8 @@ prueba('en un celular se ven las categorías sin desplazarse y la cabecera se qu
 prueba('cambiar de categoría estando abajo lleva de vuelta al inicio de los resultados', { catalogo: 'real' }, async (t) => {
   await t.abrir();
   await t.pagina.evaluate(() => window.scrollTo(0, document.body.scrollHeight * 0.6));
-  await t.el('categoria-' + REAL.categorias[1].id).evaluate((e) => (e.matches('a, button') ? e : e.querySelector('a, button')).click());
-  await t.categoriaActiva(REAL.categorias[1].id);
+  await t.el('categoria-' + VISIBLES[1].id).evaluate((e) => (e.matches('a, button') ? e : e.querySelector('a, button')).click());
+  await t.categoriaActiva(VISIBLES[1].id);
   await hasta(async () => {
     const caja = await t.el('contador-resultados').boundingBox();
     assert.ok(caja && caja.y >= 0 && caja.y < 844, 'la barra de resultados debe quedar a la vista');
@@ -731,6 +731,14 @@ prueba('una categoría sin productos lo dice sin prometer novedades y ofrece ver
   await t.rutaEs('#/');
   await visible(t.ficha('mouse'));
   await oculto(t.el('sin-resultados'));
+});
+
+prueba('una categoría sin productos no sale en la lista hasta que tenga uno, aunque esté agotado', {
+  catalogo: PRODUCTOS.filter((p) => p.categoria !== 'ecologicos' && p.id !== 'camiseta')
+}, async (t) => {
+  await t.abrir();
+  const enLaLista = await t.el('categorias').locator('a').evaluateAll((lista) => lista.map((e) => e.getAttribute('data-categoria')));
+  assert.deepEqual(enLaLista, ['todos', 'tecnologia', 'hogar', 'cuidado-personal', 'ropa-accesorios', 'oficina', 'deportes-gym']);
 });
 
 prueba('la tienda sin ningún producto lo dice, sin un botón que no lleva a nada', { catalogo: [] }, async (t) => {

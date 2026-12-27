@@ -7,7 +7,7 @@ const { pathToFileURL } = require('node:url');
 const { setTimeout: esperar } = require('node:timers/promises');
 const {
   N, assert, prueba, hasta, limpio, visible, oculto, textoEs, contiene, enfocado,
-  RAIZ, CONFIG_REAL, REAL, PRUEBA, PRODUCTOS, CATEGORIAS, SVG, CARRITO, CORREO_TIENDA, SIN_PEDIDOS, WEB3FORMS, FORMSUBMIT, PERSONALIZADO, CLIENTE,
+  RAIZ, CONFIG_REAL, REAL, VISIBLES, PRUEBA, PRODUCTOS, CATEGORIAS, SVG, CARRITO, CORREO_TIENDA, SIN_PEDIDOS, WEB3FORMS, FORMSUBMIT, PERSONALIZADO, CLIENTE,
   EXITO, ESCRITORIO, producto
 } = require('./ayudantes.js');
 
@@ -52,7 +52,7 @@ prueba('la página lleva los datos para compartir, la política de seguridad y l
   // Sirven en cualquier alojamiento: sin og:url, y la imagen desde el repositorio
   assert.equal(cabeza.direccion, null, 'no lleva og:url');
   const compartir = 'https://raw.githubusercontent.com/daniflores2005r-sudo/kbal-tienda/HEAD/';
-  assert.equal(cabeza.og[2], compartir + 'imagenes/marca/compartir.png');
+  assert.equal(cabeza.og[2], compartir + 'imagenes/marca/compartir.jpg');
   assert.ok(fs.existsSync(path.join(RAIZ, cabeza.og[2].replace(compartir, ''))), 'la imagen para compartir existe');
   assert.equal(cabeza.tarjeta, 'summary_large_image');
   assert.ok(cabeza.color);
@@ -365,7 +365,8 @@ async function revisionDice(t, esperados) {
 prueba('en demostración el dueño ve en la página qué productos escribió mal y qué corregir', { catalogo: CON_ERRORES }, async (t) => {
   await t.abrir();
   await revisionDice(t, ERRORES);
-  await contiene(t.el('revision'), '6 productos en 7 categorías. Los pedidos todavía no se envían.');
+  await contiene(t.el('revision'), '6 productos en 1 categoría. ');
+  await contiene(t.el('revision'), 'Los pedidos todavía no se envían.');
   assert.deepEqual((await t.idsVisibles()).sort(), ['mal-dato', 'oferta-menor', 'oferta-texto', 'quizas', 'sin-valores', 'una']);
 });
 
@@ -459,9 +460,17 @@ prueba('con ?revisar el catálogo publicado está «Todo en orden» y abren toda
   t.pagina.on('requestfinished', (p) => { if (/imagenes\/productos\//.test(p.url())) fotos.add(p.url()); });
   await t.abrir('?revisar');
   await contiene(t.el('revision'), 'Todo en orden');
-  await contiene(t.el('revision'), REAL.productos.length + ' productos en ' + REAL.categorias.length + ' categorías.');
+  await contiene(t.el('revision'), REAL.productos.length + ' productos en ' + VISIBLES.length + ' categorías.');
   assert.equal(await t.el('revision').getByRole('listitem').count(), 0);
   assert.equal(fotos.size, new Set(REAL.productos.map((p) => p.imagen).filter(Boolean)).size, 'probó todas las fotos');
+});
+
+prueba('con ?revisar el dueño sabe qué categorías no se ven por no tener productos', {
+  catalogo: PRODUCTOS.filter((p) => p.categoria !== 'ecologicos' && p.categoria !== 'oficina')
+}, async (t) => {
+  await t.abrir('?revisar');
+  await contiene(t.el('revision'), 'Todo en orden');
+  await contiene(t.el('revision'), 'en 5 categorías. Categorías ocultas hasta que tengan productos: «Productos ecológicos», «Artículos de oficina».');
 });
 
 prueba('con ?revisar y el correo mal escrito, lo primero de la lista son los pedidos', { config: { pedidos: Object.assign({}, FORMSUBMIT, { correo: 'yo@tienda' }) } }, async (t) => {

@@ -168,7 +168,7 @@
   }
 
   const ICONOS_CATEGORIA = ['tecnologia', 'hogar', 'ecologicos', 'cuidado-personal', 'ropa-accesorios',
-    'oficina', 'deportes-gym'];
+    'oficina', 'deportes-gym', 'auto', 'mascotas'];
 
   // Una categoría nueva del dueño lleva el ícono genérico
   function iconoCategoria(id) {
@@ -530,10 +530,15 @@
     return categoria ? categoria.nombre : 'Todos';
   }
 
+  function tieneProductos(categoria) {
+    return productos.some(function (producto) { return producto.categoria === categoria.id; });
+  }
+
+  // Una categoría sin productos no sale en la lista: el cliente entraría para no encontrar nada
   function pintarCategorias() {
     const lista = $('lista-categorias');
     vaciar(lista);
-    [{ id: 'todos', nombre: 'Todos' }].concat(categorias).forEach(function (categoria) {
+    [{ id: 'todos', nombre: 'Todos' }].concat(categorias.filter(tieneProductos)).forEach(function (categoria) {
       const item = clonar('plantilla-categoria');
       const enlace = item.querySelector('a');
       enlace.href = rutaCategoria(categoria.id);
@@ -1243,7 +1248,9 @@
 
   // Lo que identifica a un pedido: si esto no cambia, un reintento lleva el mismo número
   function huellaPedido(pedido) {
-    return pedido ? JSON.stringify([pedido.cliente, pedido.lineas, pedido.total]) : '';
+    // Sin el código del proveedor: si el dueño lo corrige, el cliente sigue pidiendo lo mismo
+    return pedido ? JSON.stringify([pedido.cliente, pedido.lineas, pedido.total],
+      function (dato, valor) { return dato === 'codigo' ? undefined : valor; }) : '';
   }
 
   function armarPedido(cliente) {
@@ -1942,9 +1949,13 @@
       let titulo = todos.length ? 'Revisa ' + plural(todos.length, 'detalle', 'detalles') + ' de tu tienda' : 'Todo en orden';
       if (probando) titulo = 'Revisando tus fotos…';
       $('revision-titulo').textContent = titulo;
+      const vacias = categorias.filter(function (categoria) { return !tieneProductos(categoria); })
+        .map(function (categoria) { return '«' + categoria.nombre + '»'; });
       $('revision-resumen').textContent = plural(productos.length, 'producto', 'productos') + ' en ' +
-        plural(categorias.length, 'categoría', 'categorías') + '. ' + (pedidos.estado === 'lista'
-        ? 'Los pedidos se envían de verdad: haz uno de prueba para confirmar que te llegan.' : 'Los pedidos todavía no se envían.') +
+        plural(categorias.length - vacias.length, 'categoría', 'categorías') + '. ' +
+        (vacias.length ? 'Categorías ocultas hasta que tengan productos: ' + vacias.join(', ') + '. ' : '') +
+        (pedidos.estado === 'lista'
+          ? 'Los pedidos se envían de verdad: haz uno de prueba para confirmar que te llegan.' : 'Los pedidos todavía no se envían.') +
         (REVISAR ? ' Este recuadro es solo para ti: a tus clientes mándales la dirección sin «?revisar».' : '');
       $('revision').hidden = false;
     };

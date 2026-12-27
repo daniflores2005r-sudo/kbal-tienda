@@ -1245,6 +1245,23 @@ describe('3. Catálogo', () => {
       assert.ok(avisos[0].includes(BASE.id) && avisos[0].includes(dato), avisos[0]);
     }
 
+    it('codigo (el del proveedor) pasa del producto al carrito y al pedido; sin él, el dato no aparece', () => {
+      const alPedido = (cambios) => {
+        const productos = [prepararUno(cambios)];
+        const carrito = [{ id: BASE.id, opciones: {}, cantidad: 1 }];
+        const pedido = N.crearPedido({ numero: 'KB-1', fecha: new Date(), cliente: {}, carrito, productos });
+        return [productos[0], N.resumenCarrito(carrito, productos).lineas[0], pedido.lineas[0]];
+      };
+      for (const [codigo, limpio] of [['ID-910UC', 'ID-910UC'], ['  ID-910UC\n', 'ID-910UC'], [91045, '91045']]) {
+        assert.deepStrictEqual(alPedido({ codigo }).map((dato) => dato.codigo), [limpio, limpio, limpio], mostrar(codigo));
+        assert.deepStrictEqual(avisosDe({ codigo }), []);
+      }
+      for (const cambios of [{}, { codigo: '' }, { codigo: '   ' }, { codigo: null }]) {
+        assert.ok(alPedido(cambios).every((dato) => !('codigo' in dato)), mostrar(cambios));
+      }
+      assert.doesNotMatch(prepararUno({ codigo: 'ID-910UC' }).busqueda, /910uc/, 'el buscador de la tienda no lo usa');
+    });
+
     it('producto mínimo: valores por defecto de todos los campos opcionales', () => {
       const r = N.prepararCatalogo([Object.assign({}, BASE)], crearCategoriasCrudas());
       assert.deepStrictEqual(r.avisos, []);
@@ -3990,6 +4007,14 @@ describe('6. Pedido', () => {
         ],
       });
       assert.strictEqual(N.textoProductos(pedido), '20 × Reloj inteligente deportivo — $24,691.20');
+    });
+
+    it('con el código del proveedor: entre corchetes, después de las opciones', () => {
+      const lineas = PEDIDO.lineas.map((linea, i) => Object.assign({}, linea, { codigo: `ID-${i + 1}ABC` }));
+      assert.deepStrictEqual(N.textoProductos(Object.assign({}, PEDIDO, { lineas })).split('\n'), [
+        '2 × Camiseta básica de algodón (Talla: M · Color: Negro) [ID-1ABC] — $19.98',
+        '1 × Mouse inalámbrico ergonómico [ID-2ABC] — $12.99',
+      ]);
     });
 
     it('un pedido de una sola línea no lleva saltos', () => {

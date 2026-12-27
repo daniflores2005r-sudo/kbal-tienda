@@ -22,10 +22,10 @@ para editar.
 
 1. [Abre tu tienda](#1-tu-tienda-en-internet): ya está publicada en <https://kbal-tienda.higgsfield.app>
 2. [Prueba los pedidos por correo](#2-prueba-los-pedidos-por-correo) (una sola vez, unos 5 minutos).
-3. [Pon tus productos](#3-pon-tus-productos) (cuando quieras).
+3. [Cambia tus productos](#3-tus-productos) (cuando quieras).
 
-> Los 42 productos que trae la tienda, con sus precios y dibujos, son **ejemplos**. Cámbialos por los tuyos antes de
-> compartir el enlace con tus clientes.
+> Los productos salen de tu catálogo de **Drop**, con sus fotos y su «Precio sugerido». Este repositorio es público: el
+> precio que te cobra el proveedor no va aquí.
 
 ---
 
@@ -101,7 +101,7 @@ corregir.
 
 ¿Prefieres otro servicio? En `configuracion.js` están explicadas dos alternativas: FormSubmit y un servidor propio.
 
-## 3. Pon tus productos
+## 3. Tus productos
 
 Todo está en el archivo [`productos.js`](productos.js). Arriba del archivo hay una explicación de cada dato y de
 cómo hacer lo más común. Para editarlo: ábrelo, presiona el lápiz, cambia lo que necesites, guarda con
@@ -116,8 +116,13 @@ Si prefieres no tocar archivos, pídeselo a Claude con tus palabras: qué produc
   los valores. Ponle un `id` nuevo, que no se repita, en minúsculas y sin espacios, tildes ni ñ.
 - **Quitar un producto:** borra su bloque completo.
 - **Tallas o colores:** `opciones: [{ nombre: "Talla", valores: ["S", "M", "L"] }],`
+- **El código de Drop:** `codigo: "ID-910UC",` es opcional. No se ve en la tienda: te llega en el pedido, junto al nombre
+  del producto, para que lo encuentres en Drop.
 - **Que lo encuentren al buscar:** usa en la `descripcion` los otros nombres con que la gente lo pide (bocina,
   parlante). El buscador lee toda la ficha.
+
+Las categorías están al principio del archivo. La que no tiene productos no se ve en la tienda: aparece sola cuando le
+pones el primero.
 
 ### Revisa cada cambio
 
@@ -173,8 +178,10 @@ cliente puede mandártelo por WhatsApp con un toque.
 ## Cuando te llega un pedido
 
 1. Revisa el correo «Nuevo pedido…» (cada pedido trae su número, por ejemplo `KB-261226-X7Q4`).
-2. Contacta al cliente por teléfono o WhatsApp para confirmar los productos, la dirección y el día de entrega.
-3. Entrega el pedido y cobra en efectivo el **total a cobrar** que indica el correo.
+2. Contacta al cliente por teléfono o WhatsApp para confirmar los productos, la dirección y el día de entrega. Si pidió
+   una faja, confirma también la talla.
+3. Busca cada producto en Drop con el código que va entre corchetes, por ejemplo `[ID-910UC]`, y revisa que haya.
+4. Entrega el pedido y cobra en efectivo el **total a cobrar** que indica el correo.
 
 Dos casos especiales, cuando al cliente se le corta la conexión justo al confirmar:
 
@@ -249,7 +256,7 @@ Sí:
 
 - **Nombre y lema:** en `configuracion.js`. La marca de la tienda es el nombre escrito, no una imagen.
 - **Vista previa del enlace** en WhatsApp y Facebook: en `index.html`, los textos de `og:site_name`, `og:title`,
-  `og:description` y `og:image:alt`; y la imagen `imagenes/marca/compartir.png` (reemplázala por otra de 1200 × 630
+  `og:description` y `og:image:alt`; y la imagen `imagenes/marca/compartir.jpg` (reemplázala por otra de 1200 × 630
   píxeles con el mismo nombre). Esa imagen se toma de este repositorio: si le cambias el nombre al repositorio o lo haces
   privado, la vista previa queda sin imagen.
 - **Ícono de la pestaña:** `favicon.svg`, `favicon-32.png` y `apple-touch-icon.png`, en `imagenes/marca/`.
