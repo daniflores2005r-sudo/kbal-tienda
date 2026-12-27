@@ -167,7 +167,7 @@
     return evento.ctrlKey || evento.metaKey || evento.shiftKey || evento.altKey || evento.button > 0;
   }
 
-  const ICONOS_CATEGORIA = ['tecnologia', 'hogar', 'ecologicos', 'cuidado-personal', 'ropa-accesorios',
+  const ICONOS_CATEGORIA = ['tecnologia', 'hogar', 'cocina', 'ecologicos', 'cuidado-personal', 'ropa-accesorios',
     'oficina', 'deportes-gym', 'auto', 'mascotas'];
 
   // Una categoría nueva del dueño lleva el ícono genérico
