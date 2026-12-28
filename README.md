@@ -330,7 +330,13 @@ pruebas/                   pruebas automáticas (no forman parte del sitio)
   `node redes/estudio/calendario.js instagram facebook tiktok` dice qué sigue y qué día. Con `--buffer` da los datos que
   pide Buffer para programarlo (el plan gratis son tres redes y diez publicaciones en cola por red, sin tope al mes) y
   con `--json`, los que pide Metricool (el plan gratis publica 20 al mes, contando una por cada red). Lo programado se
-  anota en `redes/calendario.json`, para no repetir nada en la misma red. Se publican en el orden de `redes/piezas.js`.
+  anota con `calendario.js anotar` en `redes/calendario.json`, para no repetir nada en la misma red. **Ese archivo se guarda
+  en el repositorio cada vez que se programa algo**: la próxima sesión parte de lo que está guardado. Se publican en el
+  orden de `redes/piezas.js`.
+
+  En `redes/hechas.json` queda con qué precios, fotos y letras se hizo lo que ya está en el sitio (se anota con
+  `node redes/estudio/hacer.js --hechas 04 12` después de desplegarlo). Si algo cambia o un producto se agota, el calendario
+  no programa esa publicación y avisa si ya estaba en cola, para borrarla de ahí y quitarla con `calendario.js quitar`.
 
 Pruebas (Node 18 o superior):
 

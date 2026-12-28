@@ -1,7 +1,7 @@
 'use strict';
 /* Las publicaciones de las redes: que los textos sirvan y que el calendario no repita nada. */
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), os = require('node:os'), path = require('node:path'), cp = require('node:child_process');
-const { publicaciones, datos } = require('../../redes/estudio/hacer.js');
+const { publicaciones, datos, atrasada } = require('../../redes/estudio/hacer.js');
 const { planea, reparte, paraBuffer, paraMetricool, cabenEnBuffer, suma } = require('../../redes/estudio/calendario.js');
 const { PIEZAS } = require('../../redes/piezas.js');
 const TODAS = publicaciones(), AHORA = '2026-12-28T09:00';
@@ -16,6 +16,7 @@ test('cada publicación usa productos y fotos que existen, y un texto que las re
     assert.ok(p.texto.length <= 2200 && p.titulo.length <= 90, `${p.id}: texto o título muy largo`);
     assert.ok(p.medios.length >= 1 && p.medios.length <= 10 && p.medios.every(m => /^https:\/\/[^ ]+\/redes\/[a-z0-9-]+\.(mp4|jpg)$/.test(m)), `${p.id}: archivos`);
     assert.equal(p.medios[0].endsWith('.mp4'), p.formato === 'reel', `${p.id}: un reel lleva video y un post, imágenes`);
+    assert.ok(p.alt.length === p.medios.length && p.alt.every(a => a.length > 5 && a.length <= 300 && !/undefined|[{}]/.test(a)) && new Set(p.alt).size === p.alt.length, `${p.id}: cada imagen lleva su propia descripción`);
   }
 });
 
@@ -64,8 +65,22 @@ test('anotar cuida la fecha, y sin el calendario no se programa a ciegas', () =>
   assert.equal(corre('anotar', 'nada', 'instagram', `${dia}T12:00`).status, 1); assert.equal(fs.readFileSync(f, 'utf8'), '[]');
   assert.equal(corre('anotar', id, 'instagram,tiktok', `${dia}T12:00`).status, 0); assert.deepEqual(JSON.parse(fs.readFileSync(f, 'utf8')), [{ id, redes: ['instagram', 'tiktok'], fecha: `${dia}T12:00` }]);
   assert.equal(corre('anotar', id, 'tiktok', `${dia}T12:00`).status, 1, 'ya estaba anotada');
+  assert.equal(corre('quitar', id, 'facebook').status, 1, 'ahí no estaba'); assert.equal(corre('quitar', id, 'tiktok').status, 0); assert.deepEqual(JSON.parse(fs.readFileSync(f, 'utf8'))[0].redes, ['instagram']);
+  assert.equal(corre('quitar', id, 'instagram,facebook').status, 0); assert.equal(fs.readFileSync(f, 'utf8'), '[]\n', 'sin redes, la línea se va');
   for (const a of [['--dias', 'x'], ['--max=0'], ['--desde', '2019-01-01'], ['--rara']]) assert.equal(corre('instagram', ...a).status, 1, a.join(' '));
   const L = JSON.parse(corre('instagram', 'facebook', '--buffer', '--dias=5').stdout); assert.ok(L.length > 5 && L.every(x => /T(12|15|18):00$/.test(x.fecha))); fs.rmSync(path.dirname(f), { recursive: true });
+});
+
+test('una pieza que cambió desde que se hizo, o que nunca se ha subido, no se programa', () => {
+  const z = PIEZAS.find(x => x.id === '04-astronauta'); assert.equal(atrasada(z), '', 'lo que está en el sitio está al día');
+  assert.match(atrasada({ ...z, titular: ['Otras', 'letras'] }), /cambió/); assert.equal(atrasada({ ...z, texto: 'otro texto' }), '', 'el texto que acompaña no obliga a rehacer la imagen');
+  assert.match(atrasada({ ...z, id: '99-nueva' }), /todavía no está/);
+});
+
+test('la hora de Buffer (UTC) no pasa por hora de El Salvador al anotar', () => {
+  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'kbal-')), 'calendario.json'); fs.writeFileSync(f, '[]');
+  const r = cp.spawnSync(process.execPath, [path.join(__dirname, '../../redes/estudio/calendario.js'), 'anotar', TODAS[0].id, 'instagram', suma(new Date().toISOString().slice(0, 10), 3) + 'T00:00'], { encoding: 'utf8', env: { ...process.env, CALENDARIO: f } });
+  assert.equal(r.status, 1); assert.match(r.stderr, /madrugada/); assert.equal(fs.readFileSync(f, 'utf8'), '[]'); fs.rmSync(path.dirname(f), { recursive: true });
 });
 
 test('si empieza hoy, se saltan las horas que ya pasaron', () => {

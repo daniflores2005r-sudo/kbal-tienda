@@ -6,11 +6,12 @@
  *   node redes/estudio/hacer.js 04 12            solo las que empiezan con 04 y con 12
  *   node redes/estudio/hacer.js --hoja 03        una hoja con cuadros sueltos del video, para revisarlo
  *   node redes/estudio/hacer.js --textos         solo publicaciones.json, con los textos y precios al día
+ *   node redes/estudio/hacer.js --hechas 04 12   anota en redes/hechas.json que esas ya se subieron al sitio como están ahora
  *
  * Todo queda en redes/salida/ (o en la carpeta de SALIDA=…), que no se guarda en el repositorio.
  * Necesita Playwright (npm install) y ffmpeg.
  */
-const fs = require('node:fs'), path = require('node:path'), http = require('node:http'), cp = require('node:child_process'), os = require('node:os');
+const fs = require('node:fs'), path = require('node:path'), http = require('node:http'), cp = require('node:child_process'), os = require('node:os'), crypto = require('node:crypto');
 const { RAIZ, productos, dinero } = require('./datos.js');
 const { PIEZAS, TIENDA, CIERRE, ETIQUETAS } = require('../piezas.js');
 const SAL = path.resolve(process.env.SALIDA || path.join(RAIZ, 'redes', 'salida')), P = productos();
@@ -90,16 +91,36 @@ function nombres(z) {
 }
 
 /* ── textos: lo que se programa en cada red ── */
+/* qué se ve en cada imagen, para quien usa un lector de pantalla */
+function descripciones(z, d, texto, n) {
+  const lineas = r => texto.split('\n').filter(l => r.test(l)).map(l => l.replace(r, '')), con = (p, extra) => `${p.nombre}, ${p.precio} con envío gratis${extra ? '. ' + extra : ''}`, cierre = `Kbal, ${TIENDA}. Envío gratis y pago en efectivo al recibir`;
+  if (z.tipo === 'producto') return [con({ nombre: z.nombre, precio: d.producto.precio }, z.nota)];
+  if (z.tipo === 'carrusel') return [z.titular.join(' '), ...d.productos.map(p => con(p, p.apoyo)), cierre];
+  if (z.tipo === 'pasos') return [z.titulo, ...lineas(/^\d\ufe0f?\u20e3 /).map((l, i) => `Paso ${i + 1}: ${l}`), cierre];
+  if (z.tipo === 'cual') return [`${z.titulo} ${lineas(/^(?=\d\. )/).join('; ')}`];
+  if (z.tipo === 'pregunta') return [[...z.pregunta, z.respuesta, z.apoyo].join(' ')];
+  return Array(n).fill(z.titulo);
+}
 function publicacion(z) {
-  datos(z); const texto = conPrecios(z.texto) + '\n\n' + CIERRE + '\n\n' + ETIQUETAS + ' ' + z.etiquetas, archivos = nombres(z), n = (texto.match(/#/g) || []).length;
+  const d = datos(z), texto = conPrecios(z.texto) + '\n\n' + CIERRE + '\n\n' + ETIQUETAS + ' ' + z.etiquetas, archivos = nombres(z), n = (texto.match(/#/g) || []).length;
   if (n > 5) throw new Error(`${z.id}: lleva ${n} etiquetas; Instagram y TikTok aceptan cinco como máximo`);
   if (texto.length > 2200) throw new Error(`${z.id}: el texto pasa de 2200 caracteres`);
-  return { id: z.id, titulo: z.titulo, formato: z.formato, tipo: z.tipo, ia: !!z.ia, ...(z.hasta ? { hasta: z.hasta } : {}), ...(PORTADA[z.tipo] ? { portada: PORTADA[z.tipo] } : {}), medios: archivos.map(f => URL_BASE + f), texto };
+  return { id: z.id, titulo: z.titulo, formato: z.formato, tipo: z.tipo, ia: !!z.ia, ...(z.hasta ? { hasta: z.hasta } : {}), ...(PORTADA[z.tipo] ? { portada: PORTADA[z.tipo] } : {}), medios: archivos.map(f => URL_BASE + f), alt: descripciones(z, d, texto, archivos.length), texto };
 }
 /* con «salta», las que tienen un problema (un producto agotado, un precio que ya no cumple) quedan fuera y se anotan ahí */
 const publicaciones = salta => PIEZAS.flatMap(z => { try { return [publicacion(z)]; } catch (e) { if (!salta) throw e; salta[z.id] = e.message; return []; } });
 
-module.exports = { publicaciones, datos };
+/* ── con qué se hizo lo que está en el sitio: si después cambia un precio, una foto o las letras, la huella ya no es la misma ── */
+const HECHAS = path.join(RAIZ, 'redes', 'hechas.json'), hechas = () => (fs.existsSync(HECHAS) ? JSON.parse(fs.readFileSync(HECHAS, 'utf8')) : {});
+function huella(z) {
+  const { titulo, texto, etiquetas, formato, ia, hasta, ...d } = datos(z), h = crypto.createHash('sha1').update(JSON.stringify(d));
+  for (const f of z.tipo === 'hecho' ? [`hechos/${z.id}.mp4`] : Object.keys(d.fotos).map(id => `fotos/${id}.webp`)) h.update(fs.readFileSync(path.join(RAIZ, 'redes', f)));
+  return h.digest('hex').slice(0, 10);
+}
+/* por qué una pieza no puede salir todavía con lo que hay en el sitio (o nada, si está al día) */
+function atrasada(z) { const h = hechas()[z.id]; return !h ? 'todavía no está en el sitio: hay que hacerla, subirla y anotarla con «hacer.js --hechas»' : h !== huella(z) ? 'cambió desde que se hizo (un precio, una foto o las letras): hay que volver a hacerla, subirla y anotarla con «hacer.js --hechas»' : ''; }
+
+module.exports = { publicaciones, datos, atrasada };
 
 if (require.main === module) (async () => {
   const arg = process.argv.slice(2);
@@ -107,8 +128,9 @@ if (require.main === module) (async () => {
   fs.mkdirSync(SAL, { recursive: true });
   const soloTextos = arg[0] === '--textos', esHoja = arg[0] === '--hoja', cada = +process.env.CADA || .4, filtro = arg.filter(a => !a.startsWith('--')), L = PIEZAS.filter(z => !filtro.length || filtro.some(f => z.id.startsWith(f)));
   if (!L.length) throw new Error('Ninguna pieza empieza así: ' + filtro.join(', '));
+  if (arg[0] === '--hechas') { const H = hechas(); for (const z of L) H[z.id] = huella(z); fs.writeFileSync(HECHAS, JSON.stringify(Object.fromEntries(Object.entries(H).sort()), null, 1) + '\n'); console.log(L.length, 'anotadas en redes/hechas.json'); return; }
   if (!soloTextos) for (const z of L) { const t0 = Date.now(); if (z.tipo === 'hecho') { fs.copyFileSync(path.join(RAIZ, 'redes', 'hechos', z.id + '.mp4'), path.join(SAL, z.id + '.mp4')); console.log('✓', z.id, 'copiado'); continue; }
     if (esHoja) { if (VIDEO.has(z.tipo)) await hoja(z, cada); continue; }
     const f = VIDEO.has(z.tipo) ? await video(z) : await imagenes(z); console.log('✓', z.id, f.length > 1 ? f.length + ' imágenes' : f[0], ((Date.now() - t0) / 1000).toFixed(1) + ' s'); }
-  if (!esHoja) { fs.writeFileSync(path.join(SAL, 'publicaciones.json'), JSON.stringify(publicaciones(), null, 1)); console.log('Textos en', path.join(SAL, 'publicaciones.json')); }
+  if (!esHoja) { const mal = {}; fs.writeFileSync(path.join(SAL, 'publicaciones.json'), JSON.stringify(publicaciones(mal), null, 1)); console.log('Textos en', path.join(SAL, 'publicaciones.json')); for (const [id, por] of Object.entries(mal)) console.error(`OJO: ${id} queda fuera: ${por}`); }
 })().catch(e => { console.error('ERROR:', e.message); process.exit(1); });
