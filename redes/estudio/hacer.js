@@ -17,7 +17,7 @@ const SAL = path.resolve(process.env.SALIDA || path.join(RAIZ, 'redes', 'salida'
 const VIDEO = new Set(['tres', 'mapa', 'muro', 'como']), FOTOS = JSON.parse(fs.readFileSync(path.join(__dirname, 'fotos.json'), 'utf8'));
 const URL_BASE = `https://${TIENDA}/redes/`;
 /* momento del video que sirve de portada en las redes, en milisegundos */
-const PORTADA = { hecho: 2000, tres: 2000, mapa: 2000, como: 2000, muro: 12600 };
+const PORTADA = { hecho: 21000, tres: 1400, mapa: 1400, como: 1400, muro: 1400 };
 
 /* ── datos de una pieza ── */
 function producto(id) { const p = P[id]; if (!p) throw new Error(`No existe el producto «${id}» en productos.js`); if (p.disponible === false) throw new Error(`«${id}» está agotado: cámbialo por otro`); return p; }

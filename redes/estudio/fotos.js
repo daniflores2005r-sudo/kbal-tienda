@@ -14,7 +14,10 @@
  *   modo    "suelto" (sin fondo) o "foto" (con su fondo, en un marco)
  *   zona    [x, y, ancho, alto] de la parte que se usa, de 0 a 1. Sin zona, la foto entera.
  *   borra   zonas dentro de la anterior que se tapan antes de quitar el fondo (letreros, cajas)
- *   tapa    zonas de una "foto" que se cubren con el color de alrededor, o con el que se ponga de quinto (restos de letreros)
+ *   tapa    zonas que se cubren continuando los colores que tienen alrededor (restos de letreros)
+ *   corta   zonas que se vuelven transparentes después de quitar el fondo (lo que quedó pegado al producto)
+ *           Una zona es [x, y, ancho, alto], de 0 a 1 dentro de la foto ya recortada; en tapa y corta también puede ser un polígono [[x, y], …],
+ *           y en tapa, { "p": zona, "color": "#rrggbb" } la pinta de ese color antes de continuar lo de alrededor.
  *   rellena true = no deja huecos dentro del recorte (pantallas, vidrios)
  *   x4      true = amplía cuatro veces (para zonas muy pequeñas)
  */
@@ -45,14 +48,26 @@ function rellenaHuecos(px, an, al, foto) {
   while (pila.length) { const i = pila.pop(), x = i % an; if (x) mete(i - 1); if (x < an - 1) mete(i + 1); if (i >= an) mete(i - an); if (i < n - an) mete(i + an); }
   for (let i = 0; i < n; i++) if (!fuera[i] && px[i * 4 + 3] < 255) { for (let k = 0; k < 3; k++) px[i * 4 + k] = foto[i * 3 + k]; if (px[i * 4 + 3] < 128) px[i * 4 + 3] = 255; }
 }
-/* Cubre una zona con el color promedio de sus bordes, difuminado. */
+/* Dibuja zonas ([x, y, ancho, alto] o un polígono [[x, y], …]) en blanco sobre negro. El borde se suaviza con margen, para que las orillas de la foto queden cubiertas del todo. */
+async function mascara(sharp, W, H, zonas, crece, suave) {
+  const m = 40, d = zonas.map(z => z.p || z).map(z => (Array.isArray(z[0]) ? z : [[z[0], z[1]], [z[0] + z[2], z[1]], [z[0] + z[2], z[1] + z[3]], [z[0], z[1] + z[3]]]).map(([x, y]) => [x <= 0 ? -m : x >= 1 ? W + m : x * W, y <= 0 ? -m : y >= 1 ? H + m : y * H].map(v => (v + m).toFixed(1)).join(' ')));
+  let i = sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W + 2 * m}" height="${H + 2 * m}"><rect width="100%" height="100%" fill="#000"/>${d.map(p => `<path d="M${p.join('L')}Z" fill="#fff" stroke="#fff" stroke-width="${crece}" stroke-linejoin="round"/>`).join('')}</svg>`)).removeAlpha().greyscale();
+  if (suave) i = sharp(await i.png().toBuffer()).blur(suave);
+  return sharp(await i.png().toBuffer()).extract({ left: m, top: m, width: W, height: H }).toColourspace('b-w').raw().toBuffer();
+}
+/* Cubre letreros continuando los colores que tienen alrededor. */
 async function cubre(sharp, img, zonas) {
-  const { data, info } = await sharp(img).removeAlpha().raw().toBuffer({ resolveWithObject: true }), { width: W, height: H } = info; let svg = '';
-  for (const [a, b, d, e, col] of zonas) { const x0 = Math.round(a * W), y0 = Math.round(b * H), x1 = Math.min(W - 1, Math.round((a + d) * W)), y1 = Math.min(H - 1, Math.round((b + e) * H)), c = [0, 0, 0]; let n = 0;
-    const suma = (x, y) => { for (let k = 0; k < 3; k++) c[k] += data[(y * W + x) * 3 + k]; n++; };
-    if (x1 < W - 1) for (let y = y0; y <= y1; y++) suma(x1, y); if (x0 > 0) for (let y = y0; y <= y1; y++) suma(x0, y); if (y1 < H - 1) for (let x = x0; x <= x1; x++) suma(x, y1); if (y0 > 0) for (let x = x0; x <= x1; x++) suma(x, y0);
-    svg += `<rect x="${x0 ? x0 : -60}" y="${y0 ? y0 : -60}" width="${x1 - (x0 ? x0 : -60) + (x1 >= W - 1 ? 60 : 0)}" height="${y1 - (y0 ? y0 : -60) + (y1 >= H - 1 ? 60 : 0)}" fill="${col || `rgb(${c.map(v => Math.round(v / n))})`}"/>`; }
-  return sharp(img).composite([{ input: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><filter id="f" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${Math.round(W * .012)}"/></filter><g filter="url(#f)">${svg}</g></svg>`) }]).png().toBuffer();
+  const { width: W, height: H } = await sharp(img).metadata(), k = Math.min(1, 440 / Math.max(W, H)), w = Math.round(W * k), h = Math.round(H * k);
+  const px = Float32Array.from(await sharp(img).removeAlpha().resize(w, h, { fit: 'fill' }).raw().toBuffer()), fijo = zonas.filter(z => z.color), libre = zonas.filter(z => !z.color);
+  for (const z of fijo) { const q = await mascara(sharp, w, h, [z], 2, 0), c = [1, 3, 5].map(i => parseInt(z.color.slice(i, i + 2), 16)); for (let i = 0; i < w * h; i++) if (q[i] > 20) for (let j = 0; j < 3; j++) px[i * 3 + j] = c[j]; }
+  if (libre.length) {
+    const q = await mascara(sharp, w, h, libre, 5, 0), no = fijo.length ? await mascara(sharp, w, h, fijo, 0, 0) : null, L = []; for (let i = 0; i < w * h; i++) { if (no && no[i] > 20) q[i] = 0; if (q[i] > 20) L.push(i); }
+    const c = [0, 0, 0]; let n = 0; for (const i of L) for (const j of [i - 1, i + 1, i - w, i + w]) if (j >= 0 && j < w * h && q[j] <= 20) { for (let t = 0; t < 3; t++) c[t] += px[j * 3 + t]; n++; }
+    for (const i of L) for (let t = 0; t < 3; t++) px[i * 3 + t] = c[t] / (n || 1);
+    for (let r = 0; r < 1500; r++) for (const i of L) { const x = i % w, y = (i - x) / w, A = x ? i - 1 : i + 1, B = x < w - 1 ? i + 1 : i - 1, C = y ? i - w : i + w, D = y < h - 1 ? i + w : i - w; for (let t = 0; t < 3; t++) { const v = px[i * 3 + t]; px[i * 3 + t] = v + 1.85 * ((px[A * 3 + t] + px[B * 3 + t] + px[C * 3 + t] + px[D * 3 + t]) / 4 - v); } }
+  }
+  const capa = await sharp(Buffer.from(Uint8ClampedArray.from(px)), { raw: { width: w, height: h, channels: 3 } }).resize(W, H, { fit: 'fill' }).raw().toBuffer(), al = await mascara(sharp, W, H, zonas, W * .008, Math.max(1, W * .004));
+  return sharp(img).removeAlpha().composite([{ input: await sharp(capa, { raw: { width: W, height: H, channels: 3 } }).joinChannel(al, { raw: { width: W, height: H, channels: 1 } }).png().toBuffer() }]).png().toBuffer();
 }
 
 (async () => {
@@ -77,6 +92,7 @@ async function cubre(sharp, img, zonas) {
       const { removeBackground } = req('@imgly/background-removal-node'), b = await removeBackground(url.pathToFileURL(tmp).href, { model: 'medium', publicPath: url.pathToFileURL(path.join(mods, '@imgly/background-removal-node/dist') + '/').href, output: { format: 'image/png' } }); fs.unlinkSync(tmp);
       const { data, info } = await sharp(Buffer.from(await b.arrayBuffer())).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
       limpiaAlfa(data, info.width, info.height);
+      if (c.corta) { const q = await mascara(sharp, info.width, info.height, c.corta, 0, 1); for (let i = 0; i < q.length; i++) data[i * 4 + 3] = Math.round(data[i * 4 + 3] * (1 - q[i] / 255)); }
       if (c.rellena) rellenaHuecos(data, info.width, info.height, await sharp(img).removeAlpha().raw().toBuffer());
       sal = sharp(await sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } }).trim({ background: { r: 0, g: 0, b: 0, alpha: 0 }, threshold: 8 }).png().toBuffer());
     }

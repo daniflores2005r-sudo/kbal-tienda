@@ -589,7 +589,7 @@ window.KBAL_PRODUCTOS = [
     categoria: "cocina",
     precio: 35.00,
     descripcion: "Comal o plancha redonda para cocinar tortillas, carnes y verduras en la misma tanda. Lo mueves con sus dos asas y la superficie es antiadherente.",
-    detalles: ["Unos 50 cm de diámetro", "Acabado moteado negro", "Dos asas laterales"],
+    detalles: ["Unos 50 cm de diámetro", "Acabado moteado negro", "Dos asas laterales", "No incluye la cocina de la foto"],
     imagen: "imagenes/productos/comal-redondo-doble-asa.webp",
   },
 
@@ -2132,7 +2132,7 @@ window.KBAL_PRODUCTOS = [
     categoria: "mascotas",
     precio: 18.99,
     descripcion: "Fuente que deja caer el agua en chorritos para que tu perro o gato beba agua en movimiento. Un plato distinto al tazón de siempre.",
-    detalles: ["Caída de agua tipo fuente", "Forma cuadrada", "Color blanco con gris"],
+    detalles: ["Caída de agua tipo fuente", "Forma cuadrada", "Color blanco con gris", "Se vende 1 bebedero; la foto muestra dos"],
     imagen: "imagenes/productos/fuente-de-agua-mascotas.webp",
   },
 

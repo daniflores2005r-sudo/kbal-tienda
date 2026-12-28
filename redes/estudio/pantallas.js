@@ -33,7 +33,9 @@ const MUESTRA = { nombre: 'Ana', apellido: 'Martínez', correo: 'ana@ejemplo.com
   // el formulario con datos inventados
   await p.goto(base + '#/pagar', { waitUntil: 'networkidle' }); await p.waitForSelector('#nombre', { state: 'visible' });
   for (const [k, v] of Object.entries(MUESTRA)) { const e = p.locator('#' + k); if (await e.evaluate(x => x.tagName === 'SELECT')) await e.selectOption({ label: v }); else await e.fill(v); }
-  await p.evaluate(() => document.activeElement.blur()); await p.setViewportSize({ width: 390, height: 1900 }); await p.evaluate(() => scrollTo(0, 0)); await quieto(); await foto('datos.jpg');
+  await p.evaluate(() => document.activeElement.blur()); await p.setViewportSize({ width: 390, height: 1900 }); await p.evaluate(() => scrollTo(0, 0)); await quieto();
+  // en la foto, el teléfono de muestra sale tapado: un número completo podría ser de alguien
+  const tel = await p.evaluate(() => { const e = document.getElementById('telefono'), v = e.value; e.value = '7••• ••••'; return v; }); await foto('datos.jpg'); await p.evaluate(v => { document.getElementById('telefono').value = v; }, tel);
   const campos = await p.evaluate(() => ['nombre', 'departamento', 'direccion', 'referencia'].map(i => Math.round(document.getElementById(i).getBoundingClientRect().top)));
   await p.setViewportSize({ width: 390, height: 806 });
   await p.locator('#formulario-pedido button[type=submit]').click(); await p.waitForTimeout(1500); await p.evaluate(() => scrollTo(0, 0)); await quieto(); await foto('listo.jpg');

@@ -34,17 +34,17 @@ const ETIQUETAS = '#Kbal #ElSalvador #EnvioGratis';
 
 const PIEZAS = [
   { id: '01-ya-esta', tipo: 'hecho', formato: 'reel', ia: true, titulo: '¡Kbal ya está en El Salvador!',
-    texto: '¡Ya está en El Salvador! 🇸🇻 Kbal es tu tienda en línea: más de 170 productos para tu casa, tu cocina, tu carro y para ti.\n\n¿De qué departamento nos ves? 👇', etiquetas: '#PagoContraEntrega #ComprasEnLinea' },
+    texto: '¡Ya está en El Salvador! 🇸🇻 Kbal es tu tienda en línea: más de 170 productos para tu casa, tu cocina, tu carro y para ti.\n\nPor ahora entregamos solo en El Salvador, en los 14 departamentos. ¿De cuál nos ves? 👇', etiquetas: '#PagoContraEntrega #ComprasEnLinea' },
 
   { id: '02-asi-compras', tipo: 'pasos', formato: 'post', titulo: 'Así compras en Kbal',
-    texto: 'Comprar en Kbal es así de fácil:\n\n1️⃣ Entra a la tienda\n2️⃣ Elige lo que te gusta\n3️⃣ Escribe a dónde te lo llevamos\n4️⃣ Paga cuando lo tengas en tus manos\n\nNo necesitas tarjeta. Guarda este post para tu primera compra 📌', etiquetas: '#CompraFacil #TiendaEnLinea' },
+    texto: 'Comprar en Kbal es así de fácil:\n\n1️⃣ Entra y elige lo que te gusta\n2️⃣ Agrégalo a tu carrito\n3️⃣ Escribe a dónde te lo llevamos\n4️⃣ Paga cuando lo tengas en tus manos\n\nNo necesitas tarjeta. Guarda este post para tu primera compra 📌', etiquetas: '#CompraFacil #TiendaEnLinea' },
 
   { id: '03-tres-cocina', tipo: 'tres', formato: 'reel', titulo: '3 cosas para tu cocina', gancho: ['3 cosas', 'para tu cocina'], pulso: 90,
     productos: [
       { id: 'cortador-pizza-motocicleta', nombre: 'Cortador de pizza', apoyo: '¡En forma de moto!', tema: 'maiz' },
       { id: 'cortador-pina-espiral', nombre: 'Cortador de piña', apoyo: 'La pela y le quita el corazón', tema: 'lavado' },
       { id: 'mini-licuadora-portatil-420', nombre: 'Mini licuadora', apoyo: 'Portátil, de 420 ml', tema: 'tinta' }],
-    texto: '¿Cuál le hace falta a tu cocina? 👀\n\n🍕 Cortador de pizza en forma de moto: {precio:cortador-pizza-motocicleta}\n🍍 Cortador de piña en espiral: {precio:cortador-pina-espiral}\n🍓 Mini licuadora portátil: {precio:mini-licuadora-portatil-420}\n\nComenta 1, 2 o 3 👇', etiquetas: '#Cocina #CosasParaLaCasa' },
+    texto: 'Para cocinar con menos enredo 🍕🍍🍓\n\n1. Cortador de pizza en forma de moto: {precio:cortador-pizza-motocicleta}\n2. Cortador de piña en espiral: {precio:cortador-pina-espiral}\n3. Mini licuadora portátil: {precio:mini-licuadora-portatil-420}\n\n¿Cuál le hace falta a tu cocina? 👇', etiquetas: '#Cocina #CosasParaLaCasa' },
 
   { id: '04-astronauta', tipo: 'producto', formato: 'post', titulo: 'Tu cuarto, lleno de estrellas', tema: 'tinta',
     producto: 'proyector-astronauta-galaxia', titular: ['Tu cuarto,', 'lleno de estrellas'], nombre: 'Proyector astronauta de galaxias',
@@ -55,12 +55,12 @@ const PIEZAS = [
       { id: 'cobertor-para-moto', nombre: 'Cobertor para moto', apoyo: 'Contra el polvo y la lluvia', tema: 'lavado' },
       { id: 'soporte-celular-sombrilla-moto', nombre: 'Soporte con sombrilla', apoyo: 'Tu celular, a la sombra', tema: 'maiz' },
       { id: 'estuche-impermeable-celular-moto', nombre: 'Estuche para celular', apoyo: 'Impermeable, va en el timón', tema: 'tinta' }],
-    texto: 'Si andas en moto, esto es para ti 🏍️\n\n1. Cobertor impermeable: {precio:cobertor-para-moto}\n2. Soporte de celular con sombrilla: {precio:soporte-celular-sombrilla-moto}\n3. Estuche impermeable para celular: {precio:estuche-impermeable-celular-moto}\n\nEtiqueta a quien no se baja de la moto 👇', etiquetas: '#Motos #MotosElSalvador' },
+    texto: 'Si andas en moto, esto es para ti 🏍️\n\n1. Cobertor impermeable: {precio:cobertor-para-moto}\n2. Soporte de celular con sombrilla: {precio:soporte-celular-sombrilla-moto}\n3. Estuche impermeable para celular: {precio:estuche-impermeable-celular-moto}\n\n¿Cuál le hace falta a tu moto? 👇', etiquetas: '#Motos #MotosElSalvador' },
 
   { id: '06-cual-cuarto', tipo: 'cual', formato: 'post', titulo: '¿Cuál pondrías en tu cuarto?', tema: 'anil',
     titular: ['¿Cuál pondrías', 'en tu cuarto?'],
     productos: ['lampara-touch-recargable', 'proyector-astronauta-galaxia', 'cortina-luces-led-cascada', 'humidificador-aromatico-madera'],
-    texto: '¿Cuál pondrías en tu cuarto? 🌙\n\n1. Lámpara touch: {precio:lampara-touch-recargable}\n2. Proyector astronauta: {precio:proyector-astronauta-galaxia}\n3. Cortina de luces: {precio:cortina-luces-led-cascada}\n4. Humidificador: {precio:humidificador-aromatico-madera}\n\nDéjanos tu número en los comentarios 👇', etiquetas: '#Decoracion #CuartosBonitos' },
+    texto: 'Cuatro ideas para tu cuarto 🌙\n\n1. Lámpara touch: {precio:lampara-touch-recargable}\n2. Proyector astronauta: {precio:proyector-astronauta-galaxia}\n3. Cortina de luces: {precio:cortina-luces-led-cascada}\n4. Humidificador: {precio:humidificador-aromatico-madera}\n\n¿Cuál pondrías en el tuyo? 👇', etiquetas: '#Decoracion #CuartosBonitos' },
 
   { id: '07-departamentos', tipo: 'mapa', formato: 'reel', titulo: '¿Llega a tu departamento?', gancho: ['¿Llega hasta', 'tu departamento?'], pulso: 90,
     texto: '¿Llega hasta tu departamento? Sí 🙌 Llevamos tu pedido a los 14, y el envío es gratis en todos.\n\nEscribe el tuyo en los comentarios 👇', etiquetas: '#PagoContraEntrega #ComprasEnLinea' },
@@ -75,16 +75,16 @@ const PIEZAS = [
       { id: 'juego-herramientas-46-piezas', nombre: 'Juego de herramientas', apoyo: '46 piezas en su estuche' }],
     texto: 'Tu carro también merece lo suyo 🚗 Desliza y dinos cuál te llevas.\n\n1. Organizador de asiento: {precio:organizador-asiento-para-auto}\n2. Mini aspiradora: {precio:mini-aspiradora-inalambrica}\n3. Ventilador doble: {precio:ventilador-doble-para-auto}\n4. Soporte de celular para tablero: {precio:soporte-celular-tablero-autogrip}\n5. Juego de herramientas de 46 piezas: {precio:juego-herramientas-46-piezas}', etiquetas: '#Carros #AccesoriosParaCarro' },
 
-  { id: '09-ventilador-mano', tipo: 'producto', formato: 'post', titulo: 'Para este calor', tema: 'lavado',
-    producto: 'mini-ventilador-mano-ks-k11', titular: ['Para este calor,', 'aire en la mano'], nombre: 'Ventilador de mano KS-K11', nota: 'En la foto, tres vistas del mismo',
-    texto: 'Para la parada del bus, la fila o el parque 🥵 Este ventilador de mano te muestra en su pantalla cuánta batería le queda.\n\n{precio:mini-ventilador-mano-ks-k11} con envío incluido. La foto enseña tres vistas; se vende uno.', etiquetas: '#Calor #Tecnologia' },
+  { id: '09-ventilador-mano', tipo: 'producto', formato: 'post', titulo: 'Aire fresco en la mano', tema: 'lavado',
+    producto: 'mini-ventilador-mano-ks-k11', titular: ['Aire fresco', 'en la mano'], nombre: 'Ventilador de mano KS-K11', nota: 'En la foto, tres vistas del mismo',
+    texto: 'Para la parada del bus, la fila o el parque 💨 Este ventilador de mano te muestra en su pantalla cuánta batería le queda.\n\n{precio:mini-ventilador-mano-ks-k11} con envío incluido. La foto enseña tres vistas; se vende uno.', etiquetas: '#Tecnologia #Regalos' },
 
   { id: '10-tres-entrenar', tipo: 'tres', formato: 'reel', titulo: '2027: ahora sí, a entrenar', gancho: ['2027:', 'ahora sí, a entrenar'], pulso: 120, hasta: '2027-01-31',
     productos: [
       { id: 'banda-elastica-pedales', nombre: 'Banda con pedales', apoyo: 'Abdomen, brazos y piernas', tema: 'maiz' },
       { id: 'ejercitador-mano-ajustable', nombre: 'Ejercitador de mano', apoyo: 'Resistencia de 5 a 60 kg', tema: 'tinta' },
       { id: 'brazalete-deportivo-celular', nombre: 'Brazalete para celular', apoyo: 'Corre con las manos libres', tema: 'lavado' }],
-    texto: 'Este año sí 💪 Tres cosas para empezar a moverte:\n\n1. Banda elástica con pedales: {precio:banda-elastica-pedales}\n2. Ejercitador de mano: {precio:ejercitador-mano-ajustable}\n3. Brazalete para celular: {precio:brazalete-deportivo-celular}\n\n¿Cuál es tu meta para 2027? 👇', etiquetas: '#Metas2027 #Ejercicio' },
+    texto: 'En 2027 sí 💪 Tres cosas para empezar a moverte:\n\n1. Banda elástica con pedales: {precio:banda-elastica-pedales}\n2. Ejercitador de mano: {precio:ejercitador-mano-ajustable}\n3. Brazalete para celular: {precio:brazalete-deportivo-celular}\n\n¿Cuál es tu meta? 👇', etiquetas: '#Metas2027 #Ejercicio' },
 
   { id: '11-sin-tarjeta', tipo: 'pregunta', formato: 'post', titulo: '¿Y si no tengo tarjeta?', tema: 'maiz',
     pregunta: ['¿Y si no', 'tengo', 'tarjeta?'], respuesta: 'No la necesitas.', apoyo: 'Pagas en efectivo cuando recibes tu pedido.',
@@ -95,7 +95,7 @@ const PIEZAS = [
       { id: 'mini-kit-costura-estuche', corto: 'Kit de costura' }, { id: 'audifonos-gamer-m25', corto: 'Audífonos gamer' }, { id: 'calcetas-patas-de-pollo', corto: 'Calcetas de pollo' },
       { id: 'afilador-cuchillos', corto: 'Afilador' }, { id: 'pulsera-inteligente-m9', corto: 'Pulsera inteligente' }, { id: 'limpiavidrios-doble-cara', corto: 'Limpiavidrios' },
       { id: 'picador-manual-cuerda', corto: 'Picador manual' }, { id: 'molinillo-electrico-pimienta', corto: 'Molinillo eléctrico' }, { id: 'rodillera-deportiva-correas', corto: 'Rodillera' }],
-    texto: '¿Qué compras con menos de $15? 🤑 Nueve ideas, y cada una cuesta menos de $15, con el envío incluido.\n\n¿Cuál te llevas? 👇', etiquetas: '#Ofertas #Regalos' },
+    texto: '¿Qué compras con menos de $15? 🤑 Nueve ideas, y cada una cuesta menos de $15, con el envío incluido.\n\n¿Cuál te llevas? 👇', etiquetas: '#ComprasEnLinea #Regalos' },
 
   { id: '13-luces', tipo: 'carrusel', formato: 'post', titulo: 'Luces para tu casa', tema: 'tinta',
     titular: ['Luces que', 'cambian tu casa'],
@@ -109,14 +109,14 @@ const PIEZAS = [
 
   { id: '14-enter', tipo: 'producto', formato: 'post', titulo: 'Para cuando el Excel no carga', tema: 'maiz',
     producto: 'tecla-enter-gigante-usb', titular: ['Para cuando el', 'Excel no carga'], nombre: 'Tecla Enter gigante USB',
-    texto: 'Hay días en la oficina que piden esto 😤⌨️ Es un cojín en forma de tecla Enter, se conecta por USB y sí funciona: le pegas y hace Enter.\n\n{precio:tecla-enter-gigante-usb} con envío incluido. Etiqueta a quien más lo necesita en tu trabajo 👇', etiquetas: '#Oficina #Regalos' },
+    texto: 'Hay días en la oficina que piden esto 😤⌨️ Es un cojín en forma de tecla Enter, se conecta por USB y sí funciona: le pegas y hace Enter.\n\n{precio:tecla-enter-gigante-usb} con envío incluido. ¿Quién lo necesita más en tu trabajo? 👇', etiquetas: '#Oficina #Regalos' },
 
   { id: '15-tres-grabar', tipo: 'tres', formato: 'reel', titulo: '3 cosas para grabar mejor', gancho: ['3 cosas', 'para grabar mejor'], pulso: 120,
     productos: [
-      { id: 'aro-de-luz-rgb-tripode', nombre: 'Aro de luz RGB', apoyo: '12 pulgadas y con trípode', tema: 'tinta' },
+      { id: 'aro-de-luz-rgb-tripode', nombre: 'Aro de luz RGB', apoyo: '12 pulgadas, con trípode. Se vende uno', tema: 'tinta' },
       { id: 'kit-grabar-videos-celular', nombre: 'Kit para grabar', apoyo: 'Trípode, luz y micrófono', tema: 'maiz' },
-      { id: 'cable-tipo-c-con-soporte', nombre: 'Cable con soporte', apoyo: 'Carga y sostiene tu celular', tema: 'lavado' }],
-    texto: '¿Grabas para TikTok o haces lives? 🎥 Tres cosas que ayudan:\n\n1. Aro de luz RGB con trípode: {precio:aro-de-luz-rgb-tripode}\n2. Kit con trípode, luz y micrófono: {precio:kit-grabar-videos-celular}\n3. Cable tipo C con soporte: {precio:cable-tipo-c-con-soporte}\n\nGuarda este video para armar tu set 📌', etiquetas: '#CreadoresDeContenido #TikTokElSalvador' },
+      { id: 'cable-tipo-c-con-soporte', nombre: 'Cable con soporte', apoyo: 'Tipo C: carga y sostiene tu celular', tema: 'lavado' }],
+    texto: '¿Grabas para TikTok o haces lives? 🎥 Tres cosas que ayudan:\n\n1. Aro de luz RGB de 12 pulgadas con trípode (se vende uno): {precio:aro-de-luz-rgb-tripode}\n2. Kit con trípode, luz y micrófono: {precio:kit-grabar-videos-celular}\n3. Cable tipo C con soporte: {precio:cable-tipo-c-con-soporte}\n\nGuarda este video para armar tu set 📌', etiquetas: '#CreadoresDeContenido #TikTokElSalvador' },
 
   { id: '16-orden', tipo: 'carrusel', formato: 'post', hasta: '2027-01-31', titulo: 'Casa ordenada', tema: 'lavado',
     titular: ['Tu casa,', 'en orden'],
@@ -131,13 +131,13 @@ const PIEZAS = [
     texto: '¿Es tu primera vez comprando en línea? Así de fácil es en Kbal 👇\n\nEliges, escribes tu dirección y pagas en efectivo cuando te llega. Sin tarjeta y sin costo de envío.', etiquetas: '#CompraFacil #TiendaEnLinea' },
 
   { id: '18-fuente-mascotas', tipo: 'producto', formato: 'post', titulo: 'Agua en movimiento', tema: 'anil',
-    producto: 'fuente-de-agua-mascotas', titular: ['Agua que se', 'mueve para ellos'], nombre: 'Bebedero tipo fuente para mascotas',
-    texto: 'Para el que se queda viendo el chorro del lavamanos 🐱💧 Esta fuente deja caer el agua en chorritos para que tu perro o gato beba agua en movimiento.\n\n{precio:fuente-de-agua-mascotas} con envío incluido. Enséñanos a tu mascota en los comentarios 👇', etiquetas: '#Mascotas #PerrosYGatos' },
+    producto: 'fuente-de-agua-mascotas', titular: ['Agua que se', 'mueve para ellos'], nombre: 'Bebedero tipo fuente para mascotas', nota: 'La foto enseña dos; se vende uno',
+    texto: 'Para el que se queda viendo el chorro del lavamanos 🐱💧 Esta fuente deja caer el agua en chorritos para que tu perro o gato beba agua en movimiento.\n\n{precio:fuente-de-agua-mascotas} con envío incluido. La foto enseña dos; se vende uno. Enséñanos a tu mascota en los comentarios 👇', etiquetas: '#Mascotas #PerrosYGatos' },
 
   { id: '19-tres-mascotas', tipo: 'tres', formato: 'reel', titulo: '3 cosas para tu mascota', gancho: ['3 cosas', 'para tu mascota'], pulso: 90,
     productos: [
       { id: 'kit-aseo-para-mascotas', nombre: 'Kit de aseo', apoyo: 'Máquina, tijeras y cortaúñas', tema: 'maiz' },
-      { id: 'fuente-de-agua-mascotas', nombre: 'Fuente de agua', apoyo: 'Agua en movimiento', tema: 'lavado' },
+      { id: 'fuente-de-agua-mascotas', nombre: 'Fuente de agua', apoyo: 'Agua en movimiento. Se vende una', tema: 'lavado' },
       { id: 'spray-antiaranazos-mascotas', nombre: 'Spray antiarañazos', apoyo: 'Para cuidar tus muebles', tema: 'tinta' }],
     texto: 'Porque en la casa manda quien tiene cuatro patas 🐾\n\n1. Kit de aseo con máquina: {precio:kit-aseo-para-mascotas}\n2. Bebedero tipo fuente: {precio:fuente-de-agua-mascotas}\n3. Spray antiarañazos: {precio:spray-antiaranazos-mascotas}\n\n¿Cómo se llama tu mascota? 👇', etiquetas: '#Mascotas #PerrosYGatos' },
 
@@ -149,8 +149,8 @@ const PIEZAS = [
     texto: 'El car wash, en tu cochera 🚗💦\n\n1. Hidrolavadora portátil de batería: {precio:hidrolavadora-portatil-bateria}\n2. Cepillo giratorio con depósito de jabón: {precio:cepillo-giratorio-lavar-auto}\n3. Mini aspiradora inalámbrica: {precio:mini-aspiradora-inalambrica}\n\n¿Cada cuánto lavas el tuyo? Di la verdad 😅', etiquetas: '#Carros #CarWash' },
 
   { id: '21-comal', tipo: 'producto', formato: 'post', titulo: 'Todo en un solo comal', tema: 'anil',
-    producto: 'comal-redondo-doble-asa', titular: ['El almuerzo entero,', 'en un solo comal'], nombre: 'Comal redondo antiadherente',
-    texto: 'Tortillas, carne y verduras en la misma tanda 🥩🌽 Mide unos 50 cm, es antiadherente y tiene dos asas para moverlo.\n\n{precio:comal-redondo-doble-asa} con envío incluido. ¿Qué cocinas primero? 👇', etiquetas: '#Cocina #CarneAsada' },
+    producto: 'comal-redondo-doble-asa', titular: ['El almuerzo entero,', 'en un solo comal'], nombre: 'Comal redondo antiadherente', nota: 'No incluye la cocina de la foto',
+    texto: 'Tortillas, carne y verduras en la misma tanda 🥩🌽 Mide unos 50 cm, es antiadherente y tiene dos asas para moverlo.\n\n{precio:comal-redondo-doble-asa} con envío incluido; la cocina de la foto no viene. ¿Qué cocinas primero? 👇', etiquetas: '#Cocina #CarneAsada' },
 ];
 
 module.exports = { TIENDA, CIERRE, ETIQUETAS, PIEZAS };
