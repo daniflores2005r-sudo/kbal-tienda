@@ -93,10 +93,13 @@ function nombres(z) {
 function publicaciones() {
   return PIEZAS.map(z => { const texto = conPrecios(z.texto) + '\n\n' + CIERRE + '\n\n' + ETIQUETAS + ' ' + z.etiquetas, archivos = nombres(z), n = (texto.match(/#/g) || []).length;
     if (n > 5) throw new Error(`${z.id}: lleva ${n} etiquetas; Instagram y TikTok aceptan cinco como máximo`);
+    if (texto.length > 2200) throw new Error(`${z.id}: el texto pasa de 2200 caracteres`);
     return { id: z.id, titulo: z.titulo, formato: z.formato, tipo: z.tipo, ia: !!z.ia, ...(z.hasta ? { hasta: z.hasta } : {}), ...(PORTADA[z.tipo] ? { portada: PORTADA[z.tipo] } : {}), medios: archivos.map(f => URL_BASE + f), texto }; });
 }
 
-(async () => {
+module.exports = { publicaciones, datos };
+
+if (require.main === module) (async () => {
   const arg = process.argv.slice(2);
   if (arg[0] === '--parte') return parte(PIEZAS.find(z => z.id === arg[1]), arg[2], +arg[3], +arg[4], +arg[5]);
   fs.mkdirSync(SAL, { recursive: true });

@@ -324,7 +324,11 @@ pruebas/                   pruebas automáticas (no forman parte del sitio)
   ```
 
   Hace falta `ffmpeg`. Si cambia el precio de un producto que sale en una pieza, hay que volver a hacerla. Lo ya hecho se
-  copia en `app/public/redes/` del sitio de Higgsfield, para que las redes lo tomen de `/redes/` en la tienda.
+  copia en `app/public/redes/` del sitio de Higgsfield, para que las redes lo tomen de `/redes/` en la tienda
+  (`bash redes/estudio/al-sitio.sh carpeta-del-sitio` hace las dos cosas).
+
+  `node redes/estudio/calendario.js instagram facebook` dice qué sigue y qué día, y con `--json` da los datos que pide
+  Metricool para programarlo. Lo programado se anota en `redes/calendario.json`, para no repetir nada en la misma red.
 
 Pruebas (Node 18 o superior):
 
