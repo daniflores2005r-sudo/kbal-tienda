@@ -90,12 +90,14 @@ function nombres(z) {
 }
 
 /* ── textos: lo que se programa en cada red ── */
-function publicaciones() {
-  return PIEZAS.map(z => { const texto = conPrecios(z.texto) + '\n\n' + CIERRE + '\n\n' + ETIQUETAS + ' ' + z.etiquetas, archivos = nombres(z), n = (texto.match(/#/g) || []).length;
-    if (n > 5) throw new Error(`${z.id}: lleva ${n} etiquetas; Instagram y TikTok aceptan cinco como máximo`);
-    if (texto.length > 2200) throw new Error(`${z.id}: el texto pasa de 2200 caracteres`);
-    return { id: z.id, titulo: z.titulo, formato: z.formato, tipo: z.tipo, ia: !!z.ia, ...(z.hasta ? { hasta: z.hasta } : {}), ...(PORTADA[z.tipo] ? { portada: PORTADA[z.tipo] } : {}), medios: archivos.map(f => URL_BASE + f), texto }; });
+function publicacion(z) {
+  datos(z); const texto = conPrecios(z.texto) + '\n\n' + CIERRE + '\n\n' + ETIQUETAS + ' ' + z.etiquetas, archivos = nombres(z), n = (texto.match(/#/g) || []).length;
+  if (n > 5) throw new Error(`${z.id}: lleva ${n} etiquetas; Instagram y TikTok aceptan cinco como máximo`);
+  if (texto.length > 2200) throw new Error(`${z.id}: el texto pasa de 2200 caracteres`);
+  return { id: z.id, titulo: z.titulo, formato: z.formato, tipo: z.tipo, ia: !!z.ia, ...(z.hasta ? { hasta: z.hasta } : {}), ...(PORTADA[z.tipo] ? { portada: PORTADA[z.tipo] } : {}), medios: archivos.map(f => URL_BASE + f), texto };
 }
+/* con «salta», las que tienen un problema (un producto agotado, un precio que ya no cumple) quedan fuera y se anotan ahí */
+const publicaciones = salta => PIEZAS.flatMap(z => { try { return [publicacion(z)]; } catch (e) { if (!salta) throw e; salta[z.id] = e.message; return []; } });
 
 module.exports = { publicaciones, datos };
 

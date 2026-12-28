@@ -327,8 +327,10 @@ pruebas/                   pruebas automáticas (no forman parte del sitio)
   copia en `app/public/redes/` del sitio de Higgsfield, para que las redes lo tomen de `/redes/` en la tienda
   (`bash redes/estudio/al-sitio.sh carpeta-del-sitio` hace las dos cosas).
 
-  `node redes/estudio/calendario.js instagram facebook` dice qué sigue y qué día, y con `--json` da los datos que pide
-  Metricool para programarlo. Lo programado se anota en `redes/calendario.json`, para no repetir nada en la misma red.
+  `node redes/estudio/calendario.js instagram facebook tiktok` dice qué sigue y qué día. Con `--buffer` da los datos que
+  pide Buffer para programarlo (el plan gratis son tres redes y diez publicaciones en cola por red, sin tope al mes) y
+  con `--json`, los que pide Metricool (el plan gratis publica 20 al mes, contando una por cada red). Lo programado se
+  anota en `redes/calendario.json`, para no repetir nada en la misma red. Se publican en el orden de `redes/piezas.js`.
 
 Pruebas (Node 18 o superior):
 
