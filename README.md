@@ -24,8 +24,8 @@ para editar.
 2. [Prueba los pedidos por correo](#2-prueba-los-pedidos-por-correo) (una sola vez, unos 5 minutos).
 3. [Cambia tus productos](#3-tus-productos) (cuando quieras).
 
-> Los productos salen de tu catálogo de **Drop**, con sus fotos y su «Precio sugerido». Este repositorio es público: el
-> precio que te cobra el proveedor no va aquí.
+> Los productos salen de tu catálogo de **Drop**, con sus fotos. Los precios son los de tu tienda, con el envío ya
+> incluido. Este repositorio es público: el precio que te cobra el proveedor no va aquí.
 
 ---
 
@@ -288,6 +288,7 @@ recursos/app.js            interfaz
 recursos/estilos.css       estilos
 recursos/fuentes/          tipografías (licencia OFL)
 imagenes/                  productos y marca
+redes/                     videos e imágenes para las redes (no forman parte del sitio)
 wrangler.jsonc             publicación en Cloudflare Workers: solo archivos, sin código de servidor
 .assetsignore              lo que Cloudflare Workers no publica
 pruebas/                   pruebas automáticas (no forman parte del sitio)
@@ -312,6 +313,18 @@ pruebas/                   pruebas automáticas (no forman parte del sitio)
   tal cual en `app/public/`; `index.html` y `404.html`, en `app/src/tienda/`, y los responde `app/src/server.ts`. Para
   actualizarla se copian esos archivos y se vuelve a desplegar. Ese alojamiento agrega a cada página su distintivo y unos
   scripts en línea; la CSP bloquea los scripts, y los avisos que eso deja en la consola son normales.
+
+- Redes: `redes/piezas.js` es el plan de publicaciones (qué se publica, con qué productos y con qué texto). De ahí salen
+  los videos y las imágenes, con los precios de `productos.js`:
+
+  ```
+  node redes/estudio/hacer.js            # todas las piezas → redes/salida/ (no se guarda en el repositorio)
+  node redes/estudio/hacer.js 04 12      # solo las que empiezan con 04 y con 12
+  node redes/estudio/hacer.js --textos   # solo publicaciones.json, con los textos y precios al día
+  ```
+
+  Hace falta `ffmpeg`. Si cambia el precio de un producto que sale en una pieza, hay que volver a hacerla. Lo ya hecho se
+  copia en `app/public/redes/` del sitio de Higgsfield, para que las redes lo tomen de `/redes/` en la tienda.
 
 Pruebas (Node 18 o superior):
 

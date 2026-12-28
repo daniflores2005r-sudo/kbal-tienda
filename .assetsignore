@@ -2,6 +2,7 @@
 .*
 /node_modules
 /pruebas
+/redes
 /README.md
 /package.json
 /package-lock.json

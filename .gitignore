@@ -4,6 +4,9 @@ node_modules/
 # Resultados de las pruebas
 pruebas/resultados/
 
+# Videos e imágenes de redes ya hechos (se vuelven a hacer con redes/estudio/hacer.js)
+redes/salida/
+
 # Archivos del sistema y del editor
 .DS_Store
 Thumbs.db
