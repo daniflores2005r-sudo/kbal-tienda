@@ -71,9 +71,9 @@ function logo(pa,an,col,punto='#F6B93B'){const s=S('svg',{width:an,height:an*76/
 function foto(pa,id,an,al){const f=D.fotos[id];
   if(f.suelto){const k=Math.min(an/f.an,al/f.al),e=H(`<div class="abs suelto"><img src="/redes/fotos/${id}.webp" style="width:${f.an*k}px;height:${f.al*k}px"></div>`,pa);e.an=f.an*k;e.al=f.al*k;e.suelto=true;return e}
   const a=C(f.an/f.al,.62,1.3),w=Math.min(an,al*a)*.94,h=w/a,e=H(`<div class="abs cuadro" style="width:${w}px;height:${h}px"><img src="/redes/fotos/${id}.webp"></div>`,pa);e.an=w;e.al=h;return e}
-/* foto con escena dentro de una ficha: casi entera, sobre su propio fondo desenfocado */
+/* foto con escena dentro de una ficha: casi entera, fundida con su propio fondo desenfocado */
 function dentro(pa,id,an,al){const f=D.fotos[id],k=Math.min(Math.max(an/f.an,al/f.al),Math.min(an/f.an,al/f.al)*(f.an<f.al*.95?1.14:1.35)),w=f.an*k,h=f.al*k,u=`/redes/fotos/${id}.webp`;
-  H(`<img class="abs" src="${u}" style="width:${an}px;height:${al}px;object-fit:cover;filter:blur(22px) brightness(.9);transform:scale(1.18)">`,pa);H(`<img class="abs" src="${u}" style="left:${(an-w)/2}px;top:${(al-h)/2}px;width:${w}px;height:${h}px">`,pa)}
+  H(`<img class="abs" src="${u}" style="width:${an}px;height:${al}px;object-fit:cover;filter:blur(22px) brightness(.9);transform:scale(1.18)">`,pa);const lado=w<an-2?'right':h<al-2?'bottom':'',m=lado?`-webkit-mask-image:linear-gradient(to ${lado},transparent,#000 14%,#000 86%,transparent)`:'';H(`<img class="abs" src="${u}" style="left:${(an-w)/2}px;top:${(al-h)/2}px;width:${w}px;height:${h}px;${m}">`,pa)}
 function rombo(pa,lado,col){const e=H(`<div class="abs rombo" style="width:${lado}px;height:${lado}px;background:${col}"></div>`,pa);e.an=e.al=lado;return e}
 function precio(pa,txt,t){const[a,c]=txt.split('.'),e=H(`<div class="abs precio" style="color:${t.sfg}"><i style="background:${t.sello}"></i><b>${a}<sup>.${c}</sup></b><u>envío gratis</u></div>`,pa);e.an=e.al=470;return e}
 /* línea de texto que se ajusta al ancho: letra lo más grande posible sin pasar de «tam» */
