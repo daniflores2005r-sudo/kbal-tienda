@@ -34,7 +34,7 @@
   "organizador-asiento-para-auto": { "modo": "foto" },
   "organizador-ollas-8-niveles": { "modo": "suelto", "zona": [0.235, 0.255, 0.745, 0.6], "borra": [[0, 0.155, 0.068, 0.125], [0, 0.35, 0.013, 0.115], [0, 0.545, 0.053, 0.055], [0, 0.595, 0.038, 0.05]] },
   "picador-manual-cuerda": { "modo": "suelto", "zona": [0.36, 0.26, 0.64, 0.56] },
-  "proyector-astronauta-galaxia": { "modo": "foto", "zona": [0.37, 0.215, 0.63, 0.61] },
+  "proyector-astronauta-galaxia": { "modo": "foto", "zona": [0.37, 0.215, 0.63, 0.61], "tapa": [[0, 0, 0.115, 0.085]] },
   "pulsera-inteligente-m9": { "modo": "suelto", "zona": [0.22, 0.15, 0.56, 0.53], "x4": true },
   "reflector-solar-sensor": { "modo": "suelto", "zona": [0.33, 0.25, 0.67, 0.73] },
   "rodillera-deportiva-correas": { "modo": "suelto" },
