@@ -1785,6 +1785,19 @@ abbr[title] {
   gap: var(--e-6) var(--e-3);
 }
 
+.ver-mas {
+  display: flex;
+  margin: var(--e-8) auto 0;
+}
+
+/* Las fichas que se agregan al final empujan hacia abajo lo que sigue. Si el navegador lo dejara quieto en la pantalla,
+   quien ya llegó al final no vería los productos nuevos */
+.ver-mas,
+.como-comprar,
+.pie {
+  overflow-anchor: none;
+}
+
 @media (min-width: 37.5em) {
   .catalogo {
     padding-top: var(--e-5);

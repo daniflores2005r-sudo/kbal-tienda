@@ -85,6 +85,16 @@ function producto(id) {
   return encontrado;
 }
 
+/** Un catálogo de n productos con nombres distintos: la mitad en «hogar» y los demás en «oficina» y «tecnologia». */
+const catalogoDe = (n) => Array.from({ length: n }, (_, i) => ({
+  id: 'articulo-' + (i + 1),
+  nombre: ['Vela', 'Taza', 'Lámpara', 'Cuadro'][i % 4] + ' número ' + (i + 1),
+  categoria: ['hogar', 'hogar', 'oficina', 'tecnologia'][i % 4],
+  precio: 5 + (i * 7) % 50,
+  imagen: SVG
+}));
+const TANDA = 48; // fichas que la tienda pinta de una vez
+
 // ------------------------------------------------------------------------------------------------
 //  Configuraciones
 // ------------------------------------------------------------------------------------------------
@@ -354,9 +364,36 @@ class Tienda {
       .filter((f) => f.getClientRects().length > 0).map((f) => f.getAttribute('data-prueba').replace('ficha-', '')));
   }
 
+  /** Va hasta el final de la lista, y toca «Ver más productos» si hace falta, hasta que haya n fichas pintadas. */
+  async deslizarHasta(n) {
+    for (let hay = await this.fichas.count(); hay < n;) {
+      if (await this.el('ver-mas').isVisible()) await this.el('ver-mas').click();
+      else await this.pagina.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      hay = await hasta(async () => {
+        const ahora = await this.fichas.count();
+        assert.ok(ahora > hay, 'no llegan más fichas: hay ' + hay + ' de ' + n);
+        return ahora;
+      });
+    }
+  }
+
+  /**
+   * La cuadrícula muestra esos productos y ninguno más, en ese orden. Las listas largas se pintan por tandas: al
+   * principio están los primeros y, al deslizar, tienen que llegar todos. Después la página vuelve a donde estaba.
+   */
   async muestraProductos(esperados, mensaje) {
     const ids = esperados.map((p) => p.id);
-    await hasta(async () => assert.deepEqual(await this.idsVisibles(), ids, mensaje));
+    await hasta(async () => {
+      const vistos = await this.idsVisibles();
+      assert.deepEqual(vistos, ids.slice(0, Math.max(vistos.length, TANDA)), mensaje);
+    });
+    if (ids.length <= TANDA) return;
+    const altura = await this.pagina.evaluate(() => window.scrollY);
+    await hasta(async () => {
+      await this.deslizarHasta(ids.length);
+      assert.deepEqual(await this.idsVisibles(), ids, mensaje);
+    });
+    await this.pagina.evaluate((y) => window.scrollTo(0, y), altura);
   }
 
   hash() { return this.pagina.evaluate(() => location.hash); }
@@ -626,7 +663,7 @@ async function dobleToque(t, [x, y], cambia) {
 
 module.exports = {
   N, assert, prueba, hasta, limpio, visible, oculto, texto, textoEs, contiene, tieneFoco, enfocado,
-  RAIZ, CONFIG_REAL, DEPARTAMENTOS, REAL, VISIBLES, PRUEBA, PRODUCTOS, CATEGORIAS, SVG, producto,
+  RAIZ, CONFIG_REAL, DEPARTAMENTOS, REAL, VISIBLES, PRUEBA, PRODUCTOS, CATEGORIAS, SVG, producto, catalogoDe, TANDA,
   configuracion, comoScript, CORREO_TIENDA, URL_PROPIA, SIN_PEDIDOS, WEB3FORMS, FORMSUBMIT, PERSONALIZADO,
   CLIENTE, CLIENTE_NORMALIZADO, CAMPOS, OBLIGATORIOS, CARRITO,
   EXITO, EXITO_FORMSUBMIT, ACTIVACION, ERROR_500, NO_JSON, ABORTAR, SIN_CONSULTA, RETENER, MOVIL, ESCRITORIO,

@@ -215,7 +215,9 @@ prueba('un producto agotado se puede ver pero no agregar, y no se anuncia como o
 prueba('al cerrar se conserva la posición de la página y la búsqueda', { catalogo: 'real' }, async (t) => {
   await t.abrir();
   const lista = N.filtrarProductos(REAL.productos, {});
-  const lejano = lista[Math.floor(lista.length * 0.7)].id;
+  const puesto = Math.floor(lista.length * 0.7);
+  const lejano = lista[puesto].id;
+  await t.deslizarHasta(puesto + 1);
   await t.ficha(lejano).scrollIntoViewIfNeeded();
   const antes = await t.pagina.evaluate(() => scrollY);
   assert.ok(antes > 300, 'la página debe estar desplazada');

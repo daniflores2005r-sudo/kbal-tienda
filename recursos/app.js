@@ -168,7 +168,7 @@
   }
 
   const ICONOS_CATEGORIA = ['tecnologia', 'hogar', 'cocina', 'ecologicos', 'cuidado-personal', 'ropa-accesorios',
-    'oficina', 'deportes-gym', 'auto', 'mascotas'];
+    'oficina', 'deportes-gym', 'auto', 'mascotas', 'juguetes', 'salud', 'herramientas', 'viaje'];
 
   // Una categoría nueva del dueño lleva el ícono genérico
   function iconoCategoria(id) {
@@ -228,7 +228,9 @@
   let vistaPrevia = '';           // vista desde la que se llegó a la entrada actual
   let irArriba = false;           // el logotipo pide volver al inicio de la página
   const posiciones = {};          // desplazamiento de cada entrada del historial
+  const fichasDe = {};            // y cuántas fichas había pintadas: sin ellas la página no alcanza para volver ahí
   let ultimaPosicion = 0;         // último desplazamiento del catálogo
+  let ultimasFichas = 0;          // y las fichas que había
 
   function analizarRuta(hash) {
     const limpio = String(hash || '').replace(/^#/, '').split('?')[0].replace(/^\/+|\/+$/g, '');
@@ -282,7 +284,10 @@
   // Antes de salir de una entrada se anota hasta dónde iba el cliente
   function anotarPosicion() {
     posiciones[indice] = window.pageYOffset;
-    if (vista === 'catalogo') ultimaPosicion = window.pageYOffset;
+    fichasDe[indice] = pintadas;
+    if (vista !== 'catalogo') return;
+    ultimaPosicion = window.pageYOffset;
+    ultimasFichas = pintadas;
   }
 
   // «Atrás» o «adelante»: la entrada a la que se llega ya tiene su número, su búsqueda y su posición
@@ -357,7 +362,11 @@
     if (dialogoActivo && dialogoActivo !== deseado) cerrarPorRuta(!cambiaVista);
 
     if (cambiaVista) mostrarVista(nueva);
-    if (nueva === 'catalogo') pintarCatalogo();
+    if (nueva === 'catalogo') { // con las fichas que hagan falta para el desplazamiento de más abajo
+      const anotadas = origen === 'historial' || origen === 'inicio' ? fichasDe[indice] : 0;
+      const deAntes = cambiaVista && anterior !== 'gracias' && !irArriba ? ultimasFichas : 0;
+      pintarCatalogo(anotadas || deAntes);
+    }
     if (nueva === 'pagar') pintarResumen();
     if (nueva === 'gracias') pintarGracias();
 
@@ -387,6 +396,7 @@
 
     if (producto && (dialogoActivo !== deseado || seleccion.producto !== producto)) prepararProducto(producto);
     if (deseado && dialogoActivo !== deseado) abrirDialogo(deseado, origen);
+    if (producto) window.setTimeout(acercarFicha, 100);
     medir();
     ponerTitulo(ruta.tipo, producto);
     if (nueva === 'pagar' && errorSinVer) {
@@ -486,7 +496,10 @@
     if (!destino || !document.body.contains(destino) || !destino.offsetParent) {
       destino = null;
       if (dialogo.id === 'panel-carrito') destino = $('boton-carrito');
-      else if (seleccion) destino = document.querySelector('[data-prueba="ficha-' + seleccion.producto.id + '"] a');
+      else if (seleccion) {
+        completarFichas(resultados.indexOf(seleccion.producto) + 1);
+        destino = document.querySelector('[data-prueba="ficha-' + seleccion.producto.id + '"] a');
+      }
     }
     if (destino) enfocar(destino);
   }
@@ -523,7 +536,16 @@
      Catálogo
      ========================================================================== */
 
+  // Con cientos de productos, pintarlos todos de una vez hace esperar en un teléfono sencillo: se pinta la primera
+  // tanda y las demás se agregan al acercarse al final. Tras unas cuantas seguidas hace falta tocar «Ver más
+  // productos»; si no, nunca se alcanzaría el pie de la página
+  const FICHAS_POR_TANDA = 48;    // llena las filas de 2, 3 y 4 columnas
+  const TANDAS_SEGUIDAS = 3;
+
   let catalogoPintado = '';       // filtros con los que se pintó la cuadrícula por última vez
+  let resultados = [];            // los productos que cumplen esos filtros
+  let pintadas = 0;               // cuántos de ellos ya tienen su ficha en la cuadrícula
+  let vigia = null;               // avisa que el final de la cuadrícula está cerca de la pantalla
 
   function nombreCategoria(id) {
     const categoria = categorias.find(function (c) { return c.id === id; });
@@ -609,27 +631,62 @@
     return item;
   }
 
-  function pintarCatalogo() {
+  // Agrega fichas al final, por tandas completas, hasta tener al menos esas. Las que ya están no se tocan
+  function completarFichas(minimo) {
+    const hasta = Math.min(Math.ceil(minimo / FICHAS_POR_TANDA) * FICHAS_POR_TANDA, resultados.length);
+    if (hasta > pintadas) {
+      const fragmento = document.createDocumentFragment();
+      resultados.slice(pintadas, hasta).forEach(function (producto) { fragmento.appendChild(crearFicha(producto)); });
+      $('cuadricula').appendChild(fragmento);
+      pintadas = hasta;
+    }
+    vigilarFinal();
+  }
+
+  // Lo que falta llega solo o con el botón. Cuál de los dos toca depende únicamente de las tandas que hay: así, al
+  // volver a una entrada del historial, la página queda igual que estaba
+  function vigilarFinal() {
+    const faltan = pintadas < resultados.length;
+    const tandas = pintadas / FICHAS_POR_TANDA;
+    const boton = $('ver-mas'); // recién publicada, el navegador puede tener guardado un index.html que no lo trae
+    const solas = Boolean(vigia) && (!boton || tandas % (TANDAS_SEGUIDAS + 1) !== 0);
+    if (boton) boton.hidden = !faltan || solas;
+    if (!vigia) return;
+    vigia.disconnect(); // y al vigilar de nuevo avisa enseguida si el final sigue cerca
+    if (faltan && solas) vigia.observe($('cuadricula').lastElementChild);
+  }
+
+  // Al cerrar la ventana de un producto el foco pasa a su ficha. Quien entró por un enlace quizá aún no la tiene: se
+  // llega a ella por tandas mientras mira la ventana, para que no espere al cerrarla
+  function acercarFicha() {
+    if (dialogoActivo !== $('ventana-producto') || resultados.indexOf(seleccion.producto) < pintadas) return;
+    completarFichas(pintadas + FICHAS_POR_TANDA);
+    window.setTimeout(acercarFicha, 100);
+  }
+
+  // minimo: las fichas que había en el lugar al que se vuelve
+  function pintarCatalogo(minimo) {
     if (!catalogoListo) return;
     const filtros = { categoria: categoriaActiva, busqueda: busqueda, orden: orden };
     const huella = JSON.stringify(filtros);
-    if (huella === catalogoPintado) return; // abrir una ventana no vuelve a pintar lo de atrás
+    if (huella === catalogoPintado) { // abrir una ventana no vuelve a pintar lo de atrás
+      if (minimo > pintadas) completarFichas(minimo);
+      return;
+    }
     catalogoPintado = huella;
 
-    const lista = N.filtrarProductos(productos, filtros);
-    const cuadricula = $('cuadricula');
-    const fragmento = document.createDocumentFragment();
-    lista.forEach(function (producto) { fragmento.appendChild(crearFicha(producto)); });
-    vaciar(cuadricula);
-    cuadricula.appendChild(fragmento);
-    cuadricula.hidden = !lista.length;
+    resultados = N.filtrarProductos(productos, filtros);
+    vaciar($('cuadricula'));
+    pintadas = 0;
+    completarFichas(minimo > FICHAS_POR_TANDA ? minimo : FICHAS_POR_TANDA);
+    $('cuadricula').hidden = !resultados.length;
 
-    $('contador-resultados').textContent = plural(lista.length, 'producto', 'productos');
+    $('contador-resultados').textContent = plural(resultados.length, 'producto', 'productos');
     const titulo = categoriaActiva === 'todos' ? 'Productos' : nombreCategoria(categoriaActiva);
     if ($('titulo-productos').textContent !== titulo) $('voz').textContent = titulo;
     $('titulo-productos').textContent = titulo;
-    $('sin-resultados').hidden = lista.length > 0;
-    if (!lista.length) {
+    $('sin-resultados').hidden = resultados.length > 0;
+    if (!resultados.length) {
       const termino = busqueda.trim();
       $('sin-resultados-titulo').textContent = termino
         ? 'No encontramos productos para "' + termino + '"'
@@ -666,7 +723,7 @@
     if (!cambio || vista !== 'catalogo') return;
     // Se busca en toda la tienda: la categoría vuelve a «Todos». Es una entrada nueva: «atrás» quita la búsqueda
     if (empieza || enOtraEntrada) {
-      posiciones[indice] = window.pageYOffset;
+      anotarPosicion();
       indice += 1;
       vistaPrevia = vista;
       try {
@@ -745,6 +802,21 @@
       if (!producto) return;
       if (producto.opciones.length) navegar(rutaProducto(producto.id));
       else agregar(producto, {}, 1);
+    });
+
+    // Sin IntersectionObserver las tandas llegan solo con el botón
+    if ('IntersectionObserver' in window) {
+      vigia = new window.IntersectionObserver(function (avisos) {
+        const ultima = $('cuadricula').lastElementChild;
+        const cerca = avisos.some(function (aviso) { return aviso.isIntersecting && aviso.target === ultima; });
+        if (cerca) completarFichas(pintadas + FICHAS_POR_TANDA);
+      }, { rootMargin: '300% 0px' }); // tres pantallas antes: al deslizar nadie llega a ver el hueco
+    }
+    if ($('ver-mas')) $('ver-mas').addEventListener('click', function () {
+      const primera = pintadas;
+      completarFichas(pintadas + FICHAS_POR_TANDA);
+      enfocar($('cuadricula').children[primera].querySelector('a'));
+      ultimoActivador = null; // este botón no abre ventanas: al cerrar la próxima, el foco no vuelve a él
     });
 
     // El logotipo vuelve al inicio: toda la tienda, sin búsqueda y desde arriba
@@ -2057,7 +2129,8 @@
     // Se guarda el desplazamiento para recuperarlo al recargar o al volver desde otra página
     const anotar = function () {
       anotarPosicion();
-      guardar('sessionStorage', CLAVE_POSICION, { posiciones: posiciones, ultima: ultimaPosicion, orden: orden });
+      guardar('sessionStorage', CLAVE_POSICION, { posiciones: posiciones, fichas: fichasDe, ultima: ultimaPosicion,
+        ultimasFichas: ultimasFichas, orden: orden });
     };
     window.addEventListener('pagehide', anotar);
     document.addEventListener('visibilitychange', function () {
@@ -2123,7 +2196,9 @@
       const anotado = leerGuardado('sessionStorage', CLAVE_POSICION);
       if (esObjeto(anotado) && esObjeto(anotado.posiciones)) {
         Object.assign(posiciones, anotado.posiciones);
+        Object.assign(fichasDe, anotado.fichas);
         ultimaPosicion = Number(anotado.ultima) || 0;
+        ultimasFichas = Number(anotado.ultimasFichas) || 0;
         $('ordenar').value = anotado.orden;
         orden = $('ordenar').value || 'destacados';
       }

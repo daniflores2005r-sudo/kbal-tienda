@@ -460,9 +460,11 @@
     return (numeroOCero(b.producto.precio) - numeroOCero(a.producto.precio)) || porOrden(a, b);
   }
 
+  // Uno solo para todos los nombres: con localeCompare se crearía otro en cada comparación, y eso es lo lento
+  const COMPARADOR = new Intl.Collator('es', { sensitivity: 'base' });
+
   function porNombre(a, b) {
-    return aTexto(a.producto.nombre).localeCompare(aTexto(b.producto.nombre), 'es', { sensitivity: 'base' }) ||
-      porOrden(a, b);
+    return COMPARADOR.compare(aTexto(a.producto.nombre), aTexto(b.producto.nombre)) || porOrden(a, b);
   }
 
   // Elige el comparador; cualquier valor desconocido usa "destacados".
@@ -503,15 +505,35 @@
     return raizDe(una) === raizDe(otra);
   }
 
-  // ¿El texto trae la palabra tal cual (también a medio escribir) u otra con la misma raíz?
+  const FINALES = ['', 'a', 'as', 'e', 'es', 'o', 'os', 's'];
+
+  // Prepara una palabra para buscarla en todo el catálogo: saca las que son la misma ('luz' → 'luces'; 'roja' → 'rojo',
+  // 'rojas'…) y el comienzo que comparten. Sacar la raíz de cada palabra de cada producto haría esperar con cada letra.
+  function prepararPalabra(palabra) {
+    const formas = new Set();
+    [palabra, palabra.slice(0, -1), palabra.slice(0, -2)].forEach(function (base) {
+      [base, base.replace(/z$/, 'c'), base.replace(/c$/, 'z')].forEach(function (inicio) {
+        FINALES.forEach(function (final) {
+          if (esLaMisma(inicio + final, palabra)) { formas.add(inicio + final); }
+        });
+      });
+    });
+    let comienzo = palabra;
+    formas.forEach(function (forma) {
+      while (forma.indexOf(comienzo) !== 0) { comienzo = comienzo.slice(0, -1); }
+    });
+    return { escrita: palabra, formas: formas, comienzo: comienzo };
+  }
+
+  // ¿El texto trae la palabra tal cual (también a medio escribir) u otra de sus formas?
   function contienePalabra(texto, palabra) {
-    return texto.indexOf(palabra) !== -1 ||
-      texto.split(/[^a-z0-9]+/).some(function (otra) { return esLaMisma(otra, palabra); });
+    return texto.indexOf(palabra.escrita) !== -1 || (texto.indexOf(palabra.comienzo) !== -1 &&
+      texto.split(/[^a-z0-9]+/).some(function (otra) { return palabra.formas.has(otra); }));
   }
 
   // ¿El texto trae la palabra escrita con espacios o guiones? 'powerbank' → 'power bank'; '5lb' → '5 lb'
   function contieneSeparada(texto, palabra) {
-    const letras = palabra.replace(/[^a-z0-9]+/g, '').split('');
+    const letras = palabra.escrita.replace(/[^a-z0-9]+/g, '').split('');
     return letras.length > 0 && new RegExp('(^|[^a-z0-9])' + letras.join('[^a-z0-9]*')).test(texto);
   }
 
@@ -523,7 +545,7 @@
     if (!Array.isArray(productos)) { return []; }
     const categoria = leer(filtros, 'categoria');
     const todas = categoria === 'todos' || categoria === '' || categoria === null || categoria === undefined;
-    const palabras = palabrasDeBusqueda(leer(filtros, 'busqueda'));
+    const palabras = palabrasDeBusqueda(leer(filtros, 'busqueda')).map(prepararPalabra);
     const candidatos = [];
     productos.forEach(function (producto, posicion) {
       if (esObjeto(producto) && (todas || producto.categoria === categoria)) {

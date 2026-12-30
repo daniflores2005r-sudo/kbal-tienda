@@ -1976,6 +1976,21 @@ describe('3. Catálogo', () => {
         });
       }
 
+      it('cualquier forma de una palabra encuentra a las demás', () => {
+        const familias = [
+          ['negro', 'negra', 'negros', 'negras'], ['rojo', 'roja', 'rojos', 'rojas'], ['gigante', 'giganta', 'gigantes', 'gigantas'],
+          ['short', 'shorts', 'shortes'], ['lápiz', 'lápices'], ['luz', 'luces'], ['top', 'tops'], ['mes', 'meses'], ['as', 'ases'],
+        ];
+        for (const familia of familias) {
+          for (const escrita of familia) {
+            const lista = N.prepararCatalogo([crudo('uno', 'Un ' + escrita)], [{ id: 'varios', nombre: 'Varios' }]).productos;
+            for (const buscada of familia) {
+              assert.deepStrictEqual(ids(N.filtrarProductos(lista, { busqueda: buscada })), ['uno'], `«${buscada}» encuentra «${escrita}»`);
+            }
+          }
+        }
+      });
+
       it('la búsqueda junta también respeta la categoría', () => {
         assert.deepStrictEqual(N.filtrarProductos(productos, { categoria: 'otra', busqueda: 'powerbank' }), []);
         assert.deepStrictEqual(ids(N.filtrarProductos(productos, { categoria: 'varios', busqueda: 'powerbank' })), ['bateria']);

@@ -2,7 +2,8 @@
 /* Catálogo: productos, categorías, orden, búsqueda y contenido fijo de la portada. */
 const {
   N, assert, prueba, hasta, limpio, visible, oculto, texto, textoEs, contiene, tieneFoco, enfocado,
-  REAL, VISIBLES, PRUEBA, PRODUCTOS, CATEGORIAS, WEB3FORMS, ESCRITORIO, producto
+  REAL, VISIBLES, PRUEBA, PRODUCTOS, CATEGORIAS, WEB3FORMS, EXITO, MOVIL, ESCRITORIO, producto, catalogoDe, TANDA,
+  QUIETO, CELULARES, centro, dobleToque
 } = require('./ayudantes.js');
 
 const plural = (n) => n + (n === 1 ? ' producto' : ' productos');
@@ -65,6 +66,22 @@ prueba('las categorías aparecen en orden, con «Todos» al principio y activo',
   assert.deepEqual(fichas.map((f) => f[0]), ['categoria-todos'].concat(VISIBLES.map((c) => 'categoria-' + c.id)));
   fichas.forEach((f, i) => assert.ok(f[1].includes(i ? VISIBLES[i - 1].nombre : 'Todos'), f.join(': ')));
   await t.categoriaActiva('todos');
+});
+
+const CON_ICONO = ['tecnologia', 'hogar', 'cocina', 'ecologicos', 'cuidado-personal', 'ropa-accesorios', 'oficina', 'deportes-gym',
+  'auto', 'mascotas', 'juguetes', 'salud', 'herramientas', 'viaje'];
+prueba('cada categoría lleva su propio ícono, y una que la tienda no conoce lleva el genérico', {
+  catalogo: {
+    categorias: CON_ICONO.concat('inventada').map((id) => ({ id: id, nombre: 'De ' + id })),
+    productos: CON_ICONO.concat('inventada').map((id) => ({ id: 'algo-de-' + id, nombre: 'Algo de ' + id, categoria: id, precio: 5 }))
+  }
+}, async (t) => {
+  await t.abrir();
+  const iconos = await t.el('categorias').locator('use').evaluateAll((lista) => lista.map((uso) => {
+    const dibujo = uso.getBBox();
+    return [uso.getAttribute('href'), dibujo.width > 5 && dibujo.height > 5];
+  }));
+  assert.deepEqual(iconos.slice(-15), CON_ICONO.concat('categoria').map((id) => ['#i-' + id, true]), 'el ícono y si dibuja algo');
 });
 
 prueba('cada categoría filtra sus productos, cambia la ruta, el título y el contador', { catalogo: 'real' }, async (t) => {
@@ -371,8 +388,24 @@ const alturaEs = (t, y, mensaje) => hasta(async () => {
   assert.ok(Math.abs(ahora - y) <= 2, (mensaje || 'posición de la página') + ': se esperaba ' + y + ' y está en ' + ahora);
 });
 const terminoEs = (t, termino) => hasta(async () => assert.equal(await t.control('buscador').inputValue(), termino, 'texto del buscador'));
+/**
+ * Las letras de la tienda llegan antes que app.js, ahora y al recargar. Si llegan justo después de recuperar la altura,
+ * lo de arriba cambia de alto y el navegador corre la página unos píxeles para que se siga viendo lo mismo.
+ */
+async function letrasPrimero(t) {
+  const cargarlas = () => t.pagina.evaluate(async () => {
+    while (!document.fonts.size) await new Promise((listo) => requestAnimationFrame(listo));
+    await Promise.all(Array.from(document.fonts, (letra) => letra.load()));
+  });
+  await cargarlas();
+  await t.pagina.route('**/recursos/app.js', async (ruta) => {
+    await cargarlas().catch(() => {});
+    await ruta.continue().catch(() => {});
+  });
+}
 async function bajar(t, y) {
   await visible(t.fichas.first());
+  await letrasPrimero(t);
   await t.pagina.evaluate((d) => window.scrollTo(0, d), y);
   await alturaEs(t, y);
 }
@@ -671,6 +704,370 @@ prueba('en Safari, volver desde otra página conserva lo buscado, aunque el nave
   });
   await terminoEs(t, 'yoga');
   await t.muestraProductos([producto('mat')]);
+});
+
+// ------------------------------------------------------------------------------------------------
+//  Con cientos de productos la lista se pinta por tandas
+// ------------------------------------------------------------------------------------------------
+const CIENTOS = catalogoDe(400);
+const DE_CIENTOS = N.prepararCatalogo(CIENTOS, CATEGORIAS);
+const idsDe = (filtros) => filtrar(filtros || {}, DE_CIENTOS).map((p) => p.id);
+/** Están pintadas las primeras n fichas de esa lista, sin saltarse ni repetir ninguna. */
+const hayFichas = (t, n, filtros, mensaje) => hasta(async () => assert.deepEqual(await t.idsVisibles(), idsDe(filtros).slice(0, n), mensaje));
+
+/** Baja la página como con el dedo hasta donde se pueda. Devuelve las veces que se vio el final antes de que llegaran las fichas. */
+const deslizar = (t) => t.pagina.evaluate(async (total) => {
+  const cuadricula = document.getElementById('cuadricula');
+  let huecos = 0;
+  for (let antes = -1; antes !== window.scrollY;) {
+    antes = window.scrollY;
+    window.scrollBy(0, 500);
+    const seVeElFinal = cuadricula.getBoundingClientRect().bottom < window.innerHeight;
+    if (seVeElFinal && cuadricula.childElementCount < total && document.getElementById('ver-mas').hidden) huecos += 1;
+    await new Promise((listo) => requestAnimationFrame(() => requestAnimationFrame(listo)));
+  }
+  return huecos;
+}, CIENTOS.length);
+
+/** Dónde va el cliente: la altura de la página, cuántas fichas hay y cuál tiene a media pantalla. */
+const dondeVa = (t) => t.pagina.evaluate(() => {
+  const fichas = Array.from(document.getElementById('cuadricula').children);
+  const enMedio = fichas.find((f) => f.getBoundingClientRect().bottom > window.innerHeight / 2);
+  return { altura: Math.round(window.scrollY), fichas: fichas.length, enMedio: enMedio && enMedio.textContent.match(/número \d+/)[0] };
+});
+const sigueEn = (t, lugar, mensaje) => hasta(async () => assert.deepEqual(await dondeVa(t), lugar, mensaje));
+
+const LEJANO = idsDe()[230];
+/** El cliente ya tocó «Ver más productos» y va por la ficha 231. Devuelve dónde quedó. */
+async function irLejos(t) {
+  await hayFichas(t, TANDA);
+  await letrasPrimero(t);
+  await t.deslizarHasta(5 * TANDA);
+  await t.ficha(LEJANO).evaluate((f) => f.scrollIntoView({ block: 'center' }));
+  await hayFichas(t, 6 * TANDA, {}, 'cerca del final llega otra tanda');
+  const lugar = await dondeVa(t);
+  assert.equal(lugar.enMedio, 'número 231');
+  return lugar;
+}
+
+[['un celular', MOVIL], ['una computadora', ESCRITORIO]].forEach(([donde, pantalla]) => {
+  prueba('en ' + donde + ' se pinta solo la primera tanda y el contador dice cuántos productos hay en total', { catalogo: CIENTOS, pantalla: pantalla }, async (t) => {
+    await t.abrir();
+    await hayFichas(t, TANDA);
+    await textoEs(t.el('contador-resultados'), '400 productos');
+    await t.pagina.waitForTimeout(300);
+    assert.equal(await t.fichas.count(), TANDA, 'sin deslizar no llegan más');
+    await oculto(t.el('ver-mas'));
+  });
+});
+
+prueba('al deslizar llegan solas tres tandas seguidas; después las trae «Ver más productos» y el pie queda al alcance', { catalogo: CIENTOS }, async (t) => {
+  await t.abrir();
+  await hayFichas(t, TANDA);
+  await letrasPrimero(t);
+  await t.pagina.evaluate(() => {
+    window.llegadas = []; // de a cuántas llegan; lo que ya estaba no se quita, no se mueve ni se vuelve a crear
+    new MutationObserver((cambios) => cambios.forEach((c) => window.llegadas.push(
+      c.removedNodes.length || c.nextSibling ? 'cambió lo que ya estaba' : c.addedNodes.length))).observe(document.getElementById('cuadricula'), { childList: true });
+    window.saltos = []; // lo que se ve no cambia de lugar (al tocar el botón, lo de abajo sí baja)
+    new PerformanceObserver((lista) => lista.getEntries().filter((e) => !e.hadRecentInput).forEach((e) => window.saltos.push(e.value))).observe({ type: 'layout-shift' });
+  });
+  const llegaAlPie = () => hasta(async () => assert.ok(
+    await t.pagina.locator('footer:not(dialog *)').evaluate((pie) => pie.getBoundingClientRect().bottom <= window.innerHeight + 1), 'se ve el final del pie'));
+  for (const [solas, conElBoton] of [[4 * TANDA, 5 * TANDA], [8 * TANDA, 400]]) {
+    assert.equal(await deslizar(t), 0, 'al deslizar no se ve un hueco');
+    await hayFichas(t, solas);
+    await llegaAlPie();
+    await t.pagina.waitForTimeout(300);
+    assert.equal(await t.fichas.count(), solas, 'sin tocar el botón no llegan más');
+    await textoEs(t.el('ver-mas'), 'Ver más productos');
+    assert.ok((await t.el('ver-mas').boundingBox()).height >= 44, 'se puede tocar cómodamente');
+    await t.el('ver-mas').tap();
+    await hayFichas(t, conElBoton);
+    await oculto(t.el('ver-mas'));
+  }
+  await deslizar(t);
+  await llegaAlPie();
+  await textoEs(t.el('contador-resultados'), '400 productos');
+  assert.deepEqual(await t.pagina.evaluate(() => window.llegadas), [48, 48, 48, 48, 48, 48, 48, 16]);
+  assert.deepEqual(await t.pagina.evaluate(() => window.saltos), []);
+});
+
+prueba('si el cliente salta al final antes de que lleguen las fichas, aparecen ahí mismo y no escondidas más arriba', {
+  catalogo: CIENTOS, pantalla: { width: 844, height: 390 } // un teléfono girado: en el final de la página no cabe ninguna ficha
+}, async (t) => {
+  await t.abrir();
+  await hayFichas(t, TANDA);
+  await letrasPrimero(t);
+  const final = await t.pagina.evaluate(() => {
+    window.scrollTo(0, document.documentElement.scrollHeight);
+    return Math.round(window.scrollY);
+  });
+  await hayFichas(t, 2 * TANDA);
+  assert.equal(await altura(t), final);
+  assert.ok(await t.fichas.evaluateAll((f) => f.some((e) => e.getBoundingClientRect().top < window.innerHeight && e.getBoundingClientRect().bottom > 0)), 'se ven fichas');
+});
+
+[
+  ['tocar', MOVIL, (t) => t.el('ver-mas').tap()],
+  ['pulsar con el teclado', ESCRITORIO, (t) => t.pagina.keyboard.press('Enter')]
+].forEach(([como, pantalla, activar]) => {
+  prueba('al ' + como + ' «Ver más productos» el foco pasa a la primera ficha nueva y la página no se mueve', { catalogo: CIENTOS, pantalla: pantalla }, async (t) => {
+    await t.abrir();
+    await hayFichas(t, TANDA);
+    await t.deslizarHasta(4 * TANDA);
+    const primera = idsDe()[4 * TANDA];
+    await t.el('ver-mas').evaluate((boton) => { // apenas asoma abajo, como cuando se acaba de llegar a él
+      boton.focus();
+      window.scrollBy(0, Math.round(boton.getBoundingClientRect().bottom - window.innerHeight + 12));
+    });
+    const antes = await altura(t);
+    await activar(t);
+    await enfocado(t.enFicha(primera, 'enlace-producto'));
+    assert.equal(await altura(t), antes);
+    assert.ok(await t.ficha(primera).evaluate((f) => f.getBoundingClientRect().top < window.innerHeight), 'la primera ficha nueva está a la vista');
+    await t.pagina.keyboard.press('Tab');
+    await enfocado(t.enFicha(primera, 'agregar'), 'Tab sigue desde ahí');
+  });
+});
+
+prueba('un producto abierto por su dirección después de tocar «Ver más productos» devuelve el foco a donde estaba, no a ese botón', { catalogo: CIENTOS }, async (t) => {
+  await t.abrir();
+  await hayFichas(t, TANDA);
+  await t.deslizarHasta(8 * TANDA); // tocó el botón una vez, siguió bajando y ya salió de nuevo
+  await visible(t.el('ver-mas'));
+  await t.ir('#/producto/' + LEJANO);
+  await visible(t.ventana);
+  await t.pagina.keyboard.press('Escape');
+  await oculto(t.ventana);
+  await enfocado(t.enFicha(idsDe()[4 * TANDA], 'enlace-producto'));
+});
+
+Object.keys(CELULARES).forEach((celular) => {
+  prueba('en ' + celular + ', un doble toque en «Ver más productos» no abre la ficha que aparece debajo del dedo', { catalogo: CIENTOS, contexto: QUIETO }, async (t) => {
+    await CELULARES[celular](t);
+    await t.abrir();
+    await hayFichas(t, TANDA);
+    await t.deslizarHasta(4 * TANDA);
+    await t.el('ver-mas').evaluate((boton) => boton.scrollIntoView({ block: 'center' }));
+    const [x, y] = await centro(t.el('ver-mas'));
+    assert.equal(await dobleToque(t, [x - 60, y], () => oculto(t.el('ver-mas'))), 'enlace-producto'); // en el centro no hay ficha
+    await t.pagina.waitForTimeout(300);
+    await oculto(t.ventana);
+    await t.rutaEs('#/');
+    await hayFichas(t, 5 * TANDA);
+  });
+});
+
+prueba('sin IntersectionObserver las tandas llegan solo con el botón', { catalogo: catalogoDe(130) }, async (t) => {
+  await t.pagina.addInitScript(() => { delete window.IntersectionObserver; });
+  await t.abrir();
+  for (const n of [48, 96, 130]) {
+    await hasta(async () => assert.equal(await t.fichas.count(), n));
+    await t.pagina.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await t.pagina.waitForTimeout(200);
+    assert.equal(await t.fichas.count(), n, 'deslizar no trae más');
+    assert.equal(await t.el('ver-mas').isVisible(), n < 130, 'el botón está mientras falte algo');
+    if (n < 130) await t.el('ver-mas').tap();
+  }
+});
+
+prueba('recién publicada, con el index.html anterior (sin el botón) guardado en el navegador, la tienda abre y llegan todas las fichas', {
+  catalogo: catalogoDe(250)
+}, async (t) => {
+  await t.pagina.route(t.base, async (ruta) => {
+    const respuesta = await ruta.fetch();
+    await ruta.fulfill({ response: respuesta, body: (await respuesta.text()).replace(/<button[^>]*id="ver-mas".*?<\/button>/, '') });
+  });
+  await t.abrir();
+  await hasta(async () => assert.equal(await t.fichas.count(), TANDA));
+  assert.equal(await t.el('ver-mas').count(), 0, 'la página no trae el botón');
+  await t.deslizarHasta(250);
+});
+
+prueba('al cerrar un producto lejano la lista sigue exactamente donde iba y el foco vuelve a su ficha', { catalogo: CIENTOS }, async (t) => {
+  await t.abrir();
+  const lugar = await irLejos(t);
+  for (const [como, cerrar] of [
+    ['con la ✕', () => t.enVentana('producto-cerrar').click()],
+    ['con Escape', () => t.pagina.keyboard.press('Escape')],
+    ['con «atrás»', () => t.pagina.goBack()],
+    ['con «atrás» después de recargar', async () => {
+      await t.pagina.reload();
+      await visible(t.ventana);
+      await t.pagina.goBack();
+    }]
+  ]) {
+    await t.abrirProducto(LEJANO);
+    await cerrar();
+    await oculto(t.ventana);
+    await t.rutaEs('#/');
+    await sigueEn(t, lugar, como);
+    await enfocado(t.enFicha(LEJANO, 'enlace-producto'), como);
+  }
+  await hayFichas(t, lugar.fichas);
+});
+
+prueba('volver desde una búsqueda, una categoría u otra página, o recargar, deja la lista exactamente donde iba', { catalogo: CIENTOS }, async (t) => {
+  await t.abrir();
+  const lugar = await irLejos(t);
+  const caja = await t.control('buscador').boundingBox();
+  await t.pagina.touchscreen.tap(caja.x + 60, caja.y + 20); // con .tap(), Playwright movería la página
+  await t.pagina.keyboard.type('cuadro');
+  await hayFichas(t, TANDA, { busqueda: 'cuadro' });
+  await t.pagina.goBack();
+  await sigueEn(t, lugar, 'desde una búsqueda');
+  await t.pagina.goForward();
+  await hayFichas(t, TANDA, { busqueda: 'cuadro' });
+  await t.el('borrar-busqueda').evaluate((boton) => boton.click());
+  await hayFichas(t, TANDA);
+  await t.pagina.goBack();
+  await sigueEn(t, lugar, 'desde una búsqueda ya borrada: la misma lista, con menos fichas');
+
+  await t.el('categoria-oficina').evaluate((enlace) => enlace.click());
+  await hayFichas(t, TANDA, { categoria: 'oficina' });
+  await t.pagina.goBack();
+  await sigueEn(t, lugar, 'desde una categoría');
+
+  for (const como of Object.keys(alVolver)) {
+    await alVolver[como](t);
+    await sigueEn(t, lugar, 'al ' + como);
+  }
+  await t.pagina.evaluate(() => { // Safari devuelve la página entera de su memoria, pero arriba del todo
+    window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
+    window.scrollTo(0, 0);
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+  });
+  await sigueEn(t, lugar, 'en Safari');
+  await hayFichas(t, lugar.fichas);
+});
+
+prueba('«atrás» y «adelante» entre dos listas largas dejan cada una donde iba, también si se recargó en medio', { catalogo: CIENTOS }, async (t) => {
+  await t.abrir();
+  const enTodos = await irLejos(t);
+  await t.el('categoria-hogar').evaluate((enlace) => enlace.click());
+  await hayFichas(t, TANDA, { categoria: 'hogar' });
+  await t.deslizarHasta(3 * TANDA);
+  await bajar(t, 15000);
+  const enHogar = await dondeVa(t);
+  for (const como of ['', ' después de recargar']) {
+    if (como) await t.pagina.reload();
+    await sigueEn(t, enHogar);
+    await t.pagina.goBack();
+    await sigueEn(t, enTodos, '«atrás»' + como);
+    if (como) await t.pagina.reload();
+    await t.pagina.goForward();
+    await sigueEn(t, enHogar, '«adelante»' + como);
+  }
+  await hayFichas(t, enHogar.fichas, { categoria: 'hogar' });
+});
+
+const CON_CARRITO = { catalogo: CIENTOS, carrito: [{ id: 'articulo-1', opciones: {}, cantidad: 1 }], config: { pedidos: WEB3FORMS }, respuestas: EXITO };
+
+prueba('al regresar del pago la lista sigue exactamente donde iba, también si se recargó allí', CON_CARRITO, async (t) => {
+  await t.abrir();
+  const lugar = await irLejos(t);
+  const enlace = t.pagina.locator('#pagar-volver');
+  for (const [como, regresar] of [
+    ['con «atrás»', () => t.pagina.goBack()],
+    ['con «Seguir comprando»', () => enlace.click()],
+    ['con «atrás» después de recargar', async () => { await t.pagina.reload(); await visible(enlace); await t.pagina.goBack(); }],
+    ['con «Seguir comprando» después de recargar', async () => { await t.pagina.reload(); await enlace.click(); }]
+  ]) {
+    await t.ir('#/pagar');
+    await visible(enlace);
+    await regresar();
+    await visible(t.el('vista-catalogo'));
+    await sigueEn(t, lugar, como);
+  }
+});
+
+prueba('después de comprar, «Seguir comprando» empieza desde arriba y «atrás» lleva a donde iba la lista', CON_CARRITO, async (t) => {
+  await t.abrir();
+  const lugar = await irLejos(t);
+  const [x, y] = await centro(t.el('boton-carrito'));
+  await t.pagina.touchscreen.tap(x, y); // con .click(), Playwright movería la página
+  await t.enPanel('carrito-finalizar').click();
+  await t.llenarFormulario();
+  await t.confirmar();
+  await t.muestraGracias();
+  await t.el('seguir-comprando', t.el('vista-gracias')).click();
+  await visible(t.el('vista-catalogo'));
+  await alturaEs(t, 0);
+  await t.pagina.goBack();
+  await t.muestraGracias();
+  await t.pagina.goBack();
+  await visible(t.el('vista-catalogo'));
+  await sigueEn(t, lugar);
+});
+
+prueba('otra categoría, otro orden u otra búsqueda empiezan de nuevo con la primera tanda', { catalogo: CIENTOS }, async (t) => {
+  await t.abrir();
+  const pasos = [
+    [{ categoria: 'hogar' }, () => t.el('categoria-hogar').click()],
+    [{}, () => t.el('categoria-todos').click()],
+    [{ orden: 'precio-desc' }, () => t.ordenar('Precio: mayor a menor')],
+    [{ orden: 'precio-desc', busqueda: 'vela' }, () => t.buscar('vela')],
+    [{ orden: 'precio-desc' }, () => t.el('borrar-busqueda').click()]
+  ];
+  await hayFichas(t, TANDA);
+  for (const [filtros, cambiar] of pasos) {
+    await t.deslizarHasta(2 * TANDA);
+    await t.pagina.evaluate(() => window.scrollTo(0, 0));
+    await cambiar();
+    await hayFichas(t, TANDA, filtros);
+    await textoEs(t.el('contador-resultados'), plural(idsDe(filtros).length));
+  }
+});
+
+prueba('la búsqueda encuentra productos que todavía no estaban pintados', { catalogo: CIENTOS }, async (t) => {
+  await t.abrir();
+  await hayFichas(t, TANDA);
+  assert.equal(await t.ficha('articulo-391').count(), 0);
+  await t.buscar('lámpara número 391');
+  await hasta(async () => assert.deepEqual(await t.idsVisibles(), ['articulo-391']));
+  await textoEs(t.el('contador-resultados'), '1 producto');
+  await oculto(t.el('ver-mas'));
+  await t.abrirProducto('articulo-391');
+  await textoEs(t.enVentana('producto-nombre'), 'Lámpara número 391');
+});
+
+[
+  ['enseguida', async () => {}],
+  ['después de verlo un rato', (t) => hayFichas(t, 5 * TANDA, {}, 'mientras tanto se pintan las fichas hasta la suya')]
+].forEach(([cuando, esperar]) => {
+  prueba('al entrar por el enlace de un producto lejano y cerrarlo ' + cuando + ', el foco queda en su ficha y la lista está completa', { catalogo: CIENTOS }, async (t) => {
+    await t.abrir('#/producto/' + LEJANO);
+    await visible(t.ventana);
+    await esperar(t);
+    await t.enVentana('producto-cerrar').click();
+    await oculto(t.ventana);
+    await t.rutaEs('#/');
+    await enfocado(t.enFicha(LEJANO, 'enlace-producto'));
+    await hayFichas(t, 5 * TANDA);
+    assert.equal(await altura(t), 0);
+    await t.muestraProductos(filtrar({}, DE_CIENTOS));
+  });
+});
+
+prueba('lo que guardó una versión anterior de la tienda, o algo dañado, no deja la lista vacía', { catalogo: CIENTOS }, async (t) => {
+  await t.abrir();
+  await bajar(t, 3000);
+  for (const guardado of [{}, { fichas: { 0: 'x' }, ultimasFichas: 'x' }, { fichas: 'x', ultimasFichas: {} }, { fichas: { 0: 1e9 }, ultimasFichas: -5 }]) {
+    await t.pagina.addInitScript((cambios) => {
+      const anotado = JSON.parse(sessionStorage.getItem('kbal.posicion.v1'));
+      delete anotado.fichas;
+      delete anotado.ultimasFichas;
+      sessionStorage.setItem('kbal.posicion.v1', JSON.stringify(Object.assign(anotado, cambios)));
+    }, guardado);
+    await t.pagina.reload();
+    await hasta(async () => {
+      const vistos = await t.idsVisibles();
+      assert.ok(vistos.length >= TANDA);
+      assert.deepEqual(vistos, idsDe().slice(0, vistos.length));
+    });
+    await alturaEs(t, 3000);
+  }
 });
 
 // ------------------------------------------------------------------------------------------------
