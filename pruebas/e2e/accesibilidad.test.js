@@ -2,7 +2,7 @@
 /* Teclado, lectores de pantalla, contraste, tamaño de los botones, movimiento reducido y ajuste a cada pantalla. */
 const {
   assert, prueba, hasta, visible, oculto, textoEs, contiene, enfocado,
-  PRODUCTOS, CARRITO, CLIENTE, CAMPOS, WEB3FORMS, EXITO, ERROR_500, MOVIL, ESCRITORIO, producto
+  PRODUCTOS, CARRITO, CLIENTE, CAMPOS, WEB3FORMS, EXITO, ERROR_500, MOVIL, ESCRITORIO, QUIETO, centro, producto
 } = require('./ayudantes.js');
 
 prueba('se puede comprar usando solo el teclado', { config: { pedidos: WEB3FORMS }, respuestas: EXITO, pantalla: ESCRITORIO }, async (t) => {
@@ -103,8 +103,8 @@ const revisarMarcado = () => {
   return problemas;
 };
 
-/** Textos con contraste menor que AA (4.5:1, o 3:1 si son grandes) sobre fondos lisos. */
-const revisarContraste = () => {
+/** Textos con contraste menor que AA (4.5:1, o 3:1 si son grandes) sobre fondos lisos, en toda la vista o dentro de «raiz». */
+const revisarContraste = (raiz) => {
   const lienzo = document.createElement('canvas');
   lienzo.width = lienzo.height = 1;
   const pincel = lienzo.getContext('2d', { willReadFrequently: true });
@@ -121,7 +121,7 @@ const revisarContraste = () => {
     return s + k * (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
   }, 0);
   const malos = new Set();
-  const recorrido = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const recorrido = document.createTreeWalker(raiz || document.body, NodeFilter.SHOW_TEXT);
   const modal = document.querySelector('dialog[open]');
   while (recorrido.nextNode()) {
     const nodo = recorrido.currentNode;
@@ -185,9 +185,10 @@ async function recorrerVistas(t, revisar) {
 }
 const LARGO = { id: 'largo', nombre: 'Electroencefalografistametropolitanoinalámbricoultraresistente de bolsillo con un nombre realmente largo', categoria: 'hogar', precio: 1234567.89,
   precioAnterior: 2234567.89, etiqueta: 'Edición especial de temporada', descripcion: 'x'.repeat(120), destacado: true };
+const CONTACTO = { whatsapp: '71234567', instagram: 'https://www.instagram.com/kbal', facebook: 'https://www.facebook.com/kbal', tiktok: 'https://www.tiktok.com/@kbal' };
 const recorridoCon = (pantalla) => ({
   catalogo: PRODUCTOS.concat(LARGO), carrito: CARRITO.concat({ id: 'largo', opciones: {}, cantidad: 20 }), pantalla: pantalla,
-  config: { pedidos: WEB3FORMS, contacto: { whatsapp: '71234567', instagram: 'https://www.instagram.com/kbal', facebook: 'https://www.facebook.com/kbal', tiktok: 'https://www.tiktok.com/@kbal' } },
+  config: { pedidos: WEB3FORMS, contacto: CONTACTO },
   respuestas: [ERROR_500, EXITO]
 });
 
@@ -236,6 +237,35 @@ const recorridoCon = (pantalla) => ({
     });
     assert.deepEqual(problemas, []);
   });
+});
+
+prueba('con el ratón encima, lo que se puede pulsar se sigue leyendo, también lo que ya está elegido', {
+  config: { contacto: CONTACTO }, carrito: CARRITO, pantalla: ESCRITORIO, contexto: QUIETO
+}, async (t) => {
+  const problemas = [];
+  const revisar = async (lugar, zona) => {
+    const pulsables = await zona.locator('a[href], button, label').filter({ visible: true }).all();
+    assert.ok(pulsables.length, lugar + ': no hay nada que revisar');
+    for (const e of pulsables) {
+      await e.scrollIntoViewIfNeeded();
+      await t.pagina.mouse.move(...await centro(e));
+      (await e.evaluate(revisarContraste)).forEach((p) => problemas.push(lugar + ': ' + p));
+    }
+  };
+  await t.abrir();
+  await t.el('categoria-tecnologia').click();
+  await t.categoriaActiva('tecnologia');
+  await revisar('catálogo', t.el('vista-catalogo'));
+  await revisar('pie', t.pagina.locator('footer'));
+  await t.el('categoria-todos').click();
+  await t.abrirProducto('camiseta');
+  await t.elegir('Talla', 'M');
+  await revisar('producto', t.ventana);
+  await t.enVentana('producto-cerrar').click();
+  await oculto(t.ventana);
+  await t.abrirCarrito();
+  await revisar('carrito', t.panel);
+  assert.deepEqual(problemas, []);
 });
 
 prueba('en celular los botones principales se pueden tocar cómodamente (44 px)', { carrito: CARRITO }, async (t) => {
