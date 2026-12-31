@@ -9,8 +9,11 @@
  *   node redes/estudio/calendario.js anotar 03-tres-cocina instagram,facebook 2027-01-02T18:00
  *   node redes/estudio/calendario.js quitar 03-tres-cocina facebook          si se borró de la cola: vuelve a la lista
  *
- * Se anota cada una apenas la red la acepta, con la hora de El Salvador (la «fecha» de --buffer, no «dueAt»), y al
- * terminar se guarda redes/calendario.json en el repositorio: la próxima sesión empieza de lo que está guardado ahí.
+ * Buffer no toma las fotos ni los videos de un enlace. Primero se sube cada dirección de «subir» con upload_asset, y
+ * el id que devuelve va en «assets», en el mismo orden. Los ids de una pieza sirven para todas sus redes.
+ *
+ * Se anota cada una apenas la red la acepta, con la hora de El Salvador (la «fecha» de --buffer), y al terminar
+ * se guarda redes/calendario.json en el repositorio: la próxima sesión empieza de lo que está guardado ahí.
  *
  *   --desde 2027-01-02   primer día (si no se pone, mañana); si es hoy, se saltan las horas que ya pasaron
  *   --dias 14            hasta cuántos días por delante (si no se pone, 14); solo se llenan los que están libres
@@ -67,13 +70,13 @@ function reparte(piezas, anotado, redes, o = {}) {
 /* Cuántas caben todavía en la cola de Buffer, según la red que tiene más esperando turno. */
 const cabenEnBuffer = (anotado, redes, ahora = reloj()) => Math.max(0, COLA_BUFFER - Math.max(...redes.map(r => anotado.filter(a => a.redes.includes(r) && a.fecha > ahora).length)));
 
-/* Los datos que pide Buffer (create_post): una entrada por red. Solo falta el channelId, que da list_channels.
-   El plan gratis son tres redes, y las de Kbal ahí son Instagram, Facebook y TikTok. */
+/* Los datos que pide Buffer (create_post): una entrada por red. Falta el channelId, que da list_channels, y el id de
+   cada archivo: queda en null hasta subirlo, y Buffer no acepta la publicación si se olvida. El plan gratis son tres redes. */
 function paraBuffer({ pieza: p, redes, fecha }) {
   const video = p.formato === 'reel', type = video ? 'reel' : 'post';
-  const assets = p.medios.map((url, i) => (video ? { video: { url, metadata: { thumbnailOffset: p.portada } } } : { image: { url, metadata: { altText: p.alt[i] } } }));
+  const assets = p.medios.map((_, i) => (video ? { video: { id: null, metadata: { thumbnailOffset: p.portada } } } : { image: { id: null, metadata: { altText: p.alt[i] } } }));
   const propio = { instagram: { type, shouldShareToFeed: true, isAiGenerated: p.ia }, facebook: { type }, tiktok: { isBrandOrganic: true, ...(video ? { isAiGenerated: p.ia } : { title: p.titulo }) } };
-  return redes.map(red => ({ pieza: p.id, red, fecha, datos: { schedulingType: 'automatic', mode: 'customScheduled', dueAt: new Date(`${fecha}:00${DESFASE}`).toISOString(), text: p.texto, assets, metadata: { [red]: propio[red] } } }));
+  return redes.map(red => ({ pieza: p.id, red, fecha, subir: p.medios, datos: { schedulingType: 'automatic', mode: 'customScheduled', dueAt: `${fecha}:00${DESFASE}`, text: p.texto, assets, metadata: { [red]: propio[red] } } }));
 }
 
 /* Los datos que pide Metricool (createScheduledPost) para una publicación. */
@@ -99,7 +102,7 @@ function anota(id, redes, cuando) {
   if (!PIEZAS.some(z => z.id === id)) throw new Error(`No existe la publicación «${id}»`);
   const [, dia, hora] = /^(\d{4}-\d\d-\d\d)T((?:[01]\d|2[0-3]):[0-5]\d)(?::00(?:-06:00)?)?$/.exec(cuando || '') || [], hoy = reloj().slice(0, 10);
   if (!dia || !esDia(dia) || dia < suma(hoy, -30) || dia > suma(hoy, 90)) throw new Error(`La fecha «${cuando || ''}» no sirve: va en hora de El Salvador, así: 2027-01-02T18:00, y a menos de 90 días`);
-  if (hora < '06:00') throw new Error(`¿A las ${hora}, de madrugada? La fecha va en hora de El Salvador; «dueAt» está en otra (UTC)`);
+  if (hora < '06:00') throw new Error(`¿A las ${hora}, de madrugada? La fecha va en hora de El Salvador, no en UTC`);
   const L = lee(), ya = redes.filter(r => L.some(a => a.id === id && a.redes.includes(r))); if (ya.length) throw new Error(`«${id}» ya estaba anotada en ${ya.join(' y ')}`);
   guarda([...L, { id, redes, fecha: `${dia}T${hora}` }]);
 }

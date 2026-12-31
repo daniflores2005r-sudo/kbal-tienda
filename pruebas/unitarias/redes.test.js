@@ -77,7 +77,7 @@ test('una pieza que cambió desde que se hizo, o que nunca se ha subido, no se p
   assert.match(atrasada({ ...z, id: '99-nueva' }), /todavía no está/);
 });
 
-test('la hora de Buffer (UTC) no pasa por hora de El Salvador al anotar', () => {
+test('una hora en UTC no pasa por hora de El Salvador al anotar', () => {
   const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'kbal-')), 'calendario.json'); fs.writeFileSync(f, '[]');
   const r = cp.spawnSync(process.execPath, [path.join(__dirname, '../../redes/estudio/calendario.js'), 'anotar', TODAS[0].id, 'instagram', suma(new Date().toISOString().slice(0, 10), 3) + 'T00:00'], { encoding: 'utf8', env: { ...process.env, CALENDARIO: f } });
   assert.equal(r.status, 1); assert.match(r.stderr, /madrugada/); assert.equal(fs.readFileSync(f, 'utf8'), '[]'); fs.rmSync(path.dirname(f), { recursive: true });
@@ -106,16 +106,17 @@ test('los datos para Metricool llevan lo que pide cada red', () => {
   const ia = Object.assign({}, ...L.filter(m => m.pieza === '01-ya-esta').map(m => m.info)); assert.ok(ia.instagramData.isAiGenerated && ia.tiktokData.isAigc && ia.youtubeData.isAiGeneratedContent, 'el video hecho con IA se declara');
 });
 
-test('para Buffer sale una entrada por red, con la hora en UTC y sin pasar de diez en cola', () => {
+test('para Buffer sale una entrada por red, con la hora de El Salvador, lo que hay que subir y sin pasar de diez en cola', () => {
   const redes = ['instagram', 'facebook', 'tiktok'], { plan: L, quedan } = plan(redes, [], { max: 10 }), B = L.flatMap(paraBuffer);
   assert.equal(L.length, 10); assert.equal(L.length + quedan, TODAS.length); assert.equal(B.length, 30);
-  for (const { red, datos: d } of B) {
+  for (const { red, fecha, subir, datos: d } of B) {
     const video = 'video' in d.assets[0], tipo = video ? 'reel' : 'post';
     assert.deepEqual(Object.keys(d.metadata), [red]); if (red === 'tiktok') assert.equal(d.metadata.tiktok.isBrandOrganic, true); else assert.equal(d.metadata[red].type, tipo);
-    assert.equal(d.schedulingType, 'automatic'); assert.equal(d.mode, 'customScheduled'); assert.match(d.dueAt, /T(18:00|21:00|00:00):00\.000Z$/);
+    assert.equal(d.schedulingType, 'automatic'); assert.equal(d.mode, 'customScheduled'); assert.equal(d.dueAt, fecha + ':00-06:00'); assert.match(fecha, /T(12|15|18):00$/);
+    assert.equal(subir.length, d.assets.length); for (const [i, u] of subir.entries()) { assert.match(u, video ? /^https:.*\.mp4$/ : /^https:.*\.jpg$/); assert.strictEqual(d.assets[i][video ? 'video' : 'image'].id, null, 'el id lo da Buffer al subirlo'); }
     for (const a of d.assets) if (video) assert.ok(a.video.metadata.thumbnailOffset > 0); else assert.ok(a.image.metadata.altText);
   }
-  assert.equal(B[0].datos.dueAt, '2026-12-29T18:00:00.000Z', 'las 12:00 de El Salvador');
+  assert.equal(B[0].datos.dueAt, '2026-12-29T12:00:00-06:00');
   for (const red of ['instagram', 'tiktok']) assert.equal(B.find(x => x.pieza === '01-ya-esta' && x.red === red).datos.metadata[red].isAiGenerated, true, 'el video hecho con IA se declara');
   const cola = (n, r = redes) => Array.from({ length: n }, (_, i) => ({ id: 'x' + i, redes: r, fecha: suma('2026-12-27', i) + 'T12:00' }));
   assert.equal(cabenEnBuffer([], redes, AHORA), 10); assert.equal(cabenEnBuffer(cola(5), redes, AHORA), 6, 'la del 27 ya salió'); assert.equal(cabenEnBuffer(cola(20), redes, AHORA), 0);

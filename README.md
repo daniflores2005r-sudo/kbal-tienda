@@ -340,9 +340,10 @@ pruebas/                   pruebas automáticas (no forman parte del sitio)
   copia en `app/public/redes/` del sitio de Higgsfield, para que las redes lo tomen de `/redes/` en la tienda
   (`bash redes/estudio/al-sitio.sh carpeta-del-sitio` hace las dos cosas).
 
-  `node redes/estudio/calendario.js instagram facebook tiktok` dice qué sigue y qué día. Con `--buffer` da los datos que
-  pide Buffer para programarlo (el plan gratis son tres redes y diez publicaciones en cola por red, sin tope al mes) y
-  con `--json`, los que pide Metricool (el plan gratis publica 20 al mes, contando una por cada red). Lo programado se
+  `node redes/estudio/calendario.js instagram facebook tiktok` dice qué sigue y qué día. Las de Kbal
+  salen por Buffer: con `--buffer` da los datos que pide para programarlas y la lista de archivos que hay que subirle
+  antes (el plan gratis son tres redes y diez publicaciones en cola por red, sin tope al mes). Con `--json` da los que
+  pide Metricool (el plan gratis publica 20 al mes, contando una por cada red). Lo programado se
   anota con `calendario.js anotar` en `redes/calendario.json`, para no repetir nada en la misma red. **Ese archivo se guarda
   en el repositorio cada vez que se programa algo**: la próxima sesión parte de lo que está guardado. Se publican en el
   orden de `redes/piezas.js`.

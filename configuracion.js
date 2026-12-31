@@ -126,6 +126,6 @@ window.KBAL_CONFIG = {
 
     // Tu TikTok: tu usuario o el enlace completo.
     // Ejemplo: "@tu_usuario" o "https://www.tiktok.com/@tu_usuario"
-    tiktok: "",
+    tiktok: "@kbalsv1",
   },
 };
