@@ -34,6 +34,7 @@ function medidas(id) {
 function datos(z) {
   const L = (z.productos || []).map(p => typeof p === 'string' ? { id: p } : p), ids = [...L.map(p => p.id), ...(z.producto ? [z.producto] : [])], fotos = {};
   for (const id of ids) fotos[id] = { ...medidas(id), suelto: FOTOS[id] && FOTOS[id].modo === 'suelto' };
+  if (z.tipo === 'muro' && !z.tope && !z.remate) throw new Error(`${z.id}: un muro lleva «tope» o «remate»`);
   if (z.tope) for (const id of ids) if (producto(id).precio >= z.tope) throw new Error(`${z.id}: «${id}» ya no cuesta menos de $${z.tope}`);
   const d = { ...z, tienda: TIENDA, fotos, productos: L.map(p => ({ ...p, precio: dinero(producto(p.id).precio) })) };
   if (z.producto) d.producto = { id: z.producto, precio: dinero(producto(z.producto).precio) };
@@ -98,7 +99,7 @@ function descripciones(z, d, texto, n) {
   if (z.tipo === 'carrusel') return [z.titular.join(' '), ...d.productos.map(p => con(p, p.apoyo)), cierre];
   if (z.tipo === 'pasos') return [z.titulo, ...lineas(/^\d\ufe0f?\u20e3 /).map((l, i) => `Paso ${i + 1}: ${l}`), cierre];
   if (z.tipo === 'cual') return [`${z.titulo} ${lineas(/^(?=\d\. )/).join('; ')}`];
-  if (z.tipo === 'pregunta') return [[...z.pregunta, z.respuesta, z.apoyo].join(' ')];
+  if (z.tipo === 'pregunta') return [[...z.pregunta, z.respuesta, z.apoyo, z.remate].filter(Boolean).join(' ')];
   return Array(n).fill(z.titulo);
 }
 function publicacion(z) {

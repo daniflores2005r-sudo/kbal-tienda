@@ -18,6 +18,7 @@
  *   corta   zonas que se vuelven transparentes después de quitar el fondo (lo que quedó pegado al producto)
  *           Una zona es [x, y, ancho, alto], de 0 a 1 dentro de la foto ya recortada; en tapa y corta también puede ser un polígono [[x, y], …],
  *           y en tapa, { "p": zona, "color": "#rrggbb" } la pinta de ese color antes de continuar lo de alrededor.
+ *   opaca   zonas (iguales que en corta) que quedan enteras, con la foto original: partes del producto que se llevó el recorte
  *   rellena true = no deja huecos dentro del recorte (pantallas, vidrios)
  *   x4      true = amplía cuatro veces (para zonas muy pequeñas)
  */
@@ -46,7 +47,9 @@ function rellenaHuecos(px, an, al, foto) {
   const n = an * al, fuera = new Uint8Array(n), pila = []; const mete = i => { if (!fuera[i] && px[i * 4 + 3] < 128) { fuera[i] = 1; pila.push(i); } };
   for (let x = 0; x < an; x++) { mete(x); mete(n - 1 - x); } for (let y = 0; y < al; y++) { mete(y * an); mete(y * an + an - 1); }
   while (pila.length) { const i = pila.pop(), x = i % an; if (x) mete(i - 1); if (x < an - 1) mete(i + 1); if (i >= an) mete(i - an); if (i < n - an) mete(i + an); }
-  for (let i = 0; i < n; i++) if (!fuera[i] && px[i * 4 + 3] < 255) { for (let k = 0; k < 3; k++) px[i * 4 + k] = foto[i * 3 + k]; if (px[i * 4 + 3] < 128) px[i * 4 + 3] = 255; }
+  // la orilla (3 puntos) queda suave; de ahí para adentro, opaco del todo
+  let orilla = Uint8Array.from(fuera); for (let r = 0; r < 3; r++) { const o = Uint8Array.from(orilla); for (let i = 0; i < n; i++) if (orilla[i]) { const x = i % an; if (x) o[i - 1] = 1; if (x < an - 1) o[i + 1] = 1; if (i >= an) o[i - an] = 1; if (i < n - an) o[i + an] = 1; } orilla = o; }
+  for (let i = 0; i < n; i++) if (!fuera[i] && px[i * 4 + 3] < 255) { for (let k = 0; k < 3; k++) px[i * 4 + k] = foto[i * 3 + k]; if (px[i * 4 + 3] < 128 || !orilla[i]) px[i * 4 + 3] = 255; }
 }
 /* Dibuja zonas ([x, y, ancho, alto] o un polígono [[x, y], …]) en blanco sobre negro. El borde se suaviza con margen, para que las orillas de la foto queden cubiertas del todo. */
 async function mascara(sharp, W, H, zonas, crece, suave) {
@@ -93,6 +96,7 @@ async function cubre(sharp, img, zonas) {
       const { data, info } = await sharp(Buffer.from(await b.arrayBuffer())).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
       limpiaAlfa(data, info.width, info.height);
       if (c.corta) { const q = await mascara(sharp, info.width, info.height, c.corta, 0, 1); for (let i = 0; i < q.length; i++) data[i * 4 + 3] = Math.round(data[i * 4 + 3] * (1 - q[i] / 255)); }
+      if (c.opaca) { const q = await mascara(sharp, info.width, info.height, c.opaca, 0, 1), o = await sharp(img).removeAlpha().raw().toBuffer(); for (let i = 0; i < q.length; i++) if (q[i] > data[i * 4 + 3]) { for (let k = 0; k < 3; k++) data[i * 4 + k] = o[i * 3 + k]; data[i * 4 + 3] = q[i]; } }
       if (c.rellena) rellenaHuecos(data, info.width, info.height, await sharp(img).removeAlpha().raw().toBuffer());
       sal = sharp(await sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } }).trim({ background: { r: 0, g: 0, b: 0, alpha: 0 }, threshold: 8 }).png().toBuffer());
     }
