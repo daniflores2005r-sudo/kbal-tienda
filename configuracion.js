@@ -118,7 +118,7 @@ window.KBAL_CONFIG = {
 
     // Tu Instagram: tu usuario o el enlace completo.
     // Ejemplo: "@tu_usuario" o "https://www.instagram.com/tu_usuario"
-    instagram: "",
+    instagram: "@kbal.tienda",
 
     // Tu página de Facebook, con el enlace completo.
     // Ejemplo: "https://www.facebook.com/tu_pagina"
