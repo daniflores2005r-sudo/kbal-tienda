@@ -1,1 +1,6 @@
-[]
+[
+  {"id":"01-ya-esta","redes":["tiktok"],"fecha":"2026-12-27T17:20"},
+  {"id":"01-ya-esta","redes":["instagram"],"fecha":"2026-12-31T13:10"},
+  {"id":"02-asi-compras","redes":["instagram","tiktok"],"fecha":"2026-12-31T15:00"},
+  {"id":"03-tres-cocina","redes":["instagram","tiktok"],"fecha":"2026-12-31T18:00"}
+]
