@@ -1755,6 +1755,34 @@ describe('3. Catálogo', () => {
       assert.match(r.avisos[2], /^Categoría n\.º 2: .*"descripcion"/);
     });
 
+    it('lleva la imagen que puso el dueño; sin ella, el dato no aparece', () => {
+      const r = N.prepararCatalogo([], [
+        { id: 'hogar', nombre: 'Hogar', imagen: ' imagenes/categorias/hogar.webp ' },
+        { id: 'viaje', nombre: 'Viaje', imagen: '' },
+        { id: 'ropa', nombre: 'Ropa' },
+      ]);
+      igual(r.categorias, [
+        { id: 'hogar', nombre: 'Hogar', imagen: 'imagenes/categorias/hogar.webp' },
+        { id: 'viaje', nombre: 'Viaje' },
+        { id: 'ropa', nombre: 'Ropa' },
+      ]);
+      assert.deepStrictEqual(r.avisos, []);
+    });
+
+    for (const [crudo, esperado, dice] of [
+      [42, undefined, /imagen debe ir entre comillas, por ejemplo "imagenes\/categorias\//],
+      [['uno.webp', 'dos.webp'], 'uno.webp', /lleva una sola foto; solo se usa la primera/],
+      ['IMG_7.HEIC', 'IMG_7.HEIC', /su foto es \.heic/],
+    ]) {
+      it(`imagen de categoría ${mostrar(crudo)}: avisa y dice cuál categoría es`, () => {
+        const r = N.prepararCatalogo([], [{ id: 'hogar', nombre: 'Hogar', imagen: crudo }]);
+        assert.strictEqual(r.categorias[0].imagen, esperado);
+        assert.equal(r.avisos.length, 1, mostrar(r.avisos));
+        assert.match(r.avisos[0], /^Categoría "hogar": /);
+        assert.match(r.avisos[0], dice);
+      });
+    }
+
     it('limpia el nombre de la categoría', () => {
       const r = N.prepararCatalogo(
         [{ id: 'florero', nombre: 'Florero', categoria: 'hogar', precio: 7 }],

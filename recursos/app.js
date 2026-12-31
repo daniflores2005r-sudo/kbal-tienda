@@ -124,6 +124,10 @@
     return document.getElementById(id);
   }
 
+  function menosMovimiento() {
+    return Boolean(window.matchMedia) && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+
   function vaciar(elemento) {
     while (elemento.firstChild) elemento.removeChild(elemento.firstChild);
   }
@@ -144,6 +148,36 @@
   function ponerTexto(elemento, texto) {
     elemento.textContent = texto;
     elemento.hidden = !texto;
+  }
+
+  // «Talla: XXL» no se parte entre dos renglones, salvo que ni sola quepa en uno
+  function ponerOpciones(elemento, texto) {
+    vaciar(elemento);
+    elemento.hidden = !texto;
+    texto.split(' · ').forEach(function (par, i) {
+      const trozo = document.createElement('span');
+      trozo.className = 'pareja';
+      trozo.textContent = par;
+      if (i) elemento.appendChild(document.createTextNode(' · '));
+      elemento.appendChild(trozo);
+    });
+  }
+
+  // Lo que no se parte entre dos renglones en un nombre: «3 en 1», una cifra con su unidad («40 W», «3 × 3 m») y un
+  // modelo con guion («TK-662Pro»)
+  const JUNTOS = /(\d+ en \d+|\d[\d.,]*(?: [x×] \d[\d.,]*)* (?:W|V|L|g|kg|ml|mAh|kVA|cm|m)(?![\wÀ-ÿ])|[^\s-]+(?:-[^\s-]+)+)/;
+
+  function ponerNombre(elemento, nombre) {
+    vaciar(elemento);
+    nombre.split(JUNTOS).forEach(function (texto, i) {
+      let trozo = document.createTextNode(texto);
+      if (i % 2 && texto.length <= 14) { // en las posiciones impares va lo que hay que dejar junto
+        trozo = document.createElement('span');
+        trozo.className = 'junto';
+        trozo.textContent = texto;
+      }
+      elemento.appendChild(trozo);
+    });
   }
 
   function ponerIcono(svg, nombre) {
@@ -204,6 +238,7 @@
     imagen.height = opciones.lado;
     imagen.decoding = 'async';
     if (opciones.diferida) imagen.loading = 'lazy';
+    if (opciones.primero) imagen.setAttribute('fetchpriority', 'high');
     imagen.addEventListener('error', function () {
       if (imagen.parentNode !== caja) return;
       caja.classList.remove(clase + '--foto');
@@ -279,6 +314,17 @@
     try {
       window.history.replaceState({ kbal: indice, previa: vistaPrevia, buscar: busqueda, deBusqueda: Boolean(deBusqueda) }, '');
     } catch (error) { /* sin historial, las ventanas se cierran hacia el catálogo */ }
+  }
+
+  // Una entrada nueva sin cambiar de página: «atrás» vuelve a lo que el cliente veía
+  function abrirEntrada(deBusqueda) {
+    anotarPosicion();
+    indice += 1;
+    vistaPrevia = vista;
+    try {
+      window.history.pushState(null, '', '#/');
+      marcarEntrada(deBusqueda);
+    } catch (error) { indice -= 1; }
   }
 
   // Antes de salir de una entrada se anota hasta dónde iba el cliente
@@ -385,12 +431,15 @@
       const y = origen === 'historial' && posiciones[indice] !== undefined ? posiciones[indice]
         : (anterior === 'gracias' || irArriba ? 0 : ultimaPosicion);
       window.scrollTo(0, y);
-      if (!deseado) enfocar($('lema'));
+      if (!deseado) enfocar((categoriaActiva !== 'todos' && $('rotulo-titulo')) || $('lema'));
     } else if (irArriba) {
       window.scrollTo(0, 0);
     } else if (categoriaAnterior !== categoriaActiva && !deseado) {
       if (origen === 'historial' && posiciones[indice] !== undefined) window.scrollTo(0, posiciones[indice]);
-      else mostrarResultados(false);
+      else if (categoriaActiva === 'todos') { // «Todos» enseña la lista: la portada queda arriba
+        mostrarResultados(true);
+        if (origen === 'avance') enfocar($('titulo-productos')); // con el teclado se sigue desde la lista
+      } else window.scrollTo(0, 0); // la categoría se abre desde su cabecera
     }
     irArriba = false;
 
@@ -546,6 +595,7 @@
   let resultados = [];            // los productos que cumplen esos filtros
   let pintadas = 0;               // cuántos de ellos ya tienen su ficha en la cuadrícula
   let vigia = null;               // avisa que el final de la cuadrícula está cerca de la pantalla
+  let tituloDicho = 'Productos';  // lo último que se anunció al cambiar de categoría
 
   function nombreCategoria(id) {
     const categoria = categorias.find(function (c) { return c.id === id; });
@@ -556,11 +606,29 @@
     return productos.some(function (producto) { return producto.categoria === categoria.id; });
   }
 
+  // El producto recortado que representa a la categoría, delante de su ícono. Si no abre (o la categoría no tiene
+  // imagen), queda el ícono
+  function ponerFigura(caja, ruta, lado) {
+    const imagen = document.createElement('img');
+    if (!caja) return imagen; // un index.html anterior no la trae
+    imagen.alt = '';
+    imagen.width = lado;
+    imagen.height = lado;
+    imagen.decoding = 'async';
+    imagen.loading = 'lazy'; // así el navegador da por cargada la página antes, sin esperar a las de más abajo
+    imagen.addEventListener('load', function () { caja.classList.add('con-figura'); });
+    imagen.addEventListener('error', function () { if (imagen.parentNode === caja) caja.removeChild(imagen); });
+    caja.appendChild(imagen);
+    imagen.src = ruta;
+    return imagen;
+  }
+
   // Una categoría sin productos no sale en la lista: el cliente entraría para no encontrar nada
   function pintarCategorias() {
     const lista = $('lista-categorias');
     vaciar(lista);
-    [{ id: 'todos', nombre: 'Todos' }].concat(categorias.filter(tieneProductos)).forEach(function (categoria) {
+    const todos = { id: 'todos', nombre: 'Todos', imagen: 'imagenes/categorias/todos.webp' };
+    [todos].concat(categorias.filter(tieneProductos)).forEach(function (categoria) {
       const item = clonar('plantilla-categoria');
       const enlace = item.querySelector('a');
       enlace.href = rutaCategoria(categoria.id);
@@ -568,8 +636,62 @@
       enlace.setAttribute('data-categoria', categoria.id);
       ponerIcono(enlace.querySelector('svg'), iconoCategoria(categoria.id));
       enlace.querySelector('.categorias__nombre').textContent = categoria.nombre;
+      if (categoria.imagen) ponerFigura(enlace.querySelector('.categorias__figura'), categoria.imagen, 96);
       lista.appendChild(item);
     });
+  }
+
+  // Recién publicada, el navegador puede tener guardado un index.html anterior: sin la mesa, el rótulo ni el estante,
+  // la tienda abre y vende igual
+
+  // En la portada, los productos de la mesa que ya no se venden dejan su lugar
+  function pintarMesa() {
+    if (!$('mesa')) return;
+    const quitar = function (enlace) {
+      enlace.parentNode.hidden = true;
+      $('mesa').hidden = !$('mesa').querySelector('li:not([hidden])');
+    };
+    Array.prototype.forEach.call(document.querySelectorAll('[data-mesa]'), function (enlace) {
+      const producto = buscarProducto(enlace.getAttribute('data-mesa'));
+      const foto = enlace.querySelector('img');
+      if (producto) foto.alt = producto.nombre;
+      // Si su foto no abre, mejor un hueco que su nombre encima de los demás
+      foto.addEventListener('error', function () { quitar(enlace); });
+      if (!producto || !producto.disponible || (foto.complete && !foto.naturalWidth)) quitar(enlace);
+    });
+    $('ver-catalogo').hidden = !productos.length;
+    $('ver-catalogo').textContent = 'Ver los ' + plural(productos.length, 'producto', 'productos');
+  }
+
+  // Una categoría abre con su propia cabecera (tinte, producto, nombre y cuántos hay) en lugar de la portada
+  function pintarRotulo() {
+    if (!$('rotulo')) return;
+    const enCategoria = categoriaActiva !== 'todos';
+    $('presentacion').hidden = enCategoria;
+    $('rotulo').hidden = !enCategoria;
+    $('catalogo').classList.toggle('catalogo--categoria', enCategoria);
+    if (!enCategoria) return;
+    $('rotulo-titulo').textContent = nombreCategoria(categoriaActiva);
+    $('rotulo-conteo').textContent = plural(resultados.length, 'producto', 'productos') +
+      (busqueda.trim() ? ' con "' + busqueda.trim() + '"' : '');
+    if ($('rotulo').getAttribute('data-categoria') === categoriaActiva) return;
+    $('rotulo').setAttribute('data-categoria', categoriaActiva);
+    const caja = $('rotulo-producto');
+    const imagen = categorias.find(function (c) { return c.id === categoriaActiva; }).imagen;
+    vaciar(caja);
+    caja.classList.remove('con-figura');
+    if (!imagen) return;
+    // Primero la chica, que ya se bajó para la lista. La misma en grande termina en «-g»: al llegar toma su lugar, y si
+    // no está, se queda la chica
+    const figura = ponerFigura(caja, imagen, 220);
+    const rutaGrande = imagen.replace(/(\.\w+)$/, '-g$1');
+    const grande = new Image();
+    grande.setAttribute('fetchpriority', 'high'); // antes que las fotos de los productos
+    grande.addEventListener('load', function () {
+      figura.decoding = 'sync'; // el cambio no parpadea
+      figura.src = rutaGrande;
+    });
+    grande.src = rutaGrande;
   }
 
   function marcarCategoria() {
@@ -611,7 +733,7 @@
       !producto.disponible && 'Agotado'].filter(Boolean).join(', '));
     pintarImagen(item.querySelector('.ficha-producto__imagen'), 'ficha-producto__imagen', producto,
       { alt: producto.nombre, lado: 400, diferida: true });
-    item.querySelector('.ficha-producto__nombre').textContent = producto.nombre;
+    ponerNombre(item.querySelector('.ficha-producto__nombre'), producto.nombre);
 
     porPrueba(item, 'precio').textContent = N.formatearPrecio(producto.precio);
     parte(item, 'oferta').hidden = !producto.precioAnterior;
@@ -619,16 +741,107 @@
       item.querySelector('.precio-anterior').textContent = N.formatearPrecio(producto.precioAnterior);
     }
 
-    const texto = !producto.disponible ? 'Agotado' : (conOpciones ? 'Elegir opciones' : 'Agregar');
-    parte(item, 'accion').textContent = texto;
-    boton.querySelector('svg').setAttribute('class', 'icono icono--s');
-    if (!producto.disponible || conOpciones) boton.removeChild(boton.querySelector('svg'));
+    // Agregar es un «+»; si antes hay que elegir talla, color…, el botón lo dice con letras
+    const elegir = producto.disponible && conOpciones;
+    parte(item, 'accion').textContent = !producto.disponible ? 'Agotado' : (elegir ? 'Elegir' : 'Agregar');
+    parte(item, 'accion').classList.toggle('visualmente-oculto', !elegir);
+    boton.classList.toggle('boton-redondo--elegir', elegir);
+    ponerIcono(boton, !producto.disponible ? 'menos' : (elegir ? 'opciones' : 'mas'));
     boton.disabled = !producto.disponible;
-    boton.classList.toggle('boton--primario', producto.disponible && !conOpciones);
-    boton.classList.toggle('boton--secundario', producto.disponible && conOpciones);
     boton.setAttribute('aria-label', !producto.disponible ? 'Agotado: ' + producto.nombre
       : (conOpciones ? 'Elegir opciones de ' + producto.nombre : 'Agregar ' + producto.nombre + ' al carrito'));
     return item;
+  }
+
+  // El estante de la portada: productos baratos en una fila que se desliza de lado
+  const TOPE_ESTANTE = 1500;      // centavos
+  const FICHAS_DEL_ESTANTE = 12;
+  const ESTANTE_A_LA_VISTA = 5;   // las que caben en una computadora
+  const ESTANTE_DESDE = 100;      // con un catálogo más corto, el estante repetiría lo que se ve justo debajo
+
+  // Uno de cada categoría por vuelta, para que la fila muestre de todo; dentro de cada una, en el orden del catálogo
+  function escogerParaEstante() {
+    const baratos = N.filtrarProductos(productos, {}).filter(function (p) { return p.disponible && p.precio < TOPE_ESTANTE; });
+    const grupos = categorias.map(function (categoria) {
+      return baratos.filter(function (producto) { return producto.categoria === categoria.id; });
+    });
+    const escogidos = [];
+    for (let vuelta = 0; vuelta < FICHAS_DEL_ESTANTE; vuelta += 1) {
+      grupos.forEach(function (grupo) { if (grupo[vuelta]) escogidos.push(grupo[vuelta]); });
+    }
+    return escogidos.slice(0, FICHAS_DEL_ESTANTE);
+  }
+
+  function pintarEstante() {
+    const estante = $('estante');
+    const escogidos = estante && productos.length >= ESTANTE_DESDE ? escogerParaEstante() : [];
+    if (escogidos.length < FICHAS_DEL_ESTANTE) return;
+    $('estante-tope').textContent = N.formatearPrecio(TOPE_ESTANTE).replace(/\.00$/, '');
+    const fila = $('estante-fila');
+    const agregarFichas = function (cuales) {
+      cuales.forEach(function (producto) {
+        const item = crearFicha(producto);
+        item.querySelector('article').setAttribute('data-prueba', 'estante-' + producto.id);
+        fila.appendChild(item);
+      });
+    };
+    agregarFichas(escogidos.slice(0, ESTANTE_A_LA_VISTA));
+    estante.hidden = false;
+    fila.addEventListener('click', alTocarFicha);
+
+    // Flechas para el ratón: pasan casi una pantalla de fichas y se apagan en los extremos
+    const antes = $('estante-antes');
+    const despues = $('estante-despues');
+    const revisar = function () {
+      antes.setAttribute('aria-disabled', String(fila.scrollLeft < 8));
+      despues.setAttribute('aria-disabled', String(fila.scrollLeft + fila.clientWidth > fila.scrollWidth - 8));
+    };
+    const pasar = function (sentido) {
+      fila.scrollBy({ left: sentido * fila.clientWidth * 0.8, behavior: menosMovimiento() ? 'auto' : 'smooth' });
+    };
+    antes.addEventListener('click', function () { pasar(-1); });
+    despues.addEventListener('click', function () { pasar(1); });
+    fila.addEventListener('scroll', revisar, { passive: true });
+    antes.setAttribute('aria-disabled', 'true');
+
+    // «Ver más» baja a la lista completa, del más barato al más caro
+    $('estante-mas').addEventListener('click', function () {
+      orden = 'precio-asc';
+      $('ordenar').value = orden;
+      if (busqueda) verTodo(); // lo buscado taparía lo que promete el botón
+      else {
+        abrirEntrada(); // «atrás» vuelve al estante, no sale de la tienda
+        pintarCatalogo();
+      }
+      mostrarResultados(true);
+      enfocar($('titulo-productos')); // no la lista de orden: en iPhone se abriría su menú
+    });
+
+    // Las demás llegan al asomarse la cuarta. En el teléfono, eso es al empezar a deslizar la fila: quien pasa de largo
+    // no gasta datos en fotos que no ve
+    const completar = function () {
+      const lugar = fila.scrollLeft;
+      agregarFichas(escogidos.slice(ESTANTE_A_LA_VISTA));
+      // Safari la corría sola unas fichas. Si no se movió no se toca: en Android daría un tirón a media deslizada
+      if (fila.scrollLeft !== lugar) fila.scrollLeft = lugar;
+    };
+    if (!('IntersectionObserver' in window)) {
+      completar();
+      return;
+    }
+    const mirador = new window.IntersectionObserver(function (avisos) {
+      if (!avisos.some(function (aviso) { return aviso.isIntersecting; })) return;
+      mirador.disconnect();
+      completar();
+    }, { rootMargin: '-80px 0px' });
+    mirador.observe(fila.children[3]);
+  }
+
+  // Para ?revisar: con pocos productos por debajo del tope, la franja no sale y el dueño debe saber por qué
+  function avisoDelEstante() {
+    if (!$('estante') || !$('estante').hidden || productos.length < ESTANTE_DESDE) return [];
+    return ['La franja «Por menos de ' + N.formatearPrecio(TOPE_ESTANTE).replace(/\.00$/, '') + '» no sale en la portada: ' +
+      'hacen falta ' + FICHAS_DEL_ESTANTE + ' productos disponibles por debajo de ese precio. Sube TOPE_ESTANTE en recursos/app.js.'];
   }
 
   // Agrega fichas al final, por tandas completas, hasta tener al menos esas. Las que ya están no se tocan
@@ -660,6 +873,7 @@
   // llega a ella por tandas mientras mira la ventana, para que no espere al cerrarla
   function acercarFicha() {
     if (dialogoActivo !== $('ventana-producto') || resultados.indexOf(seleccion.producto) < pintadas) return;
+    if (abridor && abridor.offsetParent) return; // se abrió desde la mesa o el estante: el foco vuelve ahí
     completarFichas(pintadas + FICHAS_POR_TANDA);
     window.setTimeout(acercarFicha, 100);
   }
@@ -683,8 +897,8 @@
 
     $('contador-resultados').textContent = plural(resultados.length, 'producto', 'productos');
     const titulo = categoriaActiva === 'todos' ? 'Productos' : nombreCategoria(categoriaActiva);
-    if ($('titulo-productos').textContent !== titulo) $('voz').textContent = titulo;
-    $('titulo-productos').textContent = titulo;
+    if (tituloDicho !== titulo) $('voz').textContent = titulo; // el de la lista no cambia: el nombre ya va en la cabecera
+    tituloDicho = titulo;
     $('sin-resultados').hidden = resultados.length > 0;
     if (!resultados.length) {
       const termino = busqueda.trim();
@@ -696,6 +910,7 @@
       $('ver-todos').hidden = !termino && categoriaActiva === 'todos';
     }
     $('catalogo').classList.remove('catalogo--cargando');
+    pintarRotulo();
     marcarCategoria();
   }
 
@@ -723,22 +938,15 @@
     if (!cambio || vista !== 'catalogo') return;
     // Se busca en toda la tienda: la categoría vuelve a «Todos». Es una entrada nueva: «atrás» quita la búsqueda
     if (empieza || enOtraEntrada) {
-      anotarPosicion();
-      indice += 1;
-      vistaPrevia = vista;
-      try {
-        window.history.pushState(null, '', '#/');
-        marcarEntrada(empieza);
-      } catch (error) { indice -= 1; }
+      abrirEntrada(empieza);
       aplicarRuta('reemplazo');
     } else {
       marcarEntrada(deBusqueda);
       if (termino.trim() && categoriaActiva !== 'todos') reemplazarRuta('#/');
       else pintarCatalogo();
     }
-    // En pantallas pequeñas (también un teléfono girado) la presentación y el teclado taparían los resultados
-    const lejos = Math.min(window.innerWidth, window.innerHeight) < 600 &&
-      $('resultados').getBoundingClientRect().top > window.innerHeight * 0.35;
+    // La portada (y en el teléfono también el teclado) taparía los resultados
+    const lejos = $('resultados').getBoundingClientRect().top > window.innerHeight * 0.35;
     mostrarResultados(Boolean(termino.trim()) && lejos);
   }
 
@@ -750,6 +958,31 @@
     }
     ponerBusqueda('');
     navegar('#/');
+  }
+
+  // El botón de una ficha, esté en el estante o en la cuadrícula
+  function alTocarFicha(evento) {
+    const boton = evento.target.closest('button');
+    if (!boton) return;
+    const producto = buscarProducto(boton.closest('article').getAttribute('data-id'));
+    if (!producto) return;
+    if (producto.opciones.length) {
+      navegar(rutaProducto(producto.id));
+      return;
+    }
+    if (agregar(producto, {}, 1)) marcarAgregado(boton);
+    apartarAvisos(boton);
+  }
+
+  // El «+» se vuelve un visto por un momento: el toque se nota ahí mismo, donde está el dedo
+  function marcarAgregado(boton) {
+    boton.classList.add('boton-redondo--hecho');
+    ponerIcono(boton, 'check');
+    window.clearTimeout(Number(boton.getAttribute('data-reloj')));
+    boton.setAttribute('data-reloj', String(window.setTimeout(function () {
+      boton.classList.remove('boton-redondo--hecho');
+      ponerIcono(boton, 'mas');
+    }, 1200)));
   }
 
   function prepararCatalogo() {
@@ -776,6 +1009,7 @@
       evento.preventDefault();
       buscarYa();
       entrada.blur(); // cierra el teclado del celular
+      enfocar($('titulo-productos')); // y la siguiente tecla Tab cae en los resultados, no en la portada
     });
     $('borrar-busqueda').addEventListener('click', function () {
       window.clearTimeout(reloj);
@@ -792,16 +1026,34 @@
     $('ver-todos').addEventListener('click', function () {
       window.clearTimeout(reloj);
       verTodo();
-      enfocar($('lema'));
+      enfocar($('titulo-productos'));
     });
 
-    $('cuadricula').addEventListener('click', function (evento) {
-      const boton = evento.target.closest('button');
-      if (!boton) return;
-      const producto = buscarProducto(boton.closest('article').getAttribute('data-id'));
-      if (!producto) return;
-      if (producto.opciones.length) navegar(rutaProducto(producto.id));
-      else agregar(producto, {}, 1);
+    $('cuadricula').addEventListener('click', alTocarFicha);
+
+    // En las filas que se deslizan, el teclado puede enfocar algo que casi no se ve: se lleva al principio de la fila
+    [$('lista-categorias'), $('estante-fila')].forEach(function (fila) {
+      if (!fila) return;
+      fila.addEventListener('keyup', function (evento) {
+        const item = evento.key === 'Tab' ? evento.target.closest('li') : null;
+        if (!item) return;
+        const lugar = item.getBoundingClientRect();
+        const caja = fila.getBoundingClientRect();
+        if (lugar.left < caja.left || lugar.right > caja.right) item.scrollIntoView({ block: 'nearest', inline: 'start' });
+      });
+    });
+
+    // «Ver los 581 productos», y también «Todos» en la portada: ahí ya está elegido y su enlace no lleva a otra parte
+    const bajarATodos = function () {
+      if (busqueda) verTodo(); // lo buscado se quita; «atrás» lo devuelve
+      else abrirEntrada(); // «atrás» vuelve a la portada, no sale de la tienda
+      mostrarResultados(true);
+      enfocar($('titulo-productos')); // con el teclado se sigue desde la lista
+    };
+    if ($('ver-catalogo')) $('ver-catalogo').addEventListener('click', bajarATodos);
+    $('lista-categorias').addEventListener('click', function (evento) {
+      const enlace = evento.target.closest('[data-categoria="todos"]');
+      if (enlace && window.location.hash === '#/' && !esClicEspecial(evento)) bajarATodos();
     });
 
     // Sin IntersectionObserver las tandas llegan solo con el botón
@@ -847,9 +1099,9 @@
   function prepararProducto(producto) {
     seleccion = { producto: producto, opciones: {}, cantidad: 1, intento: false };
 
-    pintarImagen($('producto-imagen'), 'ventana-producto__imagen', producto, { alt: producto.nombre, lado: 400 });
+    pintarImagen($('producto-imagen'), 'ventana-producto__imagen', producto, { alt: producto.nombre, lado: 400, primero: true });
     $('producto-categoria').textContent = producto.categoriaNombre;
-    $('producto-titulo').textContent = producto.nombre;
+    ponerNombre($('producto-titulo'), producto.nombre);
     $('producto-precio').textContent = N.formatearPrecio(producto.precio);
     $('producto-oferta').hidden = !producto.precioAnterior;
     $('producto-precio-anterior').textContent = producto.precioAnterior ? N.formatearPrecio(producto.precioAnterior) : '';
@@ -1003,7 +1255,8 @@
       { icono: 'info', accion: dialogoActivo ? '' : 'Ver carrito', ruta: '#/carrito' });
   }
 
-  // demora: al cerrarse una ventana, los lectores de pantalla necesitan un momento para oír el aviso
+  // Devuelve si se agregó todo lo pedido. demora: al cerrarse una ventana, los lectores de pantalla necesitan un momento
+  // para oír el aviso
   function agregar(producto, opciones, cantidad, demora) {
     const resultado = N.agregarAlCarrito(carrito, producto, opciones, cantidad, config.maximoPorProducto);
     if (resultado.ok) {
@@ -1020,14 +1273,15 @@
     };
     if (demora) window.setTimeout(decir, demora);
     else decir();
+    return Boolean(resultado.ok) && resultado.motivo !== 'maximo';
   }
 
   function crearLineaCarrito(linea) {
     const item = clonar('plantilla-linea-carrito');
     item.setAttribute('data-clave', linea.clave);
     pintarImagen(item.querySelector('.carrito__miniatura'), 'carrito__miniatura', buscarProducto(linea.id), { lado: 144 });
-    item.querySelector('.carrito__nombre').textContent = linea.nombre;
-    ponerTexto(item.querySelector('.carrito__opciones'), linea.opcionesTexto);
+    ponerNombre(item.querySelector('.carrito__nombre'), linea.nombre);
+    ponerOpciones(item.querySelector('.carrito__opciones'), linea.opcionesTexto);
     parte(item, 'unitario').textContent = N.formatearPrecio(linea.precioUnitario);
     const detalle = linea.nombre + (linea.opcionesTexto ? ' (' + linea.opcionesTexto + ')' : '');
     item.querySelector('[role="group"]').setAttribute('aria-label', 'Cantidad de ' + detalle);
@@ -1137,8 +1391,8 @@
   function crearLineaResumen(linea) {
     const item = clonar('plantilla-linea-resumen');
     pintarImagen(item.querySelector('.resumen__miniatura'), 'resumen__miniatura', buscarProducto(linea.id), { lado: 112 });
-    item.querySelector('.resumen__nombre').textContent = linea.nombre;
-    ponerTexto(parte(item, 'opciones'), linea.opcionesTexto);
+    ponerNombre(item.querySelector('.resumen__nombre'), linea.nombre);
+    ponerOpciones(parte(item, 'opciones'), linea.opcionesTexto);
     parte(item, 'cantidad').textContent = linea.cantidad + ' × ' + N.formatearPrecio(linea.precioUnitario);
     item.querySelector('.resumen__importe').textContent = N.formatearPrecio(linea.subtotal);
     return item;
@@ -1865,6 +2119,7 @@
   // opciones: { icono, accion, ruta, duracion }. La acción es un enlace a una ruta de la tienda
   function avisar(texto, opciones) {
     const caja = $('avisos');
+    caja.classList.remove('avisos--arriba');
     const aviso = clonar('plantilla-aviso');
     const accion = aviso.querySelector('.aviso__accion');
     let reloj = 0;
@@ -1901,6 +2156,19 @@
     while (caja.children.length > 1) caja.removeChild(caja.firstChild);
     caja.appendChild(aviso);
     contar();
+  }
+
+  // Los avisos salen abajo. Si ahí taparían el «+» recién tocado, salen bajo la cabecera: quien lo toca dos veces
+  // quiere dos, no abrir el carrito
+  function apartarAvisos(boton) {
+    const caja = $('avisos');
+    if (!caja.lastElementChild) return;
+    const aviso = caja.lastElementChild.getBoundingClientRect();
+    const toque = boton.getBoundingClientRect();
+    // Con la página arriba del todo, la cabecera va debajo de la barra del anuncio
+    caja.style.setProperty('--bajo-cabecera', $('cabecera-barra').getBoundingClientRect().bottom + 'px');
+    caja.classList.toggle('avisos--arriba', toque.bottom > caja.getBoundingClientRect().top &&
+      toque.right > aviso.left && toque.left < aviso.right);
   }
 
   // Retira los avisos, menos los de error (p. ej. que el pedido no se pudo enviar)
@@ -2042,10 +2310,10 @@
   }
 
   function probarFotos(terminar) {
-    const conFoto = productos.filter(function (producto) { return producto.imagen; });
+    const conFoto = productos.concat(categorias).filter(function (dato) { return dato.imagen; });
     const fallidas = [];
     let faltan = conFoto.length;
-    conFoto.forEach(function (producto) {
+    conFoto.forEach(function (dato) {
       const imagen = new Image();
       const lista = function () {
         faltan -= 1;
@@ -2053,11 +2321,11 @@
       };
       imagen.addEventListener('load', lista);
       imagen.addEventListener('error', function () {
-        fallidas.push('No se pudo abrir la foto de «' + producto.nombre + '»: ' + producto.imagen + '. Revisa que esté en ' +
+        fallidas.push('No se pudo abrir la foto de «' + dato.nombre + '»: ' + dato.imagen + '. Revisa que esté en ' +
           'esa carpeta, con ese mismo nombre (las mayúsculas cuentan), y que sea .jpg o .webp.');
         lista();
       });
-      imagen.src = producto.imagen;
+      imagen.src = dato.imagen;
     });
     if (!faltan) terminar(fallidas);
   }
@@ -2069,8 +2337,10 @@
     categorias = catalogo.categorias;
     catalogoListo = true;
     pintarCategorias();
+    pintarMesa();
+    pintarEstante();
     carrito = leerCarrito();
-    return catalogo.avisos;
+    return catalogo.avisos.concat(avisoDelEstante());
   }
 
   function prepararPagina() {

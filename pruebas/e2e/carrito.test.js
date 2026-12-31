@@ -480,27 +480,49 @@ Object.keys(CELULARES).forEach((celular) => {
     await t.contadorEs(7);
   });
 
-  prueba('en ' + celular + ', si el aviso sale bajo el dedo, un segundo toque no abre el carrito', { contexto: QUIETO }, async (t) => {
+  prueba('en ' + celular + ', el aviso no tapa el «+» recién tocado: un segundo toque suma otro', { contexto: QUIETO }, async (t) => {
     await CELULARES[celular](t);
     await t.abrir();
     await t.agregar('agenda');
-    const punto = await centro(t.aviso('Agregado al carrito').getByText('Ver carrito'));
+    const enlace = await t.aviso('Agregado al carrito').getByText('Ver carrito').boundingBox();
     await t.pagina.reload();
     await visible(t.fichas.first());
     const boton = t.enFicha('cepillos', 'agregar');
+    const redondo = await boton.boundingBox();
+    // El dedo va donde el botón de la ficha y el enlace del aviso se enciman
+    const izquierda = Math.max(enlace.x, redondo.x);
+    const derecha = Math.min(enlace.x + enlace.width, redondo.x + redondo.width);
+    assert.ok(derecha - izquierda > 2, 'se enciman ' + (derecha - izquierda) + ' px a lo ancho');
+    const punto = [(izquierda + derecha) / 2, enlace.y + enlace.height / 2];
     await boton.evaluate((e, y) => {
       const c = e.getBoundingClientRect();
       window.scrollBy(0, c.top + c.height / 2 - y);
     }, punto[1]);
-    assert.equal(await dobleToque(t, punto, () => visible(t.aviso('Agregado al carrito'))), 'Ver carrito');
-    await t.contadorEs(2);
-    await t.agregar('crema');
+    assert.equal(await dobleToque(t, punto, () => visible(t.aviso('Agregado al carrito'))), 'agregar');
     await t.contadorEs(3);
+    await t.agregar('crema');
+    await t.contadorEs(4);
     assert.equal(await t.panel.isVisible(), false);
     // Un doble toque en «Ver carrito» sí lo abre, y lo deja abierto
     await dobleToque(t, await centro(t.aviso('Agregado al carrito').getByText('Ver carrito')), () => abierto(t));
     await t.el('linea-mas', t.linea('crema')).click();
-    await t.contadorEs(4);
+    await t.contadorEs(5);
+  });
+});
+
+prueba('con la página arriba del todo, el aviso que se aparta del «+» queda debajo de la cabecera', async (t) => {
+  await t.abrir('#/categoria/oficina');
+  const boton = t.enFicha('agenda', 'agregar');
+  const { x, y, height } = await boton.boundingBox();
+  await t.pagina.setViewportSize({ width: 390, height: Math.ceil(y + height + 20) }); // el «+», donde sale el aviso
+  assert.equal(await t.pagina.evaluate(() => window.scrollY), 0);
+  await boton.click();
+  const aviso = t.aviso('Agregado al carrito');
+  await visible(aviso);
+  assert.ok((await boton.boundingBox()).x === x && await t.pagina.evaluate(() => window.scrollY) === 0, 'la página no se movió');
+  await hasta(async () => {
+    const [arriba, cabecera] = [await aviso.boundingBox(), await t.pagina.locator('#cabecera-barra').boundingBox()];
+    assert.ok(arriba.y >= cabecera.y + cabecera.height && arriba.y < cabecera.y + cabecera.height + 30, 'el aviso empieza en ' + arriba.y);
   });
 });
 

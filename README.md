@@ -122,7 +122,20 @@ Si prefieres no tocar archivos, pídeselo a Claude con tus palabras: qué produc
   parlante). El buscador lee toda la ficha.
 
 Las categorías están al principio del archivo. La que no tiene productos no se ve en la tienda: aparece sola cuando le
-pones el primero.
+pones el primero. Cada una puede llevar una `imagen`: un producto recortado, sin fondo, que la representa. Son dos
+archivos en `imagenes/categorias/`: `cocina.webp`, de unos 180 píxeles, y el mismo en grande con `-g` antes del punto,
+`cocina-g.webp`, de unos 460. Si prefieres que salga con su ícono, deja las comillas vacías: `imagen: ""`. No borres el
+renglón completo: ahí va también la categoría, y sus productos dejarían de verse.
+
+### La portada
+
+- **Los productos de la mesa**, arriba, están en la lista `id="mesa"` de `index.html`. Cada uno usa el `id` que tiene en
+  `productos.js` y una foto recortada, sin fondo, de `imagenes/portada/` (chica, y en grande con `-g`). El que marcas
+  agotado o borras de `productos.js` desaparece solo de la mesa. Para poner otro, lo más fácil es pedírselo a Claude,
+  porque hay que recortar la foto.
+- **«Por menos de $15»** se llena sola: toma productos de todas las categorías que cuesten menos de eso. El tope se cambia
+  en `recursos/app.js`, en `TOPE_ESTANTE` (en centavos), y el título lo sigue. Hacen falta al menos 12 productos por debajo
+  de ese precio: si no los hay, la franja no sale, y `/?revisar` te lo dice.
 
 ### Revisa cada cambio
 
@@ -287,7 +300,7 @@ recursos/departamentos.js  departamentos y distritos     → window.KBAL_DEPARTA
 recursos/app.js            interfaz
 recursos/estilos.css       estilos
 recursos/fuentes/          tipografías (licencia OFL)
-imagenes/                  productos y marca
+imagenes/                  productos, categorías, portada y marca
 redes/                     videos e imágenes para las redes (no forman parte del sitio)
 wrangler.jsonc             publicación en Cloudflare Workers: solo archivos, sin código de servidor
 .assetsignore              lo que Cloudflare Workers no publica

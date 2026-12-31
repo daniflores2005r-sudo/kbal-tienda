@@ -28,7 +28,7 @@ const MUESTRA = { nombre: 'Ana', apellido: 'Martínez', correo: 'ana@ejemplo.com
   await p.setViewportSize({ width: 390, height: 806 });
   // el producto que se agrega
   const boton = p.locator(`[data-id="${PRODUCTO}"] button, #producto-${PRODUCTO} button`).first(), alt = p.getByRole('button', { name: /astronauta/i }).first();
-  const q = (await boton.count()) ? boton : alt; await q.scrollIntoViewIfNeeded(); await p.evaluate(y => scrollBy(0, y), (await q.boundingBox()).y - 520); await quieto(); await foto('producto.jpg');
+  const q = (await boton.count()) ? boton : alt; await q.scrollIntoViewIfNeeded(); await p.evaluate(y => scrollBy(0, y), (await q.boundingBox()).y - 420); await quieto(); await foto('producto.jpg');
   const r = await q.boundingBox(), Y = await p.evaluate(() => scrollY); await q.tap(); await p.waitForTimeout(600); await foto('agregado.jpg');
   // el formulario con datos inventados
   await p.goto(base + '#/pagar', { waitUntil: 'networkidle' }); await p.waitForSelector('#nombre', { state: 'visible' });

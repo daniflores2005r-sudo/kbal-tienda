@@ -289,10 +289,12 @@ async function alinear(t, id, boton) {
   const caja = await otra.enVentana(boton).boundingBox();
   const punto = [caja.x + caja.width / 2, caja.y + 14]; // por arriba: el aviso «Agregado al carrito» tapa la parte de abajo
   await otra.pagina.close();
-  await t.enFicha(id, 'enlace-producto').evaluate((e, y) => {
+  const coincide = await t.enFicha(id, 'enlace-producto').evaluate((e, [x, y]) => {
     const c = e.getBoundingClientRect();
     window.scrollBy(0, c.top + c.height / 2 - y);
-  }, punto[1]);
+    return x > c.left && x < c.right;
+  }, punto);
+  assert.ok(coincide, 'el botón de la ventana sale encima de la ficha de ' + id);
   return punto;
 }
 // Sin tocar la pantalla, para que solo cuenten los dos toques de la prueba
@@ -355,14 +357,14 @@ Object.keys(CELULARES).forEach((celular) => {
 
 prueba('un doble clic con el ratón sobre un producto tampoco lo agrega', { pantalla: ESCRITORIO, contexto: QUIETO }, async (t) => {
   await t.abrir();
-  const [x, y] = await alinear(t, 'agenda', 'producto-agregar');
+  const [x, y] = await alinear(t, 'mouse', 'producto-agregar');
   await t.pagina.mouse.click(x, y);
   await abierta(t);
   await t.pagina.mouse.down({ clickCount: 2 });
   await t.pagina.mouse.up({ clickCount: 2 });
   await t.enVentana('cantidad-mas').click();
   await textoEs(t.enVentana('cantidad-valor'), '2');
-  await textoEs(t.enVentana('producto-nombre'), producto('agenda').nombre);
+  await textoEs(t.enVentana('producto-nombre'), producto('mouse').nombre);
   await t.contadorEs(0);
 });
 

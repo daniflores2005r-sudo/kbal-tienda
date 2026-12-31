@@ -23,7 +23,7 @@ const cajaTexto = (localizador) => localizador.evaluate((e) => {
   const rango = document.createRange();
   rango.selectNodeContents(e);
   const c = rango.getClientRects();
-  return { izquierda: c[0].left, derecha: c[c.length - 1].right, arriba: c[0].top };
+  return { izquierda: c[0].left, derecha: c[c.length - 1].right, arriba: c[0].top, abajo: c[c.length - 1].bottom };
 });
 const noSeCorta = async (localizador, donde) => assert.deepEqual(await localizador.evaluate((e) => [
   e.scrollWidth <= e.clientWidth ? 'cabe a lo ancho' : 'le faltan ' + (e.scrollWidth - e.clientWidth) + ' px de ancho',
@@ -77,6 +77,27 @@ prueba('una foto cuadrada se ve completa y grande en la ventana del producto, co
   });
 });
 
+prueba('el «+» nunca tapa el precio: ni en 320 px, ni con la letra del teléfono más grande', {
+  catalogo: [9.99, 24.99, 159.99, 1017.99].map((precio, i) => ({
+    id: 'precio-' + i, nombre: 'Producto de ' + precio, categoria: 'hogar', precio: precio, precioAnterior: precio * 1.5, imagen: SVG
+  }))
+}, async (t) => {
+  await t.abrir();
+  await visible(t.fichas.first());
+  for (const [ancho, letra] of [[320, 100], [360, 100], [360, 130], [390, 150], [390, 200]]) {
+    await tamano(t, ancho);
+    await t.pagina.evaluate((l) => { document.documentElement.style.fontSize = l + '%'; }, letra);
+    for (let i = 0; i < 4; i++) {
+      const donde = 'el precio ' + i + ' a ' + ancho + ' px con la letra al ' + letra + ' %';
+      const precio = await cajaTexto(t.enFicha('precio-' + i, 'precio'));
+      const boton = await caja(t.enFicha('precio-' + i, 'agregar'));
+      const ficha = await caja(t.ficha('precio-' + i));
+      assert.ok(precio.derecha <= boton.izquierda || precio.arriba >= boton.abajo || boton.arriba >= precio.abajo - 4, donde + ' queda libre del botón');
+      assert.ok(precio.derecha <= ficha.derecha && boton.derecha <= ficha.derecha + 0.5, donde + ' cabe en su ficha');
+    }
+  }
+});
+
 prueba('un producto agotado solo se anuncia como «Agotado», sin la oferta que no se puede comprar', {
   catalogo: [{ id: 'terminado', nombre: 'Terminado', categoria: 'hogar', precio: 10, precioAnterior: 15, etiqueta: 'Más vendido', disponible: false, imagen: SVG }]
 }, async (t) => {
@@ -91,6 +112,37 @@ prueba('un producto agotado solo se anuncia como «Agotado», sin la oferta que 
 });
 
 // ------------------------------------------------------------------------------ Textos completos
+prueba('ninguna opción elegida se parte a media palabra, ni en el carrito ni en el resumen', {
+  catalogo: [{ id: 'cubo', nombre: 'Lámpara cubo de tulipanes', categoria: 'hogar', precio: 15, imagen: SVG,
+    opciones: [{ nombre: 'Color', valores: ['Multicolor'] }, { nombre: 'Forma', valores: ['Triángulo'] }, { nombre: 'Talla', valores: ['XXL'] }] }],
+  carrito: [{ id: 'cubo', opciones: { Color: 'Multicolor', Forma: 'Triángulo', Talla: 'XXL' }, cantidad: 1 }], pedidos: WEB3FORMS
+}, async (t) => {
+  /** Las palabras que empiezan en un renglón y terminan en otro. */
+  const partidas = (opciones) => opciones.evaluate((e) => {
+    const malas = [];
+    const hojas = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+    for (let nodo = hojas.nextNode(); nodo; nodo = hojas.nextNode()) {
+      for (const palabra of nodo.data.matchAll(/\S+/g)) {
+        const rango = document.createRange();
+        rango.setStart(nodo, palabra.index);
+        rango.setEnd(nodo, palabra.index + palabra[0].length);
+        if (new Set(Array.from(rango.getClientRects(), (c) => Math.round(c.top))).size > 1) malas.push(palabra[0]);
+      }
+    }
+    return malas;
+  });
+  for (const [ruta, lugar] of [['#/carrito', '.carrito__opciones'], ['#/pagar', '[data-parte="opciones"]']]) {
+    await t.abrir(ruta);
+    if (ruta === '#/pagar') await t.pagina.getByText('Ver resumen del pedido').click();
+    const opciones = t.pagina.locator(lugar + ':visible').first();
+    await textoEs(opciones, 'Color: Multicolor · Forma: Triángulo · Talla: XXL');
+    for (const ancho of [277, 300, 320, 360, 390]) { // 277 y 300: teléfonos de 360 y 390 con la página ampliada al 130 %
+      await tamano(t, ancho);
+      assert.deepEqual(await partidas(opciones), [], ruta + ' a ' + ancho + ' px');
+    }
+  }
+});
+
 ['La Moda', 'KbalShop', 'Tienda Kbal', 'Kbal El Salvador', 'Variedades Kbal'].forEach((nombre) => {
   prueba('el nombre de tienda «' + nombre + '» sale completo en la cabecera', { config: { nombreTienda: nombre } }, async (t) => {
     await t.abrir();
@@ -217,7 +269,9 @@ prueba('la confirmación de un pedido grande no deja un hueco antes de «Datos d
 }, async (t) => {
   await t.pedir();
   await t.muestraGracias();
-  const hueco = async () => (await caja(t.pagina.getByRole('heading', { name: 'Datos de entrega' }))).arriba - (await caja(t.el('seguir-comprando'))).abajo;
+  // De la tarjeta de «¡Gracias!», que termina en su cenefa, a la de los datos
+  const tarjeta = t.pagina.locator('.gracias__mensaje');
+  const hueco = async () => (await caja(t.pagina.getByRole('heading', { name: 'Datos de entrega' }))).arriba - (await caja(tarjeta)).abajo;
   const conDoce = await hueco();
   // El mismo recibo con 7 y con 2 productos
   for (const n of [7, 2]) {
@@ -306,6 +360,23 @@ prueba('la ventana del producto se abre centrada y cabe en la pantalla, con el b
       assert.ok(await aLaVista(t.enVentana('producto-agregar')), donde + ': se ve el botón');
       assert.ok(await aLaVista(t.enVentana('producto-cerrar')), donde + ': se ve ✕');
     }
+  }
+});
+
+prueba('en una tableta de pie la foto del producto va arriba y el texto debajo; acostada, uno al lado del otro', { catalogo: 'real' }, async (t) => {
+  await t.abrir('#/producto/' + REAL.productos.find((p) => p.disponible && p.detalles.length > 2).id);
+  await visible(t.ventana);
+  for (const [ancho, alto, apilada] of [[768, 1024, true], [820, 1180, true], [1024, 768, false], [1180, 820, false]]) {
+    await tamano(t, ancho, alto);
+    const pantalla = ancho + ' × ' + alto;
+    await hasta(async () => {
+      const foto = await caja(t.ventana.locator('.ventana-producto__imagen'));
+      const contenido = await caja(t.ventana.locator('.ventana-producto__contenido'));
+      const hoja = await caja(t.ventana);
+      assert.ok(apilada ? foto.abajo <= contenido.arriba + 1 : foto.derecha <= contenido.izquierda + 1, 'la foto y el texto no se enciman a ' + pantalla);
+      cerca(hoja.izquierda, ancho - hoja.derecha, 2, 'centrada a ' + pantalla);
+      assert.ok(await aLaVista(t.enVentana('producto-agregar')), 'se ve el botón a ' + pantalla);
+    });
   }
 });
 

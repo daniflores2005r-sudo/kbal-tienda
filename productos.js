@@ -80,22 +80,25 @@
 //  Para agregar una categoría, copia una línea y ponle un id y un nombre nuevos.
 //  La que todavía no tiene productos no se ve en la tienda: aparece sola cuando
 //  le pongas el primero.
+//  La "imagen" es el producto que la representa, recortado y sin fondo, en la
+//  carpeta imagenes/categorias. Es opcional: con  imagen: ""  sale un ícono.
+//  No borres el renglón completo: se iría la categoría con sus productos.
 // ----------------------------------------------------------------------------
 window.KBAL_CATEGORIAS = [
-  { id: "tecnologia", nombre: "Tecnología" },
-  { id: "hogar", nombre: "Decoración para el hogar" },
-  { id: "cocina", nombre: "Hogar y cocina" },
-  { id: "ecologicos", nombre: "Productos ecológicos" },
-  { id: "cuidado-personal", nombre: "Cuidado personal" },
-  { id: "ropa-accesorios", nombre: "Ropa y accesorios" },
-  { id: "oficina", nombre: "Artículos de oficina" },
-  { id: "deportes-gym", nombre: "Deportes y gym" },
-  { id: "auto", nombre: "Auto y moto" },
-  { id: "mascotas", nombre: "Mascotas" },
-  { id: "juguetes", nombre: "Juguetes" },
-  { id: "salud", nombre: "Salud y bienestar" },
-  { id: "herramientas", nombre: "Herramientas" },
-  { id: "viaje", nombre: "Viaje" },
+  { id: "tecnologia", nombre: "Tecnología", imagen: "imagenes/categorias/tecnologia.webp" },
+  { id: "hogar", nombre: "Decoración para el hogar", imagen: "imagenes/categorias/hogar.webp" },
+  { id: "cocina", nombre: "Hogar y cocina", imagen: "imagenes/categorias/cocina.webp" },
+  { id: "ecologicos", nombre: "Productos ecológicos", imagen: "imagenes/categorias/ecologicos.webp" },
+  { id: "cuidado-personal", nombre: "Cuidado personal", imagen: "imagenes/categorias/cuidado-personal.webp" },
+  { id: "ropa-accesorios", nombre: "Ropa y accesorios", imagen: "imagenes/categorias/ropa-accesorios.webp" },
+  { id: "oficina", nombre: "Artículos de oficina", imagen: "imagenes/categorias/oficina.webp" },
+  { id: "deportes-gym", nombre: "Deportes y gym", imagen: "imagenes/categorias/deportes-gym.webp" },
+  { id: "auto", nombre: "Auto y moto", imagen: "imagenes/categorias/auto.webp" },
+  { id: "mascotas", nombre: "Mascotas", imagen: "imagenes/categorias/mascotas.webp" },
+  { id: "juguetes", nombre: "Juguetes", imagen: "imagenes/categorias/juguetes.webp" },
+  { id: "salud", nombre: "Salud y bienestar", imagen: "imagenes/categorias/salud.webp" },
+  { id: "herramientas", nombre: "Herramientas", imagen: "imagenes/categorias/herramientas.webp" },
+  { id: "viaje", nombre: "Viaje", imagen: "imagenes/categorias/viaje.webp" },
 ];
 
 // ----------------------------------------------------------------------------

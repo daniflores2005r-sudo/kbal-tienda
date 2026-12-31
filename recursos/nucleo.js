@@ -228,7 +228,7 @@
     return lista.filter(function (dato) { return dato !== undefined; });
   }
 
-  // Categorías válidas { id, nombre }, sin repetidas.
+  // Categorías válidas { id, nombre } y, si el dueño la puso, su imagen. Sin repetidas.
   function prepararCategorias(crudas, avisos) {
     const categorias = [];
     if (!Array.isArray(crudas)) {
@@ -239,14 +239,17 @@
     sinHuecos(crudas).forEach(function (cruda, i) {
       const id = limpiarTexto(leer(cruda, 'id'));
       const nombre = limpiarTexto(leer(cruda, 'nombre'));
-      avisarDesconocidos(cruda, ['id', 'nombre'], 'Categoría n.º ' + (i + 1), avisos);
+      avisarDesconocidos(cruda, ['id', 'nombre', 'imagen'], 'Categoría n.º ' + (i + 1), avisos);
       if (id === '' || nombre === '') {
         avisos.push('Categoría n.º ' + (i + 1) + ': le falta el id o el nombre; no se muestra.');
       } else if (vistas.has(id)) {
         avisos.push('Categoría "' + id + '": el id está repetido; solo se usa la primera.');
       } else {
         vistas.add(id);
-        categorias.push({ id: id, nombre: nombre });
+        const categoria = { id: id, nombre: nombre };
+        const imagen = prepararImagen(leer(cruda, 'imagen'), 'Categoría "' + id + '"', 'imagenes/categorias/ropa.webp', avisos);
+        if (imagen !== '') { categoria.imagen = imagen; }
+        categorias.push(categoria);
       }
     });
     return categorias;
@@ -305,14 +308,14 @@
     return opciones;
   }
 
-  // La dirección de la foto del producto. También se acepta entre corchetes, pero es una sola.
-  function prepararImagen(cruda, quien, avisos) {
+  // La dirección de la foto de un producto o de una categoría. También se acepta entre corchetes, pero es una sola.
+  function prepararImagen(cruda, quien, ejemplo, avisos) {
     const fotos = (Array.isArray(cruda) ? cruda : [cruda]).filter(escrito);
     const imagen = typeof fotos[0] === 'string' ? fotos[0].trim() : '';
     if (fotos.length > 1) {
-      avisos.push(quien + ': cada producto lleva una sola foto; solo se usa la primera.');
+      avisos.push(quien + ': lleva una sola foto; solo se usa la primera.');
     } else if (fotos.length && typeof fotos[0] !== 'string') {
-      avisos.push(quien + ': imagen debe ir entre comillas, por ejemplo "imagenes/productos/taza.jpg"; mientras tanto sale sin foto.');
+      avisos.push(quien + ': imagen debe ir entre comillas, por ejemplo "' + ejemplo + '"; mientras tanto sale sin foto.');
     }
     if (/\.hei[cf]$/i.test(imagen)) {   // en un iPhone sí se ve, y el dueño no se enteraría
       avisos.push(quien + ': su foto es ' + imagen.slice(-5).toLowerCase() + ', un formato de iPhone que muchos teléfonos no abren; ' +
@@ -388,7 +391,7 @@
     const categoriaNombre = nombresCategoria.get(categoria);
     const descripcion = limpiarTexto(leer(crudo, 'descripcion'));
     const detalles = limpiarLista(leer(crudo, 'detalles'));
-    const imagen = prepararImagen(leer(crudo, 'imagen'), quien, avisos);
+    const imagen = prepararImagen(leer(crudo, 'imagen'), quien, 'imagenes/productos/taza.jpg', avisos);
     const etiqueta = limpiarTexto(leer(crudo, 'etiqueta'));
     const opciones = prepararOpciones(leer(crudo, 'opciones'), quien, avisos);
     const valores = opciones.map(function (grupo) { return grupo.nombre + ' ' + grupo.valores.join(' '); });

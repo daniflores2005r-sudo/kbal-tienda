@@ -8,7 +8,7 @@ const { setTimeout: esperar } = require('node:timers/promises');
 const {
   N, assert, prueba, hasta, limpio, visible, oculto, textoEs, contiene, enfocado,
   RAIZ, CONFIG_REAL, REAL, VISIBLES, PRUEBA, PRODUCTOS, CATEGORIAS, SVG, CARRITO, CORREO_TIENDA, SIN_PEDIDOS, WEB3FORMS, FORMSUBMIT, PERSONALIZADO, CLIENTE,
-  EXITO, ESCRITORIO, producto
+  EXITO, ESCRITORIO, producto, catalogoDe
 } = require('./ayudantes.js');
 
 const TODOS = N.filtrarProductos(PRUEBA.productos, {});
@@ -199,7 +199,7 @@ prueba('abierta con doble clic (file://) con productos.js dañado o borrado, dic
 }, async (t) => {
   const copia = fs.mkdtempSync(path.join(os.tmpdir(), 'kbal-'));
   try {
-    ['index.html', 'configuracion.js', 'recursos'].forEach((f) => fs.cpSync(path.join(RAIZ, f), path.join(copia, f), { recursive: true }));
+    ['index.html', 'configuracion.js', 'recursos', 'imagenes/portada'].forEach((f) => fs.cpSync(path.join(RAIZ, f), path.join(copia, f), { recursive: true }));
     fs.writeFileSync(path.join(copia, 'productos.js'), 'window.KBAL_PRODUCTOS = [{ id: "x" nombre: "y" }];');
     await t.pagina.goto(pathToFileURL(path.join(copia, 'index.html')).href);
     await noCarga(t, revisa('productos.js'));
@@ -375,6 +375,14 @@ prueba('con ?revisar el dueño sabe qué dato escribió con otro nombre en confi
 }, async (t) => {
   await t.abrir('?revisar');
   await revisionDice(t, [/configuracion\.js.*"nombretienda"/, /configuracion\.js.*"Correo"/, /configuracion\.js.*"whatsap"/, /configuracion\.js: maximoPorProducto.*número/]);
+});
+
+prueba('con ?revisar el dueño sabe por qué no sale la franja «Por menos de $15»', {
+  catalogo: catalogoDe(120).map((p, i) => Object.assign(p, { precio: i < 11 ? 14.99 : 15 }))
+}, async (t) => {
+  await t.abrir('?revisar');
+  await revisionDice(t, [/«Por menos de \$15» no sale en la portada.*12 productos.*TOPE_ESTANTE/]);
+  await oculto(t.el('estante'));
 });
 
 prueba('un producto puede llevar cualquier nombre corto, hasta «constructor»', {

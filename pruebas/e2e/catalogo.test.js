@@ -38,10 +38,19 @@ prueba('una oferta muestra la etiqueta, el porcentaje y el precio anterior tacha
   assert.doesNotMatch(await texto(t.ficha('cargador')), /%/, 'un producto sin oferta no lleva porcentaje');
 });
 
-prueba('el botón de la ficha depende del producto: Agregar, Elegir opciones o Agotado', async (t) => {
+prueba('el botón de la ficha depende del producto: «+» para agregar, «Elegir» si hay opciones, o Agotado', async (t) => {
   await t.abrir();
-  await textoEs(t.enFicha('mouse', 'agregar'), 'Agregar');
-  await textoEs(t.enFicha('camiseta', 'agregar'), 'Elegir opciones');
+  const boton = async (id) => {
+    const el = t.enFicha(id, 'agregar');
+    return [await texto(el), await el.getAttribute('aria-label'), await el.locator('use').getAttribute('href')];
+  };
+  await visible(t.fichas.first());
+  assert.deepEqual(await boton('mouse'), ['Agregar', 'Agregar Mouse ergonómico al carrito', '#i-mas']);
+  assert.deepEqual(await boton('camiseta'), ['Elegir', 'Elegir opciones de Camiseta básica de algodón', '#i-opciones']);
+  assert.deepEqual(await boton('gorra-agotada'), ['Agotado', 'Agotado: Gorra de colección', '#i-menos']);
+  const ancho = (id) => t.enFicha(id, 'agregar').locator('[data-parte="accion"]').evaluate((e) => e.getBoundingClientRect().width);
+  assert.ok(await ancho('camiseta') > 20, '«Elegir» se lee');
+  assert.ok(await ancho('mouse') <= 1, '«Agregar» lo dice el «+»');
   await contiene(t.ficha('gorra-agotada'), 'Agotado');
   assert.ok(await t.enFicha('gorra-agotada', 'agregar').isDisabled(), 'un producto agotado no se puede agregar');
   assert.ok(await t.enFicha('mouse', 'agregar').isEnabled());
@@ -503,11 +512,10 @@ prueba('cada entrada del historial recuerda su búsqueda, también al pasar por 
   await terminoEs(t, '');
 });
 
-prueba('en la primera visita, tocar «Todos» o el logotipo no gasta un «atrás»', async (t) => {
+prueba('en la primera visita, tocar el logotipo no gasta un «atrás»', async (t) => {
   await t.pagina.goto(t.base + OTRA_PAGINA);
   await t.abrir('');
   await t.muestraProductos(filtrar({}));
-  await t.el('categoria-todos').click();
   await t.pagina.locator('header a[href="#/"]').click();
   await t.pagina.goBack();
   assert.match(t.pagina.url(), new RegExp(OTRA_PAGINA));

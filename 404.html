@@ -13,31 +13,45 @@
     * { box-sizing: border-box; }
     body {
       display: flex; flex-direction: column; min-height: 100vh; margin: 0;
-      background: #FBFAF7; color: #131A52;
-      font: 400 1.0625rem/1.5 "Segoe UI", system-ui, -apple-system, "Helvetica Neue", sans-serif;
+      background: #26329A; color: #FFFFFF;
+      font: 400 1.125rem/1.5 "Segoe UI", system-ui, -apple-system, "Helvetica Neue", sans-serif;
     }
-    header { padding: 1.25rem 1.5rem; background: #26329A; }
-    .cenefa { display: block; width: 100%; height: 1.375rem; background: #131A52; }
-    main { width: 100%; max-width: 40rem; margin: auto; padding: 3rem 1.5rem 4rem; }
-    h1 { margin: 0; font-size: 2rem; line-height: 1.15; letter-spacing: -0.01em; }
-    p { margin: 0.75rem 0 1.75rem; color: #4A4F73; }
-    .marca { margin: 0; color: #FFFFFF; font-size: 2rem; font-weight: 800; line-height: 1.25; letter-spacing: -0.02em; }
+    header { padding: 1.25rem 1.5rem; }
+    main { width: 100%; max-width: 36rem; margin: auto; padding: 1rem 1.5rem 4rem; text-align: center; }
+    .rombo {
+      display: grid; place-items: center; width: 7rem; height: 7rem; margin: 2rem auto 3.25rem;
+      border-radius: 10%; background: #F6B93B; color: #131A52; transform: rotate(45deg);
+    }
+    .rombo svg {
+      width: 4rem; height: 4rem; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round;
+      transform: rotate(-45deg);
+    }
+    h1 { margin: 0; font-size: 2.25rem; line-height: 1.1; letter-spacing: -0.02em; }
+    p { margin: 0.75rem 0 2rem; color: #DCE1F9; }
+    .marca { margin: 0; color: #FFFFFF; font-size: 2rem; font-weight: 800; line-height: 1.25; letter-spacing: -0.03em; }
     .marca::after {
-      content: ""; display: inline-block; width: 0.34em; height: 0.34em; margin-left: 0.2em; background: #F6B93B;
+      content: ""; display: inline-block; width: 0.26em; height: 0.26em; margin-left: 0.16em; background: #F6B93B;
       transform: rotate(45deg);
     }
     a {
-      display: inline-flex; align-items: center; min-height: 3.375rem; padding: 0.5rem 1.5rem;
-      border-radius: 10px; background: #26329A; color: #FFFFFF; font-weight: 700; text-decoration: none;
+      display: inline-flex; align-items: center; min-height: 3.375rem; padding: 0.5rem 1.75rem;
+      border-radius: 12px; background: #F6B93B; color: #131A52; font-weight: 700; text-decoration: none;
     }
-    a:hover { background: #3545BD; }
-    a:focus-visible { outline: 3px solid #26329A; outline-offset: 3px; }
+    a:hover { background: #FFCB5C; }
+    a:focus-visible { outline: 3px solid #F6B93B; outline-offset: 3px; }
+    .cenefa { display: block; width: 100%; height: 1.375rem; background: #131A52; }
   </style>
 </head>
 <body>
   <header>
     <p class="marca">Kbal</p>
   </header>
+  <main>
+    <div class="rombo" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></div>
+    <h1>No encontramos esta página</h1>
+    <p>Puede que el enlace esté incompleto o que la página ya no exista. En la tienda están todos los productos.</p>
+    <a id="ir" href="/">Ir a la tienda</a>
+  </main>
   <svg class="cenefa" aria-hidden="true" focusable="false">
     <defs>
       <pattern id="rombos" width="24" height="22" patternUnits="userSpaceOnUse" shape-rendering="crispEdges">
@@ -49,11 +63,6 @@
     </defs>
     <rect width="100%" height="100%" fill="url(#rombos)"/>
   </svg>
-  <main>
-    <h1>No encontramos esta página</h1>
-    <p>Puede que el enlace esté incompleto o que la página ya no exista. En la tienda están todos los productos.</p>
-    <a id="ir" href="/">Ir a la tienda</a>
-  </main>
   <script>
     // En GitHub Pages la tienda no está en la raíz, sino en una carpeta con el nombre del repositorio
     if (/\.github\.io$/i.test(location.hostname)) {
