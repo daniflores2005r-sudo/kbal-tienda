@@ -43,7 +43,7 @@
   "spray-antiaranazos-mascotas": { "modo": "foto" },
   "tecla-enter-gigante-usb": { "modo": "foto" },
   "tendedero-giratorio-plegable": { "modo": "foto", "zona": [0.03, 0.145, 0.405, 0.83], "tapa": [[0, 0, 0.444, 0.037], [0.311, 0.04, 0.158, 0.054], [0.632, 0.042, 0.158, 0.054], [0.331, 0.331, 0.173, 0.052], [0.58, 0.322, 0.168, 0.057]] },
-  "ventilador-doble-para-auto": { "modo": "foto", "zona": [0.08, 0.235, 0.9, 0.55], "tapa": [[[0.538, 0.185], [0.603, 0.185], [0.603, 0.285], [0.616, 0.285], [0.616, 0.325], [0.556, 0.325], [0.538, 0.27]], [0.022, 0.6, 0.072, 0.136]] },
+  "ventilador-doble-para-auto": { "modo": "foto", "zona": [0.04, 0.16, 0.92, 0.8] },
   "zapatera-cerrada-8-niveles": { "modo": "foto", "zona": [0.435, 0.095, 0.565, 0.79] },
   "cepillo-quita-grasa-parabrisas": { "modo": "foto", "zona": [0, 0.06, 1, 0.9] },
   "protector-estufa-set-4": { "modo": "foto" }
