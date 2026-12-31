@@ -1205,17 +1205,6 @@ window.KBAL_PRODUCTOS = [
   },
 
   {
-    id: "fundas-sillas-comedor-negras",
-    codigo: "ID-T9371",
-    nombre: "Fundas para sillas de comedor con vuelo",
-    categoria: "hogar",
-    precio: 33.75,
-    descripcion: "Viste las sillas del comedor y protégelas con estos forros negros que caen en vuelo plisado. Son fáciles de poner cuando quieras cambiarle el estilo a la mesa.",
-    detalles: ["Color negro", "Con faldón plisado", "Cubren respaldo y asiento"],
-    imagen: "imagenes/productos/fundas-sillas-comedor-negras.webp",
-  },
-
-  {
     id: "esfera-plasma-interactiva",
     codigo: "ID-YL3UN",
     nombre: "Esfera de plasma interactiva",
@@ -3092,17 +3081,6 @@ window.KBAL_PRODUCTOS = [
     descripcion: "Mopa plana con balde angosto que la lava por un lado y la escurre por el otro, sin meter las manos al agua. Entra bien debajo de la cama. Los colores pueden variar.",
     detalles: ["Incluye 6 mopas", "Cubeta con asa", "Dos compartimientos: lavar y escurrir"],
     imagen: "imagenes/productos/trapeador-plano-con-cubeta.webp",
-  },
-
-  {
-    id: "moledor-carne-de-mesa",
-    codigo: "ID-9NS9H",
-    nombre: "Moledor de carne para fijar a la mesa",
-    categoria: "cocina",
-    precio: 27.00,
-    descripcion: "Molino para preparar carne molida en casa y saber qué lleva, ya sea para tortitas, albóndigas o rellenos. Se fija sobre la mesa o la encimera.",
-    detalles: ["Especial para carnes", "Se sujeta a la encimera", "Tolva ancha arriba", "Acabado metálico"],
-    imagen: "imagenes/productos/moledor-carne-de-mesa.webp",
   },
 
   {
@@ -6425,7 +6403,7 @@ window.KBAL_PRODUCTOS = [
     categoria: "salud",
     precio: 16.50,
     descripcion: "Pega los parches donde quieras el masaje y elige modo, tiempo e intensidad en el aparato, que manda impulsos suaves. No lo uses si llevas marcapasos o estás en embarazo.",
-    detalles: ["Pantalla digital", "Incluye 2 parches y cable", "Modo, tiempo e intensidad", "Incluye cargador"],
+    detalles: ["Pantalla digital", "Incluye 2 parches y cable", "Modo, tiempo e intensidad", "En la foto, cargador de clavija redonda"],
     imagen: "imagenes/productos/masajeador-electroestimulacion.webp",
   },
 
