@@ -469,7 +469,7 @@
 
   function ponerTitulo(tipo, producto) {
     const tienda = config.nombreTienda;
-    let titulo = tienda + ' — Tienda en línea';
+    let titulo = tienda + ' — Tienda en línea en El Salvador';
     if (producto) titulo = producto.nombre + ' — ' + tienda;
     else if (tipo === 'pagar') titulo = 'Finalizar pedido — ' + tienda;
     else if (tipo === 'gracias') titulo = (ultimoPedido.demo ? 'Pedido de prueba — ' : 'Pedido recibido — ') + tienda;

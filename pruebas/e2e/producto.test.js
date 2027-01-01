@@ -152,7 +152,7 @@ Object.keys(alSalir).forEach((como) => {
     await oculto(t.ventana);
     await t.rutaEs('#/');
     await t.muestraProductos(N.filtrarProductos(PRUEBA.productos, {}));
-    await t.tituloEs('Kbal — Tienda en línea');
+    await t.tituloEs('Kbal — Tienda en línea en El Salvador');
     await t.pagina.goBack();
     assert.match(t.pagina.url(), /404\.html/, 'el siguiente «atrás» sí sale, sin volver a abrir el producto');
   });

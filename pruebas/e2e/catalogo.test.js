@@ -107,7 +107,7 @@ prueba('cada categoría filtra sus productos, cambia la ruta, el título y el co
   await t.el('categoria-todos').click();
   await t.rutaEs('#/');
   await t.muestraProductos(filtrar({}, REAL));
-  await t.tituloEs('Kbal — Tienda en línea');
+  await t.tituloEs('Kbal — Tienda en línea en El Salvador');
 });
 
 prueba('un enlace directo a una categoría la abre ya filtrada y «atrás» recorre las categorías visitadas', async (t) => {
