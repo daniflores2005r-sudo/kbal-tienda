@@ -5,12 +5,8 @@
  * código que empieza con # y recarga la página: toda la tienda los toma de aquí.
  * Cuida que los textos se sigan leyendo bien (oscuro sobre claro, o al revés).
  *
- * Idea del diseño: un puesto de mercado bien arreglado. El paño añil es el mostrador y
- * la cenefa de rombos es la ORILLA DE LA MESA: solo aparece donde hay algo parado encima
- * (la portada, la cabecera de cada categoría, el carrito y el comprobante). Detrás, el
- * rombo de la marca en maíz, enorme. El resto es blanco y tranquilo, para que las fotos
- * de los productos, que son ruidosas, descansen dentro de su marco. El maíz marca el
- * camino de la compra: el «+», agregar al carrito, finalizar y confirmar.
+ * Idea del diseño: el catálogo impreso de una tienda, con letra de rótulo, fotos derechas y precios grandes.
+ * No hay sombras ni adornos: separan las líneas y el espacio.
  *
  * Orden: raíz → letras → base → cenefa y rombo → botones → sellos y precios → campos →
  * opciones y cantidad → alertas y avisos → vacíos → cabecera → portada → rótulo de la
@@ -24,7 +20,7 @@
   --anil: #26329A;            /* tinte añil: mostrador, cabecera y botones que no son de comprar */
   --tinta: #131A52;           /* añil casi negro: texto, barra de anuncio, pie */
   --maiz: #F6B93B;            /* maíz: el rombo y los botones de comprar; nunca lleva texto blanco encima */
-  --manta: #F4F5FB;           /* fondo de la página: blanco apenas azulado, para que resalten las tarjetas */
+  --manta: #FFFFFF;           /* fondo de la página */
   --papel: #FFFFFF;           /* tarjetas, campos y ventanas */
   --piedra: #4A4F73;          /* texto secundario y sello «Agotado» */
 
@@ -38,7 +34,7 @@
   --maiz-vivo: #FFCB5C;       /* maíz al pasar el cursor */
   --maiz-claro: #FCE3A2;      /* «Gratis», realces */
   --maiz-bruma: #FEF7E3;      /* fondo de avisos */
-  --linea: #E0E3F2;           /* divisores decorativos */
+  --linea: #D6D9E6;           /* divisores decorativos */
   --borde-control: #7F85A8;   /* borde de campos y píldoras (3.6:1 sobre papel) */
   --sobre-anil-suave: #DCE1F9;/* texto secundario sobre añil o tinta */
   --apagado-fondo: #E6E8F1;   /* controles deshabilitados */
@@ -61,7 +57,7 @@
   --error-fondo: #FDECEA;
 
   /* Tipografía */
-  --fuente-titulos: "Bricolage Grotesque", "Respaldo de titulos", "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+  --fuente-titulos: "Barlow Condensed", "Respaldo de titulos", "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
   --fuente-texto: "Figtree", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", sans-serif;
   --texto-xs: 0.8125rem;      /* 13 · sellos, rótulos y retazos: nada baja de aquí */
   --texto-s: 0.875rem;        /* 14 · ayudas y datos secundarios */
@@ -84,15 +80,15 @@
   --e-16: 4rem;
 
   /* Radios de una misma familia: la foto encaja dentro de su tarjeta (12 + 6 = 18) */
-  --radio-s: 7px;
-  --radio-m: 12px;
-  --radio-l: 18px;
-  --radio-xl: 26px;
-  --radio-pildora: 999px;
+  --radio-s: 2px;
+  --radio-m: 3px;
+  --radio-l: 4px;
+  --radio-xl: 4px;
+  --radio-pildora: 3px;
 
   /* Sombras teñidas de añil */
-  --sombra-baja: 0 1px 2px rgb(19 26 82 / 0.05), 0 4px 14px rgb(19 26 82 / 0.05);
-  --sombra-media: 0 2px 4px rgb(19 26 82 / 0.06), 0 12px 28px rgb(19 26 82 / 0.13);
+  --sombra-baja: 0 0 0 1px var(--linea);
+  --sombra-media: 0 0 0 1px var(--tinta);
   --sombra-alta: 0 24px 64px rgb(19 26 82 / 0.32);
 
   /* Medidas y movimiento */
@@ -121,22 +117,42 @@
    ========================================================================== */
 
 @font-face {
-  font-family: "Bricolage Grotesque";
+  font-family: "Barlow Condensed";
   font-style: normal;
-  font-weight: 200 800;
+  font-weight: 700;
   font-display: swap;
-  src: url("fuentes/bricolage-grotesque-latin-ext-wght-normal.woff2") format("woff2");
+  src: url("fuentes/barlow-condensed-latin-ext-700-normal.woff2") format("woff2");
   unicode-range: U+20, U+A0, U+100-107, U+10A-113, U+116-11B, U+11E-123, U+126-12B, U+12E-130, U+132-133, U+136-137, U+139-13E, U+141-148, U+14A-14D, U+150-151, U+154-15B, U+15E-161, U+164-165, U+168-17E, U+1A0-1A1, U+1AF-1B0, U+1CD-1CE, U+218-21B, U+237, U+2C7, U+2DD, U+300-301, U+303-304, U+308-309, U+323, U+1E80-1E85, U+1E9E, U+1EF2-1EF9, U+2020, U+20A1, U+20A4, U+20A6, U+20A8-20A9, U+20AB, U+20AD-20AE, U+20B1-20B2, U+20B4-20B5, U+20B8-20BA, U+20BC-20BF, U+2113;
 }
 
 @font-face {
-  font-family: "Bricolage Grotesque";
+  font-family: "Barlow Condensed";
   font-style: normal;
-  font-weight: 200 800;
+  font-weight: 700;
   font-display: swap;
-  src: url("fuentes/bricolage-grotesque-latin-wght-normal.woff2") format("woff2");
+  src: url("fuentes/barlow-condensed-latin-700-normal.woff2") format("woff2");
   unicode-range: U+20-7E, U+A0-A3, U+A5-AC, U+AE-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212;
 }
+
+@font-face {
+  font-family: "Barlow Condensed";
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url("fuentes/barlow-condensed-latin-ext-800-normal.woff2") format("woff2");
+  unicode-range: U+20, U+A0, U+100-107, U+10A-113, U+116-11B, U+11E-123, U+126-12B, U+12E-130, U+132-133, U+136-137, U+139-13E, U+141-148, U+14A-14D, U+150-151, U+154-15B, U+15E-161, U+164-165, U+168-17E, U+1A0-1A1, U+1AF-1B0, U+1CD-1CE, U+218-21B, U+237, U+2C7, U+2DD, U+300-301, U+303-304, U+308-309, U+323, U+1E80-1E85, U+1E9E, U+1EF2-1EF9, U+2020, U+20A1, U+20A4, U+20A6, U+20A8-20A9, U+20AB, U+20AD-20AE, U+20B1-20B2, U+20B4-20B5, U+20B8-20BA, U+20BC-20BF, U+2113;
+}
+
+@font-face {
+  font-family: "Barlow Condensed";
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url("fuentes/barlow-condensed-latin-800-normal.woff2") format("woff2");
+  unicode-range: U+20-7E, U+A0-A3, U+A5-AC, U+AE-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212;
+}
+
+
 
 /* Mientras llega la letra de los títulos: la del teléfono, estrechada para que ocupe lo mismo y nada se mueva */
 @font-face {
@@ -146,7 +162,7 @@
   ascent-override: 101%;
   descent-override: 29%;
   line-gap-override: 0%;
-  size-adjust: 92%;
+  size-adjust: 78%;
 }
 
 @font-face {
@@ -4474,3 +4490,76 @@ abbr[title] {
     transform: none;
   }
 }
+
+/* ==========================================================================
+   Catálogo impreso: lo que cambia la cara de la tienda. Va al final para mandar sobre lo de arriba
+   ========================================================================== */
+
+/* Sin tejidos ni rombos de adorno: una raya */
+.cenefa { height: 4px; background: var(--tinta); }
+.cenefa::before, .cenefa::after { display: none; }
+.cenefa--tinte { background: var(--tinta); }
+.pie::before, .mesa::before { display: none; }
+
+.rombo { border-radius: var(--radio-m); transform: none; margin: 0; }
+.rombo__dato { transform: none; font-size: 1.375rem; }
+
+/* La portada: el rótulo amarillo de la tienda */
+.presentacion { --foco: var(--tinta); background: var(--maiz); color: var(--tinta); }
+.presentacion__caja::after { background: var(--tinta); height: 0.5rem; }
+.presentacion__lema { font-weight: 800; font-size: clamp(2.25rem, 10.5vw, 3.25rem); line-height: 0.94; letter-spacing: -0.01em; max-width: 10em; }
+.presentacion__realce { color: inherit; }
+.presentacion__texto { color: var(--tinta); font-weight: 500; }
+.presentacion .boton--maiz { --boton-fondo: var(--tinta); --boton-texto: var(--papel); }
+.mesa__enlace::before { background: radial-gradient(closest-side, rgb(19 26 82 / 0.35), transparent); }
+.mesa__enlace:focus-visible { outline-color: var(--tinta); box-shadow: 0 0 0 3px var(--papel); }
+@media (min-width: 37.5em) {
+  .presentacion__caja { --tabla: 0.5rem; }
+  .presentacion__promesa { padding-bottom: var(--e-6); }
+  .presentacion__lema { font-size: clamp(3rem, 7.4vw, 6.25rem); }
+}
+@media (min-width: 37.5em) and (max-height: 30em) {
+  .presentacion__lema { font-size: 2.75rem; }
+}
+
+/* Categorías: el producto y su nombre, sin recuadros */
+.categorias__enlace::before { display: none; }
+.categorias__enlace { border-bottom: 2px solid var(--linea); }
+.categorias__enlace[data-categoria="todos"] { background: var(--anil); border-color: var(--tinta); border-radius: var(--radio-m); }
+.categorias__enlace[data-categoria="todos"] .categorias__figura::before { display: none; }
+@media (hover: hover) { .categorias__enlace:hover { border-bottom-color: var(--tinta); } }
+.catalogo--categoria .categorias__enlace { border-bottom-width: 1.5px; }
+
+/* Lo barato: sin tela de fondo, abre con una raya gruesa */
+.estante { background: none; border-top: 3px solid var(--tinta); border-radius: 0; }
+.titulo-seccion { font-size: 2rem; line-height: 1; }
+@media (min-width: 64em) { .estante { padding-right: 0; padding-left: 0; } .estante__fila { margin-right: 0; margin-left: 0; padding-right: 0; padding-left: 0; scroll-padding-inline: 0; } }
+
+/* Fichas: la foto con su orilla y el precio como en una etiqueta */
+.ficha-producto, .ficha-producto:hover { padding: 0; background: none; box-shadow: none; }
+.ficha-producto__imagen { border: 1px solid var(--linea); }
+.ficha-producto__nombre { margin-right: 0; margin-left: 0; }
+.ficha-producto__compra { padding-right: 0; padding-left: 0; }
+.ficha-producto__precios .precio { font-size: min(1.75rem, 10vw); }
+.cuadricula { row-gap: var(--e-6); }
+@media (hover: hover) {
+  .ficha-producto__enlace:hover .ficha-producto__imagen { border-color: var(--tinta); }
+  .ficha-producto__enlace:hover .ficha-producto__imagen img { transform: none; }
+}
+@media (max-width: 21.4em) { .ficha-producto__precios .precio { font-size: 1.375rem; } }
+
+/* Cómo comprar: tres números grandes, cada uno bajo su raya */
+.como-comprar { border-top: 1px solid var(--linea); }
+.pasos__paso::after { display: none; }
+.pasos .rombo { width: auto; min-width: 2rem; height: auto; background: none; }
+.pasos .rombo__dato { font-size: 3.5rem; color: var(--anil); }
+.garantias { background: none; padding-right: 0; padding-left: 0; border-top: 1px solid var(--linea); border-radius: 0; }
+
+/* El «+» también es cuadrado, como todo lo demás */
+.boton-redondo { border-radius: var(--radio-m); }
+
+/* Los datos del producto: lista con rayas, sin recuadro de color */
+.ventana-producto__detalles { background: none; border-top: 1px solid var(--linea); border-radius: 0; padding-right: 0; padding-left: 0; }
+
+/* La cabecera de cada categoría tampoco lleva rombo detrás */
+.rotulo__producto::before { display: none; }
